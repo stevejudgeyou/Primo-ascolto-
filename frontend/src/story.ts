@@ -37,6 +37,18 @@ export type StorySession = {
     themes: string[];
     preferences: { mode: string | null; city: string | null; max_budget_eur: number | null; about_psychologist: string[] } | null;
   } | null;
+  choices: Choices | null;
+};
+
+export type Mode = "online" | "di persona" | "indifferente";
+export type Gender = "donna" | "uomo" | "indifferente";
+export type Choices = {
+  themes: string[];
+  mode: Mode;
+  city: string | null;
+  max_budget_eur: number | null;
+  gender: Gender;
+  confirmed_at?: string;
 };
 
 export type ReviewPart = { idx: number; start_s: number; original: string; text: string; excluded: boolean };

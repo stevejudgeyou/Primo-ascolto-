@@ -1,0 +1,274 @@
+// Step 6: la persona conferma i temi proposti dall'IA e indica le sue preferenze.
+// Le sue scelte valgono più di quelle dell'IA e servono allo Step 7 per scegliere lo psicologo.
+import Feather from "@react-native-vector-icons/feather";
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+
+import { api } from "@/src/api";
+import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { Choices, Gender, Mode, StorySession } from "@/src/story";
+import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+
+const MAX_THEMES = 5;
+const MODE_LABELS: { value: Mode; label: string }[] = [
+  { value: "online", label: "Online" },
+  { value: "di persona", label: "Di persona" },
+  { value: "indifferente", label: "Indifferente" },
+];
+const GENDER_LABELS: { value: Gender; label: string }[] = [
+  { value: "donna", label: "Una psicologa" },
+  { value: "uomo", label: "Uno psicologo" },
+  { value: "indifferente", label: "Indifferente" },
+];
+
+export default function ChoicesScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [allThemes, setAllThemes] = useState<string[] | null>(null);
+  const [suggested, setSuggested] = useState<string[]>([]);
+  const [themes, setThemes] = useState<string[]>([]);
+  const [mode, setMode] = useState<Mode | null>(null);
+  const [city, setCity] = useState("");
+  const [budget, setBudget] = useState("");
+  const [gender, setGender] = useState<Gender>("indifferente");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const [{ themes: list }, s] = await Promise.all([
+          api<{ themes: string[] }>("/themes"),
+          api<StorySession | null>("/sessions/current", { auth: true }),
+        ]);
+        if (!s?.review?.confirmed_at) return router.replace("/story/review");
+        setSessionId(s.id);
+        setAllThemes(list);
+        const ai = s.analysis?.themes ?? [];
+        setSuggested(ai);
+        // Se ha già confermato, riparte dalle sue scelte; altrimenti dalle proposte dell'IA
+        const c: Partial<Choices> = s.choices ?? {
+          themes: ai.slice(0, MAX_THEMES),
+          mode: (s.analysis?.preferences?.mode as Mode) ?? undefined,
+          city: s.analysis?.preferences?.city ?? null,
+          max_budget_eur: s.analysis?.preferences?.max_budget_eur ?? null,
+        };
+        setThemes(c.themes ?? []);
+        setMode(c.mode ?? null);
+        setCity(c.city ?? "");
+        setBudget(c.max_budget_eur != null ? String(Math.round(c.max_budget_eur)) : "");
+        setGender(c.gender ?? "indifferente");
+      } catch (e: any) {
+        setError(e.message);
+      }
+    })();
+  }, []);
+
+  function toggleTheme(t: string) {
+    setSaved(false);
+    setThemes((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : cur.length < MAX_THEMES ? [...cur, t] : cur));
+  }
+
+  const needsCity = mode === "di persona";
+  const budgetNum = budget.trim() ? Number(budget) : null;
+  const budgetOk = budgetNum === null || (Number.isInteger(budgetNum) && budgetNum >= 0 && budgetNum <= 1000);
+  const valid = themes.length > 0 && mode !== null && (!needsCity || city.trim().length > 0) && budgetOk;
+
+  async function save() {
+    if (!sessionId || !valid) return;
+    setSaving(true);
+    setError("");
+    try {
+      await api(`/sessions/${sessionId}/choices`, {
+        method: "PUT",
+        auth: true,
+        body: { themes, mode, city: needsCity ? city.trim() : null, max_budget_eur: budgetNum, gender },
+      });
+      setSaved(true);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!allThemes) {
+    return (
+      <View style={[styles.root, styles.center]}>
+        {error ? <ErrorText testID="choices-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.root} testID="choices-screen">
+      <TopBar testID="choices-topbar" />
+      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
+        <Text style={styles.title}>Di cosa vuoi parlare?</Text>
+        <Text style={styles.body}>
+          {suggested.length
+            ? "Abbiamo segnato i temi che emergono dal tuo racconto. Puoi toglierli o aggiungerne altri."
+            : "Scegli i temi di cui vorresti parlare con lo psicologo."}{" "}
+          Al massimo {MAX_THEMES}.
+        </Text>
+        <View style={styles.chips} testID="choices-themes">
+          {allThemes.map((t) => {
+            const on = themes.includes(t);
+            return (
+              <Pressable
+                key={t}
+                testID={`choices-theme-${t.replace(/\s+/g, "-")}`}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on }}
+                onPress={() => toggleTheme(t)}
+                style={[styles.chip, on && styles.chipOn, !on && themes.length >= MAX_THEMES && { opacity: 0.4 }]}
+              >
+                {on ? <Feather name="check" size={14} color={colors.onBrandPrimary} /> : null}
+                <Text style={[styles.chipText, on && styles.chipTextOn]}>{t}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={styles.section}>Come preferisci fare gli incontri?</Text>
+        <Segmented testID="choices-mode" options={MODE_LABELS} value={mode} onChange={(v) => { setMode(v); setSaved(false); }} />
+        {needsCity ? (
+          <TextInput
+            testID="choices-city-input"
+            value={city}
+            onChangeText={(v) => { setCity(v); setSaved(false); }}
+            placeholder="In che città?"
+            placeholderTextColor={colors.muted}
+            maxLength={60}
+            autoCapitalize="words"
+            style={styles.input}
+          />
+        ) : null}
+
+        <Text style={styles.section}>Quanto puoi spendere al massimo a seduta?</Text>
+        <View style={styles.budgetRow}>
+          <TextInput
+            testID="choices-budget-input"
+            value={budget}
+            onChangeText={(v) => { setBudget(v.replace(/[^0-9]/g, "")); setSaved(false); }}
+            placeholder="Non so"
+            placeholderTextColor={colors.muted}
+            keyboardType="number-pad"
+            maxLength={4}
+            style={[styles.input, { flex: 1 }]}
+          />
+          <Text style={styles.euro}>€</Text>
+        </View>
+        <Text style={styles.small}>Lascia vuoto se non lo sai.</Text>
+
+        <Text style={styles.section}>Preferisci una psicologa o uno psicologo?</Text>
+        <Text style={styles.small}>Facoltativo. Lo useremo solo per scegliere tra due professionisti ugualmente adatti.</Text>
+        <Segmented testID="choices-gender" options={GENDER_LABELS} value={gender} onChange={(v) => { setGender(v); setSaved(false); }} />
+
+        <ErrorText testID="choices-error" message={error} />
+        {saved ? (
+          <View style={styles.done} testID="choices-saved">
+            <Text style={styles.doneTitle}>Fatto, grazie.</Text>
+            <Text style={styles.small}>Nel prossimo passo sceglieremo lo psicologo più adatto a te. Puoi ancora cambiare queste scelte.</Text>
+          </View>
+        ) : null}
+        <EmergencyNote testID="choices-emergency-112" />
+      </KeyboardAwareScrollView>
+      <Footer>
+        <PrimaryButton testID="choices-save-button" label="Conferma le mie scelte" disabled={!valid || saved} loading={saving} onPress={save} />
+      </Footer>
+    </View>
+  );
+}
+
+function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  testID,
+}: {
+  options: { value: T; label: string }[];
+  value: T | null;
+  onChange: (v: T) => void;
+  testID: string;
+}) {
+  const styles = useStyles();
+  return (
+    <View style={styles.segmented} testID={testID}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            testID={`${testID}-${o.value.replace(/\s+/g, "-")}`}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o.value)}
+            style={[styles.segment, on && styles.segmentOn]}
+          >
+            <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
+  content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
+  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
+  body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.muted },
+  section: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface, marginTop: spacing.lg },
+  small: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: c.borderStrong,
+    backgroundColor: c.surfaceSecondary,
+  },
+  chipOn: { backgroundColor: c.brandPrimary, borderColor: c.brandPrimary },
+  chipText: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.onSurface },
+  chipTextOn: { color: c.onBrandPrimary, fontWeight: "600" },
+  segmented: { flexDirection: "row", gap: spacing.sm },
+  segment: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.borderStrong,
+    backgroundColor: c.surfaceSecondary,
+  },
+  segmentOn: { backgroundColor: c.brandTertiary, borderColor: c.brandPrimary },
+  segmentText: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.onSurface, textAlign: "center" },
+  segmentTextOn: { color: c.onBrandTertiary, fontWeight: "700" },
+  input: {
+    minHeight: 52,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.borderStrong,
+    backgroundColor: c.surfaceSecondary,
+    paddingHorizontal: spacing.lg,
+    fontFamily: fonts.text,
+    fontSize: fontSize.lg,
+    color: c.onSurface,
+  },
+  budgetRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  euro: { fontFamily: fonts.text, fontSize: fontSize.xl, color: c.muted },
+  done: { padding: spacing.lg, borderRadius: radius.md, backgroundColor: c.brandTertiary, gap: spacing.xs },
+  doneTitle: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onBrandTertiary },
+}));

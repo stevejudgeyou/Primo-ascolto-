@@ -20,7 +20,8 @@ propone lo psicologo. Specifica di prodotto e PRD: vedi `docs/`.
 | - | Controllo del pericolo sul testo originale + schermata di emergenza (parole chiave da far rivedere a uno psicologo) | fatto |
 | 4 | Rileggi: correggere parole, togliere parti, confermare | fatto |
 | 5 | Analisi IA (Mistral Large 3) con verifica delle citazioni | fatto (da provare con chiave vera) |
-| 6-12 | Conferma temi, scelta psicologo, area psicologi, admin, cancellazione | da fare |
+| 6 | Conferma di temi e preferenze (modalità, città, budget, psicologa/psicologo) | fatto |
+| 7-12 | Scelta psicologo, area psicologi, admin, cancellazione | da fare |
 
 ## Provarla sul computer
 

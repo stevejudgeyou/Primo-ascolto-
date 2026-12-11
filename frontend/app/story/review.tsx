@@ -219,6 +219,11 @@ export default function Review() {
         ) : null}
         <EmergencyNote testID="review-emergency-112" />
       </ScrollView>
+      {locked && analysis && analysis.status !== "pending" ? (
+        <Footer>
+          <PrimaryButton testID="review-next-button" label="Continua: temi e preferenze" onPress={() => router.push("/story/choices")} />
+        </Footer>
+      ) : null}
       {!locked && !confirm ? (
         <Footer>
           <PrimaryButton
