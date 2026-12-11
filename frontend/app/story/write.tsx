@@ -1,21 +1,22 @@
 import Feather from "@react-native-vector-icons/feather";
-import { router, useLocalSearchParams } from "expo-router";
+import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, Pressable, Text, TextInput, View } from "react-native";
-import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef, KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api";
 import { PromptTicker } from "@/src/components/prompt-ticker";
 import { EmergencyNote, ErrorText, PrimaryButton, TopBar } from "@/src/components/ui";
-import { fmt, MAX_STORY_S, StorySession, TextPart } from "@/src/story";
+import { fmt, MAX_STORY_S, routeForSession, StorySession, TextPart } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export default function WriteStory() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const [id, setId] = useState<string | null>(null);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   const [parts, setParts] = useState<TextPart[] | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [running, setRunning] = useState(false);
@@ -30,12 +31,15 @@ export default function WriteStory() {
   useEffect(() => {
     api<StorySession>("/sessions/current", { auth: true })
       .then((s) => {
-        setParts(s?.text_parts ?? []);
+        const redirect = routeForSession(s, "text");
+        if (redirect) return router.replace(redirect as any);
+        setId(s!.id);
+        setParts(s!.text_parts);
         const last = s?.text_parts.at(-1);
         if (last) setElapsed(Math.min(MAX_STORY_S, Math.ceil(last.start_s)));
       })
       .catch((e) => setError(e.message));
-  }, [id]);
+  }, []);
 
   useEffect(() => {
     if (!running || timeUp) return;
@@ -57,7 +61,7 @@ export default function WriteStory() {
 
   async function send() {
     const t = text.trim();
-    if (!t || sending) return;
+    if (!t || sending || !id) return;
     setSending(true);
     setError("");
     try {
@@ -77,6 +81,7 @@ export default function WriteStory() {
   }
 
   async function finish() {
+    if (!id) return;
     setFinishing(true);
     setError("");
     try {
@@ -117,7 +122,7 @@ export default function WriteStory() {
           <Text style={styles.pauseText}>{running ? "Pausa" : "Riprendi"}</Text>
         </Pressable>
       </View>
-      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={120}>
+      <KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={120}>
         <PromptTicker elapsedS={elapsed} testID="write-prompts" />
         {parts.length === 0 ? (
           <Text style={styles.hint}>Scrivi una parte alla volta e inviala. Ogni parte viene salvata con il minuto in cui hai iniziato a scriverla.</Text>
@@ -150,16 +155,16 @@ export default function WriteStory() {
               editable={!timeUp}
               multiline
               maxLength={2000}
-              placeholder={timeUp ? "Il tempo è terminato" : "Scrivi qui…"}
+              placeholder={timeUp ? "Il tempo è terminato: invia l'ultima parte o premi Ho finito" : "Scrivi qui…"}
               placeholderTextColor={colors.muted}
               style={styles.input}
             />
             <Pressable
               testID="write-send-part-button"
               accessibilityLabel="Invia questa parte"
-              disabled={!text.trim() || sending || timeUp}
+              disabled={!text.trim() || sending}
               onPress={send}
-              style={[styles.sendBtn, (!text.trim() || timeUp) && { opacity: 0.4 }]}
+              style={[styles.sendBtn, !text.trim() && { opacity: 0.4 }]}
             >
               {sending ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Feather name="arrow-up" size={22} color={colors.onBrandPrimary} />}
             </Pressable>
@@ -172,6 +177,8 @@ export default function WriteStory() {
             onPress={() => {
               setRunning(false);
               setConfirm(true);
+              // il pannello di conferma compare in fondo: portalo in vista sui telefoni piccoli
+              setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
             }}
           />
         </View>

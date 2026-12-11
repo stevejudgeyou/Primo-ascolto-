@@ -38,7 +38,9 @@ export default function Welcome() {
               : cs?.status === "recorded"
                 ? "/story/sent"
                 : cs
-                  ? { pathname: cs.mode === "audio" ? "/story/record" : "/story/write", params: { id: cs.id } }
+                  ? cs.mode === "audio"
+                    ? "/story/record"
+                    : "/story/write"
                   : "/onboarding/done",
           );
           return;

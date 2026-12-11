@@ -30,7 +30,10 @@ export default function ConsentScreen() {
   }
 
   useEffect(() => {
-    load();
+    // Senza profilo o con il consenso già firmato questa schermata non serve
+    api<{ consent: unknown }>("/persons/me", { auth: true })
+      .then((me) => (me.consent ? router.replace("/onboarding/done") : load()))
+      .catch(() => router.replace("/"));
   }, []);
 
   async function submit() {

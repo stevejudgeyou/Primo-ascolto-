@@ -1,6 +1,6 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { api } from "@/src/api";
@@ -19,12 +19,19 @@ export default function ChooseMode() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
 
+  // Racconto già inviato: non si può sceglierne un altro
+  useEffect(() => {
+    api<StorySession | null>("/sessions/current", { auth: true })
+      .then((s) => s?.status === "recorded" && router.replace("/story/sent"))
+      .catch(() => router.replace("/"));
+  }, []);
+
   async function choose(mode: "audio" | "text") {
     setBusy(mode);
     setError("");
     try {
       const s = await api<StorySession>("/sessions", { method: "POST", auth: true, body: { mode } });
-      router.push({ pathname: mode === "audio" ? "/story/record" : "/story/write", params: { id: s.id } });
+      router.push(s.mode === "audio" ? "/story/record" : "/story/write");
     } catch (e: any) {
       setError(e.message);
     } finally {

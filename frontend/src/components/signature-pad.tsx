@@ -23,6 +23,8 @@ export function useSignaturePad({
   const pathsRef = useRef<string[]>([]);
   const size = useRef({ width: 0, height: 0 });
 
+  // I gestori leggono i ref solo durante il tocco, non durante il disegno della schermata.
+  /* eslint-disable react-hooks/refs */
   const responder = useMemo(
     () =>
       PanResponder.create({
@@ -47,6 +49,7 @@ export function useSignaturePad({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
+  /* eslint-enable react-hooks/refs */
 
   function finish() {
     onDrawingChange?.(false);

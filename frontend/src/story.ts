@@ -30,3 +30,13 @@ export type StorySession = {
   text_parts: TextPart[];
   audio: { duration_s: number; size: number } | null;
 };
+
+// Lo schermo di registrazione/scrittura non si fida del parametro "id" nell'indirizzo:
+// legge il racconto dal server e porta la persona nel posto giusto.
+// Ritorna il racconto solo se è una bozza nella modalità attesa; altrimenti reindirizza e ritorna null.
+export function routeForSession(s: StorySession | null, expected: "audio" | "text"): string | null {
+  if (!s) return "/story";
+  if (s.status === "recorded") return "/story/sent";
+  if (s.mode !== expected) return s.mode === "audio" ? "/story/record" : "/story/write";
+  return null;
+}

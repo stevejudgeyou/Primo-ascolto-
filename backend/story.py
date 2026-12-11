@@ -6,8 +6,9 @@ from typing import Annotated, List, Literal, Optional
 from bson import ObjectId
 from cryptography.fernet import Fernet
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from motor.motor_asyncio import AsyncIOMotorGridFSBucket
+from gridfs import AsyncGridFSBucket
 from pydantic import BaseModel, Field
+from pymongo.errors import DuplicateKeyError
 
 from models import BaseDocument, Person
 
@@ -73,7 +74,7 @@ def session_public(s: Session) -> dict:
 def build_router(db, current_person) -> APIRouter:
     router = APIRouter()
     fernet = Fernet(os.environ["AUDIO_ENC_KEY"].encode())
-    bucket = AsyncIOMotorGridFSBucket(db, bucket_name="audio")
+    bucket = AsyncGridFSBucket(db, bucket_name="audio")
 
     async def consenting_person(person: Annotated[Person, Depends(current_person)]) -> Person:
         if not person.consent:
@@ -96,21 +97,30 @@ def build_router(db, current_person) -> APIRouter:
 
     @router.post("/sessions")
     async def create_session(data: SessionCreate, person: Annotated[Person, Depends(consenting_person)]):
-        doc = await db.sessions.find_one({"person_id": person.id}, sort=[("created_at", -1)])
-        if doc:
-            s = Session.from_mongo(doc)
-            if s.status == "recorded":
-                raise HTTPException(409, "Hai già inviato il tuo racconto")
-            if s.mode != data.mode:
-                if s.text_parts:
-                    raise HTTPException(409, "Hai già iniziato a scrivere: continua per iscritto")
-                await db.sessions.update_one({"_id": ObjectId(s.id)}, {"$set": {"mode": data.mode}})
-                s.mode = data.mode
+        for _ in range(2):
+            doc = await db.sessions.find_one({"person_id": person.id}, sort=[("created_at", -1)])
+            if doc:
+                s = Session.from_mongo(doc)
+                if s.status == "recorded":
+                    raise HTTPException(409, "Hai già inviato il tuo racconto")
+                if s.mode != data.mode:
+                    # Si cambia modalità solo finché non c'è nessuna parte scritta
+                    res = await db.sessions.update_one(
+                        {"_id": ObjectId(s.id), "status": "draft", "text_parts": {"$size": 0}},
+                        {"$set": {"mode": data.mode}},
+                    )
+                    if res.modified_count != 1:
+                        raise HTTPException(409, "Hai già iniziato a scrivere: continua per iscritto")
+                    s.mode = data.mode
+                return session_public(s)
+            s = Session(person_id=person.id, mode=data.mode, created_at=now_iso())
+            try:
+                res = await db.sessions.insert_one(s.to_mongo())
+            except DuplicateKeyError:
+                continue  # un'altra richiesta ha appena creato la bozza: la rileggiamo
+            s.id = str(res.inserted_id)
             return session_public(s)
-        s = Session(person_id=person.id, mode=data.mode, created_at=now_iso())
-        res = await db.sessions.insert_one(s.to_mongo())
-        s.id = str(res.inserted_id)
-        return session_public(s)
+        raise HTTPException(409, "Riprova tra un attimo")
 
     @router.get("/sessions/current")
     async def current_session(person: Annotated[Person, Depends(consenting_person)]):
@@ -143,7 +153,11 @@ def build_router(db, current_person) -> APIRouter:
         if not s.text_parts:
             raise HTTPException(400, "Scrivi almeno una parte del racconto")
         ts = now_iso()
-        await db.sessions.update_one({"_id": ObjectId(s.id)}, {"$set": {"status": "recorded", "finished_at": ts}})
+        res = await db.sessions.update_one(
+            {"_id": ObjectId(s.id), "status": "draft"}, {"$set": {"status": "recorded", "finished_at": ts}}
+        )
+        if res.modified_count != 1:
+            raise HTTPException(409, "Il racconto è già stato inviato")
         s.status, s.finished_at = "recorded", ts
         return session_public(s)
 
@@ -185,4 +199,4 @@ def build_router(db, current_person) -> APIRouter:
 
 async def delete_audio_file(db, file_id: str) -> None:
     """Cancellazione reale del file cifrato dall'archivio (usata dalla conservazione, Step 12)."""
-    await AsyncIOMotorGridFSBucket(db, bucket_name="audio").delete(ObjectId(file_id))
+    await AsyncGridFSBucket(db, bucket_name="audio").delete(ObjectId(file_id))

@@ -1,0 +1,51 @@
+# Primo Ascolto
+
+App in italiano che aiuta una persona a trovare lo psicologo più adatto. Non fa terapia né diagnosi:
+la persona racconta (a voce o per iscritto), l'IA riassume con citazioni verificabili e il sistema
+propone lo psicologo. Specifica di prodotto e PRD: vedi `docs/`.
+
+## Com'è fatta
+
+- `frontend/`: l'app (Expo + React Native, funziona su telefono e nel browser)
+- `backend/`: il server (FastAPI + MongoDB)
+- `docs/`: linee guida di design e report dei test fatti su Emergent
+
+## Stato
+
+| Step | Cosa | Stato |
+|---|---|---|
+| 1 | Benvenuto, maggiore età, nome, consenso firmato | fatto |
+| 2 | Racconto a voce (audio cifrato) o per iscritto, con spunti | fatto |
+| 3 | Trascrizione in parti brevi con il minuto | da fare |
+| 4-12 | Rileggi, analisi IA, scelta psicologo, area psicologi, admin, cancellazione | da fare |
+
+## Provarla sul computer
+
+Servono [Docker](https://www.docker.com/), Python 3.12+ e Node.js 22+.
+
+```bash
+# 1. Database
+docker compose up -d
+
+# 2. Server
+cd backend
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+cp .env.example .env        # poi riempi JWT_SECRET e AUDIO_ENC_KEY (istruzioni nel file)
+.venv/bin/uvicorn server:app --port 8001 --reload
+
+# 3. Test del server (in un altro terminale, con il server acceso)
+cd backend && .venv/bin/pytest
+
+# 4. App
+cd frontend
+cp .env.example .env
+npm install
+npx expo start              # premi "w" per il browser, oppure inquadra il QR con Expo Go
+```
+
+## Regole fisse
+
+- L'IA non fa diagnosi né ipotesi cliniche: riporta solo ciò che la persona ha detto, con la fonte.
+- Numeri di emergenza sempre visibili. Rischio rilevato = schermata di emergenza.
+- Audio cifrato, ascoltabile solo dallo psicologo assegnato, poi cancellato.
+- I file `.env` contengono segreti: non vanno mai su GitHub.

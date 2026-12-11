@@ -7,15 +7,15 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from "expo-audio";
-import { router, useLocalSearchParams } from "expo-router";
+import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 
-import { API_BASE, getPersonToken } from "@/src/api";
+import { api, API_BASE, getPersonToken } from "@/src/api";
 import { PromptTicker } from "@/src/components/prompt-ticker";
 import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
-import { fmt, MAX_STORY_S } from "@/src/story";
+import { fmt, MAX_STORY_S, routeForSession, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 import { uploadForm } from "@/src/utils/upload";
 
@@ -24,7 +24,8 @@ type Phase = "checking" | "permission" | "blocked" | "ready" | "recording" | "pa
 export default function RecordStory() {
   const styles = useStyles();
   const { colors } = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const [id, setId] = useState<string | null>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const state = useAudioRecorderState(recorder, 250);
   const [phase, setPhase] = useState<Phase>("checking");
@@ -36,7 +37,15 @@ export default function RecordStory() {
   const remainingS = MAX_STORY_S - elapsedS;
 
   useEffect(() => {
-    getRecordingPermissionsAsync().then((p) => setPhase(p.granted ? "ready" : "permission"));
+    api<StorySession>("/sessions/current", { auth: true })
+      .then(async (s) => {
+        const redirect = routeForSession(s, "audio");
+        if (redirect) return router.replace(redirect as any);
+        setId(s!.id);
+        const p = await getRecordingPermissionsAsync();
+        setPhase(p.granted ? "ready" : "permission");
+      })
+      .catch((e) => setError(e.message));
   }, []);
 
   // In Expo Go the recording cannot continue in background: pause it so nothing is lost.
@@ -89,6 +98,7 @@ export default function RecordStory() {
   function askFinish() {
     if (recorder.isRecording) recorder.pause();
     setPhase("confirm");
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
   }
 
   async function stopAndUpload() {
@@ -108,7 +118,7 @@ export default function RecordStory() {
   }
 
   async function upload() {
-    if (!recorded.current) return;
+    if (!recorded.current || !id) return;
     setPhase("uploading");
     setError("");
     try {
@@ -137,7 +147,7 @@ export default function RecordStory() {
   return (
     <View style={styles.root} testID="record-screen">
       <TopBar testID="record-topbar" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         <View style={styles.timerWrap}>
           <Text style={styles.timerLabel}>{phase === "paused" || phase === "confirm" ? "In pausa" : "Tempo rimasto"}</Text>
           <Text style={styles.timer} testID="record-timer">
@@ -158,7 +168,10 @@ export default function RecordStory() {
                 : "Usiamo il microfono solo mentre registri il tuo racconto. L'audio viene cifrato e potrà ascoltarlo solo lo psicologo a cui verrai indirizzato."}
             </Text>
             {phase === "blocked" ? (
-              <PrimaryButton testID="record-open-settings-button" label="Apri impostazioni" onPress={() => Linking.openSettings()} />
+              // Nel browser non esiste "apri impostazioni": la persona usa il lucchetto vicino all'indirizzo
+              Platform.OS === "web" ? null : (
+                <PrimaryButton testID="record-open-settings-button" label="Apri impostazioni" onPress={() => Linking.openSettings()} />
+              )
             ) : (
               <PrimaryButton testID="record-allow-mic-button" label={askedOnce ? "Riprova" : "Consenti il microfono"} onPress={askPermission} />
             )}
@@ -227,7 +240,7 @@ function RecordButton({
 
   const ring = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
   const disabled = phase === "uploading" || phase === "confirm" || phase === "upload-error";
-  const label = recording ? "Pausa" : phase === "paused" ? "Riprendi" : "Inizia a registrare";
+  const label = recording ? "Pausa" : phase === "paused" ? "Riprendi" : phase === "confirm" ? "In pausa" : "Inizia a registrare";
   const icon = recording ? "pause" : "mic";
 
   return (

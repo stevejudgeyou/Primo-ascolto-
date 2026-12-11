@@ -1,8 +1,7 @@
-import asyncio
 import hashlib
 import logging
 import os
-from contextlib import suppress
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated, List, Optional
@@ -12,9 +11,8 @@ from bson import ObjectId
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
-from pymongo import ASCENDING, DESCENDING, IndexModel
+from pymongo import ASCENDING, DESCENDING, AsyncMongoClient, IndexModel
 from starlette.middleware.cors import CORSMiddleware
 
 from consent_text import CONSENT_TEXT, CONSENT_VERSION
@@ -24,7 +22,7 @@ from story import build_router as build_story_router
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
-client = AsyncIOMotorClient(os.environ["MONGO_URL"])
+client = AsyncMongoClient(os.environ["MONGO_URL"], tz_aware=True)
 db = client[os.environ["DB_NAME"]]
 JWT_SECRET = os.environ["JWT_SECRET"]
 JWT_ALG = "HS256"
@@ -32,7 +30,11 @@ PERSON_TOKEN_DAYS = 30
 
 INDEXES: dict[str, list[IndexModel]] = {
     "persons": [IndexModel([("created_at", ASCENDING)], name="created_at")],
-    "sessions": [IndexModel([("person_id", ASCENDING), ("created_at", DESCENDING)], name="person_created")],
+    "sessions": [
+        IndexModel([("person_id", ASCENDING), ("created_at", DESCENDING)], name="person_created"),
+        # Un solo racconto per persona: impedisce due bozze create in parallelo
+        IndexModel([("person_id", ASCENDING)], name="one_story_per_person", unique=True),
+    ],
 }
 
 logger = logging.getLogger(__name__)
@@ -92,7 +94,15 @@ async def current_person(
     return Person.from_mongo(doc)
 
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Gli indici vanno creati prima di servire richieste: quello unico protegge da doppioni
+    await ensure_indexes()
+    yield
+    await client.close()
+
+
+app = FastAPI(title="Primo Ascolto API", lifespan=lifespan)
 
 
 @app.get("/health", include_in_schema=False)
@@ -184,16 +194,3 @@ app.add_middleware(
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
-
-
-@app.on_event("startup")
-async def start_index_build():
-    app.state.index_task = asyncio.create_task(ensure_indexes())
-
-
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    app.state.index_task.cancel()
-    with suppress(asyncio.CancelledError):
-        await app.state.index_task
-    client.close()

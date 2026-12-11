@@ -1,10 +1,10 @@
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { api, setPersonToken } from "@/src/api";
+import { api, getPersonToken, setPersonToken } from "@/src/api";
 import { ErrorText, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -17,9 +17,17 @@ export default function Alias() {
   const [error, setError] = useState("");
   const valid = alias.trim().length > 0;
   const { adult } = useLocalSearchParams<{ adult?: string }>();
+  // Un ref blocca subito il secondo invio (Invio premuto due volte); lo stato arriva un attimo dopo
+  const inFlight = useRef(false);
+
+  // Chi ha già un profilo non deve crearne un altro: la schermata iniziale lo porta al passo giusto
+  useEffect(() => {
+    getPersonToken().then((t) => t && router.replace("/"));
+  }, []);
 
   async function submit() {
-    if (!valid || loading) return;
+    if (!valid || inFlight.current) return;
+    inFlight.current = true;
     setLoading(true);
     setError("");
     try {
@@ -28,6 +36,7 @@ export default function Alias() {
       router.replace("/onboarding/consent");
     } catch (e: any) {
       setError(e.message);
+      inFlight.current = false;
     } finally {
       setLoading(false);
     }
