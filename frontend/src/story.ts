@@ -32,6 +32,11 @@ export type StorySession = {
   transcript: { status: "pending" | "done" | "error"; parts: TranscriptPart[] } | null;
   risk: { detected: boolean };
   review: { parts: ReviewPart[]; confirmed_at: string | null } | null;
+  analysis: {
+    status: "pending" | "done" | "error";
+    themes: string[];
+    preferences: { mode: string | null; city: string | null; max_budget_eur: number | null; about_psychologist: string[] } | null;
+  } | null;
 };
 
 export type ReviewPart = { idx: number; start_s: number; original: string; text: string; excluded: boolean };

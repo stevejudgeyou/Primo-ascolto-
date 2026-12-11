@@ -23,6 +23,8 @@ export default function Review() {
   const [confirm, setConfirm] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
+  const [analysis, setAnalysis] = useState<StorySession["analysis"]>(null);
+  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -33,11 +35,37 @@ export default function Review() {
         setSessionId(s.id);
         setParts(s.review!.parts);
         setConfirmedAt(s.review!.confirmed_at);
+        setAnalysis(s.analysis);
       } catch (e: any) {
         setError(e.message);
       }
     })();
   }, []);
+
+  // Step 5: dopo la conferma l'analisi gira sul server; ricontrolla finché non è pronta
+  const analysisPending = !!confirmedAt && (!analysis || analysis.status === "pending");
+  useEffect(() => {
+    if (!analysisPending) return;
+    const t = setInterval(() => {
+      api<StorySession>("/sessions/current", { auth: true })
+        .then((s) => setAnalysis(s.analysis))
+        .catch(() => {});
+    }, 3000);
+    return () => clearInterval(t);
+  }, [analysisPending]);
+
+  async function retryAnalysis() {
+    if (!sessionId) return;
+    setRetrying(true);
+    setError("");
+    try {
+      setAnalysis((await api<StorySession>(`/sessions/${sessionId}/analyze`, { method: "POST", auth: true })).analysis);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setRetrying(false);
+    }
+  }
 
   async function patch(idx: number, body: { text?: string; excluded?: boolean }) {
     if (!sessionId) return;
@@ -61,7 +89,9 @@ export default function Review() {
     try {
       const s = await api<StorySession>(`/sessions/${sessionId}/review/confirm`, { method: "POST", auth: true });
       setConfirmedAt(s.review!.confirmed_at);
+      setAnalysis(s.analysis);
       setConfirm(false);
+      setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: true }), 50);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -87,9 +117,34 @@ export default function Review() {
         <Text style={styles.title}>{locked ? "Racconto confermato" : "Rileggi il tuo racconto"}</Text>
         <Text style={styles.body}>
           {locked
-            ? "Grazie. Nel prossimo passo prepareremo una sintesi con le tue parole, per scegliere lo psicologo più adatto."
+            ? "Grazie. Ora prepariamo una sintesi con le tue parole, per scegliere lo psicologo più adatto."
             : "Puoi correggere le parole sbagliate e togliere le parti che non vuoi condividere. Lo psicologo vedrà solo le parti rimaste."}
         </Text>
+
+        {locked ? (
+          <View style={styles.analysis} testID="review-analysis">
+            {analysisPending ? (
+              <View style={styles.analysisRow} testID="review-analysis-pending">
+                <ActivityIndicator color={colors.brandPrimary} />
+                <Text style={styles.small}>Stiamo preparando la sintesi. Può volerci un minuto.</Text>
+              </View>
+            ) : analysis?.status === "error" ? (
+              <View style={{ gap: spacing.md }} testID="review-analysis-error">
+                <Text style={styles.small}>La sintesi non è riuscita. Il tuo racconto è al sicuro: puoi riprovare.</Text>
+                <PrimaryButton testID="review-analysis-retry-button" label="Riprova" loading={retrying} onPress={retryAnalysis} />
+              </View>
+            ) : analysis?.status === "done" ? (
+              <View style={{ gap: spacing.sm }} testID="review-analysis-done">
+                <Text style={styles.analysisTitle}>Sintesi pronta</Text>
+                <Text style={styles.small}>
+                  {analysis.themes.length
+                    ? `Dal tuo racconto emergono questi temi: ${analysis.themes.join(", ")}. Nel prossimo passo potrai confermarli o cambiarli.`
+                    : "Nel prossimo passo potrai indicare i temi e le preferenze per lo psicologo."}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
 
         {parts.map((p) => {
           const isEditing = editing === p.idx;
@@ -252,6 +307,9 @@ const useStyles = makeStyles((c) => ({
     borderColor: c.borderStrong,
   },
   smallBtnText: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.onSurface, fontWeight: "600" },
+  analysis: { padding: spacing.lg, borderRadius: radius.md, backgroundColor: c.brandTertiary },
+  analysisRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  analysisTitle: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onBrandTertiary },
   confirm: { backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, padding: spacing.lg, gap: spacing.md },
   confirmTitle: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
 }));

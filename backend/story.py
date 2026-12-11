@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 from models import BaseDocument, Person
+from analysis import Analysis, call_model, provider_name as analysis_provider, verify
 from risk import detect as detect_risk
 from transcription import Transcript, TranscriptionError, now_iso as t_now, provider_name, split_into_parts, transcribe
 
@@ -55,6 +56,7 @@ class Session(BaseDocument):
     risk_flags: List["RiskFlag"] = []
     emergency_events: List["EmergencyEvent"] = []
     review: Optional["Review"] = None
+    analysis: Optional[Analysis] = None
 
 
 class RiskFlag(BaseModel):
@@ -133,6 +135,7 @@ def session_public(s: Session) -> dict:
             else None
         ),
         "risk": {"detected": bool(s.risk_flags)},
+        "analysis": analysis_public(s.analysis),
         "review": (
             {
                 "parts": [p.model_dump() for p in s.review.parts],
@@ -142,6 +145,23 @@ def session_public(s: Session) -> dict:
             else None
         ),
     }
+
+
+def analysis_public(a: Optional[Analysis]) -> Optional[dict]:
+    """Alla persona mostriamo solo temi e preferenze (Step 6). Sintesi, rischio e domande sono per lo psicologo."""
+    if not a:
+        return None
+    out: dict = {"status": a.status, "themes": [], "preferences": None}
+    if a.status == "done" and a.result:
+        r = a.result
+        out["themes"] = [t.text for t in r.themes if t.found]
+        out["preferences"] = {
+            "mode": r.preferences.mode.text if r.preferences.mode else None,
+            "city": r.preferences.city.text if r.preferences.city else None,
+            "max_budget_eur": r.preferences.max_budget_eur,
+            "about_psychologist": [c.text for c in r.preferences.about_psychologist if c.found],
+        }
+    return out
 
 
 def risk_flags_for(source: str, parts) -> List[dict]:
@@ -416,7 +436,9 @@ def build_router(db, current_person) -> APIRouter:
         return doc["review"]["parts"][pos]
 
     @router.post("/sessions/{session_id}/review/confirm")
-    async def confirm_review(session_id: str, person: Annotated[Person, Depends(consenting_person)]):
+    async def confirm_review(
+        session_id: str, background: BackgroundTasks, person: Annotated[Person, Depends(consenting_person)]
+    ):
         s = await reviewable(session_id, person)
         if all(p.excluded for p in s.review.parts):
             raise HTTPException(400, "Lascia almeno una parte del racconto")
@@ -427,7 +449,59 @@ def build_router(db, current_person) -> APIRouter:
         if res.modified_count != 1:
             raise HTTPException(409, "Hai già confermato il racconto")
         s.review.confirmed_at = ts
+        # Step 5: l'analisi IA parte subito dopo la conferma
+        s = await start_analysis(s, background)
         return session_public(s)
+
+    # ---------- Step 5: analisi IA ----------
+    async def run_analysis(session_id: str) -> None:
+        doc = await db.sessions.find_one({"_id": ObjectId(session_id)})
+        if not doc:
+            return
+        s = Session.from_mongo(doc)
+        kept = [{"idx": p.idx, "start_s": p.start_s, "text": p.text} for p in s.review.parts if not p.excluded]
+        try:
+            model, raw = await call_model(kept)
+            result = verify(raw, kept, keyword_risk=bool(s.risk_flags))
+            update = {
+                "analysis.status": "done",
+                "analysis.model": model,
+                "analysis.result": result.model_dump(),
+                "analysis.error": None,
+                "analysis.finished_at": now_iso(),
+            }
+        except Exception as exc:  # noqa: BLE001 - l'errore va salvato, mai lasciare 'pending'
+            logger.error("Analisi %s fallita: %s", session_id, exc)
+            update = {"analysis.status": "error", "analysis.error": str(exc)[:500], "analysis.finished_at": now_iso()}
+        await db.sessions.update_one({"_id": ObjectId(session_id), "analysis.status": "pending"}, {"$set": update})
+
+    async def start_analysis(s: Session, background: BackgroundTasks) -> Session:
+        stale = (datetime.now(timezone.utc) - timedelta(minutes=15)).isoformat()
+        analysis = Analysis(status="pending", provider=analysis_provider(), requested_at=now_iso())
+        res = await db.sessions.update_one(
+            {
+                "_id": ObjectId(s.id),
+                "review.confirmed_at": {"$ne": None},
+                "$or": [
+                    {"analysis": None},
+                    {"analysis.status": "error"},
+                    {"analysis.status": "pending", "analysis.requested_at": {"$lt": stale}},
+                ],
+            },
+            {"$set": {"analysis": analysis.model_dump()}},
+        )
+        if res.modified_count != 1:
+            raise HTTPException(409, "L'analisi è già in corso o completata")
+        background.add_task(run_analysis, s.id)
+        s.analysis = analysis
+        return s
+
+    @router.post("/sessions/{session_id}/analyze")
+    async def retry_analysis(session_id: str, background: BackgroundTasks, person: Annotated[Person, Depends(consenting_person)]):
+        s = await own_session(session_id, person)
+        if not s.review or not s.review.confirmed_at:
+            raise HTTPException(409, "Prima conferma il racconto in \"Rileggi\"")
+        return session_public(await start_analysis(s, background))
 
     return router
 
