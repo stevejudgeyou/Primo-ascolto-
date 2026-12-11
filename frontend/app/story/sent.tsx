@@ -6,6 +6,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, setPersonToken } from "@/src/api";
+import { EmergencyScreen } from "@/src/components/emergency";
 import { EmergencyNote, ErrorText, Footer, PrimaryButton } from "@/src/components/ui";
 import { fmt, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -19,6 +20,7 @@ export default function StorySent() {
   const [s, setS] = useState<StorySession | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState("");
+  const [emergencyDone, setEmergencyDone] = useState(false);
 
   const load = useCallback(() => api<StorySession>("/sessions/current", { auth: true }).then(setS), []);
 
@@ -47,6 +49,13 @@ export default function StorySent() {
     }
   }
 
+  // Racconto audio: il controllo del pericolo avviene all'arrivo della trascrizione, prima di "Rileggi"
+  const showEmergency = !!s && s.mode === "audio" && s.risk.detected && !emergencyDone;
+  async function closeEmergency() {
+    setEmergencyDone(true);
+    if (s) await api(`/sessions/${s.id}/emergency`, { method: "POST", auth: true, body: { choice: "continue", at_s: s.audio?.duration_s ?? 0 } }).catch(() => {});
+  }
+
   const parts =
     s?.mode === "text"
       ? s.text_parts.map((p) => ({ idx: p.idx, start_s: p.start_s, text: p.text }))
@@ -56,6 +65,7 @@ export default function StorySent() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + spacing["2xl"] }]} testID="story-sent-screen">
+      <EmergencyScreen visible={showEmergency} onContinue={closeEmergency} continueLabel="Ho capito, continua" />
       <ScrollView contentContainerStyle={styles.content}>
         <Animated.View entering={FadeIn.duration(500)} style={{ gap: spacing.lg }}>
           <View style={styles.icon}>
@@ -90,7 +100,7 @@ export default function StorySent() {
         {parts.length > 0 ? (
           <View style={{ gap: spacing.sm }} testID="story-transcript">
             <Text style={styles.sectionTitle}>Il tuo racconto, in parti</Text>
-            <Text style={styles.small}>Nel prossimo passo potrai rileggerlo, correggere parole e togliere le parti che non vuoi condividere.</Text>
+            <Text style={styles.small}>Con &quot;Rileggi&quot; puoi correggere parole e togliere le parti che non vuoi condividere.</Text>
             {parts.map((p) => (
               <View key={p.idx} style={styles.part} testID={`story-transcript-part-${p.idx}`}>
                 <Text style={styles.partTime}>{fmt(p.start_s)}</Text>
@@ -103,7 +113,12 @@ export default function StorySent() {
         <EmergencyNote testID="story-sent-emergency-112" />
       </ScrollView>
       <Footer>
-        <PrimaryButton testID="story-sent-next-button" label="Rileggi: prossimo passo" disabled onPress={() => {}} />
+        <PrimaryButton
+          testID="story-sent-next-button"
+          label={s?.review?.confirmed_at ? "Vedi il racconto confermato" : "Rileggi il racconto"}
+          disabled={parts.length === 0}
+          onPress={() => router.push("/story/review")}
+        />
         <PrimaryButton
           testID="story-sent-reset-button"
           label="Ricomincia (solo per prova)"

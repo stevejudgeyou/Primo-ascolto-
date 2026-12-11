@@ -6,6 +6,7 @@ import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef, KeyboardStick
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api";
+import { EmergencyScreen } from "@/src/components/emergency";
 import { PromptTicker } from "@/src/components/prompt-ticker";
 import { EmergencyNote, ErrorText, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fmt, MAX_STORY_S, routeForSession, StorySession, TextPart } from "@/src/story";
@@ -25,6 +26,7 @@ export default function WriteStory() {
   const [confirm, setConfirm] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [error, setError] = useState("");
+  const [emergencyAt, setEmergencyAt] = useState<number | null>(null);
   const partStart = useRef<number | null>(null);
   const timeUp = elapsed >= MAX_STORY_S;
 
@@ -65,7 +67,7 @@ export default function WriteStory() {
     setSending(true);
     setError("");
     try {
-      const part = await api<TextPart>(`/sessions/${id}/text-parts`, {
+      const part = await api<TextPart & { risk: boolean }>(`/sessions/${id}/text-parts`, {
         method: "POST",
         auth: true,
         body: { text: t, start_s: partStart.current ?? elapsed },
@@ -73,11 +75,23 @@ export default function WriteStory() {
       setParts((p) => [...(p ?? []), part]);
       setText("");
       partStart.current = null;
+      if (part.risk) {
+        // Parole di pericolo: schermata di emergenza subito, tempo in pausa
+        setRunning(false);
+        setEmergencyAt(elapsed);
+      }
     } catch (e: any) {
       setError(e.message);
     } finally {
       setSending(false);
     }
+  }
+
+  async function emergencyChoice(choice: "continue" | "stop") {
+    const at_s = emergencyAt ?? elapsed;
+    setEmergencyAt(null);
+    if (id) await api(`/sessions/${id}/emergency`, { method: "POST", auth: true, body: { choice, at_s } }).catch(() => {});
+    if (choice === "stop") await finish();
   }
 
   async function finish() {
@@ -103,6 +117,7 @@ export default function WriteStory() {
 
   return (
     <View style={styles.root} testID="write-screen">
+      <EmergencyScreen visible={emergencyAt !== null} onContinue={() => emergencyChoice("continue")} onStop={() => emergencyChoice("stop")} />
       <TopBar testID="write-topbar" />
       <View style={styles.timerRow}>
         <View>

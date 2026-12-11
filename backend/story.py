@@ -1,4 +1,10 @@
-"""Step 2: il racconto (audio o scritto). Audio cifrato (Fernet) in GridFS: si può cancellare davvero."""
+"""Il racconto (Step 2-4).
+
+Step 2: audio cifrato (Fernet) in GridFS, si può cancellare davvero; oppure testo a parti.
+Step 3: trascrizione (vedi transcription.py).
+Controllo del pericolo sul testo originale (vedi risk.py), prima di "Rileggi".
+Step 4: "Rileggi": la persona corregge parole o toglie parti; l'originale resta salvato.
+"""
 import logging
 import os
 from datetime import datetime, timedelta, timezone
@@ -12,6 +18,7 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 from models import BaseDocument, Person
+from risk import detect as detect_risk
 from transcription import Transcript, TranscriptionError, now_iso as t_now, provider_name, split_into_parts, transcribe
 
 logger = logging.getLogger(__name__)
@@ -45,6 +52,50 @@ class Session(BaseDocument):
     text_parts: List[TextPart] = []
     audio: Optional[AudioMeta] = None
     transcript: Optional[Transcript] = None
+    risk_flags: List["RiskFlag"] = []
+    emergency_events: List["EmergencyEvent"] = []
+    review: Optional["Review"] = None
+
+
+class RiskFlag(BaseModel):
+    source: Literal["text", "transcript"]
+    idx: int
+    start_s: float
+    categories: List[str]
+    detected_at: str
+
+
+class EmergencyEvent(BaseModel):
+    choice: Literal["continue", "stop"]
+    at_s: float  # minuto del racconto in cui è comparsa la schermata
+    at: str
+
+
+class ReviewPart(BaseModel):
+    idx: int
+    start_s: float
+    original: str
+    text: str
+    excluded: bool = False
+
+
+class Review(BaseModel):
+    parts: List[ReviewPart]
+    created_at: str
+    confirmed_at: Optional[str] = None
+
+
+Session.model_rebuild()
+
+
+class EmergencyIn(BaseModel):
+    choice: Literal["continue", "stop"]
+    at_s: float = Field(ge=0, le=MAX_STORY_S + 5)
+
+
+class ReviewPartIn(BaseModel):
+    text: Optional[str] = Field(default=None, max_length=2000)
+    excluded: Optional[bool] = None
 
 
 class SessionCreate(BaseModel):
@@ -81,7 +132,36 @@ def session_public(s: Session) -> dict:
             if s.transcript
             else None
         ),
+        "risk": {"detected": bool(s.risk_flags)},
+        "review": (
+            {
+                "parts": [p.model_dump() for p in s.review.parts],
+                "confirmed_at": s.review.confirmed_at,
+            }
+            if s.review
+            else None
+        ),
     }
+
+
+def risk_flags_for(source: str, parts) -> List[dict]:
+    flags = []
+    for p in parts:
+        cats = detect_risk(p.text)
+        if cats:
+            flags.append(RiskFlag(source=source, idx=p.idx, start_s=p.start_s, categories=cats, detected_at=now_iso()).model_dump())
+    return flags
+
+
+def source_parts(s: Session):
+    """Le parti da rileggere: quelle scritte, oppure la trascrizione finita. None se non ancora pronte."""
+    if s.status != "recorded":
+        return None
+    if s.mode == "text":
+        return s.text_parts
+    if s.transcript and s.transcript.status == "done":
+        return s.transcript.parts
+    return None
 
 
 def build_router(db, current_person) -> APIRouter:
@@ -157,7 +237,10 @@ def build_router(db, current_person) -> APIRouter:
         )
         if res.modified_count != 1:
             raise HTTPException(409, "Parte non salvata, riprova")
-        return part.model_dump()
+        flags = risk_flags_for("text", [part])
+        if flags:
+            await db.sessions.update_one({"_id": ObjectId(s.id)}, {"$push": {"risk_flags": {"$each": flags}}})
+        return {**part.model_dump(), "risk": bool(flags)}
 
     @router.post("/sessions/{session_id}/finish")
     async def finish_text(session_id: str, person: Annotated[Person, Depends(consenting_person)]):
@@ -233,7 +316,12 @@ def build_router(db, current_person) -> APIRouter:
         except Exception as exc:  # noqa: BLE001 - qualsiasi errore va salvato, non perso
             logger.error("Trascrizione %s fallita: %s", session_id, exc)
             update = {"transcript.status": "error", "transcript.error": str(exc)[:500], "transcript.finished_at": t_now()}
-        await db.sessions.update_one({"_id": ObjectId(session_id), "transcript.status": "pending"}, {"$set": update})
+        ops = {"$set": update}
+        if update["transcript.status"] == "done":
+            flags = risk_flags_for("transcript", parts)
+            if flags:
+                ops["$push"] = {"risk_flags": {"$each": flags}}
+        await db.sessions.update_one({"_id": ObjectId(session_id), "transcript.status": "pending"}, ops)
 
     async def start_transcription(s: Session, background: BackgroundTasks) -> Session:
         """Segna il racconto come 'in trascrizione' (una volta sola) e avvia il lavoro dopo la risposta."""
@@ -267,6 +355,79 @@ def build_router(db, current_person) -> APIRouter:
         if s.mode != "audio" or s.status != "recorded":
             raise HTTPException(409, "C'è da trascrivere solo un racconto audio già inviato")
         return session_public(await start_transcription(s, background))
+
+    # ---------- Emergenza ----------
+    @router.post("/sessions/{session_id}/emergency")
+    async def record_emergency(session_id: str, data: EmergencyIn, person: Annotated[Person, Depends(consenting_person)]):
+        """Salva la scelta della persona sulla schermata di emergenza e il minuto in cui è comparsa."""
+        s = await own_session(session_id, person)
+        event = EmergencyEvent(choice=data.choice, at_s=data.at_s, at=now_iso())
+        await db.sessions.update_one({"_id": ObjectId(s.id)}, {"$push": {"emergency_events": event.model_dump()}})
+        return {"ok": True}
+
+    # ---------- Step 4: Rileggi ----------
+    async def reviewable(session_id: str, person: Person) -> Session:
+        s = await own_session(session_id, person)
+        if not s.review:
+            raise HTTPException(409, "Prima apri la rilettura")
+        if s.review.confirmed_at:
+            raise HTTPException(409, "Hai già confermato il racconto")
+        return s
+
+    @router.post("/sessions/{session_id}/review")
+    async def open_review(session_id: str, person: Annotated[Person, Depends(consenting_person)]):
+        """Prepara la rilettura dalle parti originali (una volta sola) e la restituisce."""
+        s = await own_session(session_id, person)
+        if s.review:
+            return session_public(s)
+        parts = source_parts(s)
+        if parts is None:
+            raise HTTPException(409, "Il racconto non è ancora pronto da rileggere")
+        review = Review(
+            parts=[ReviewPart(idx=p.idx, start_s=p.start_s, original=p.text, text=p.text) for p in parts],
+            created_at=now_iso(),
+        )
+        await db.sessions.update_one({"_id": ObjectId(s.id), "review": None}, {"$set": {"review": review.model_dump()}})
+        doc = await db.sessions.find_one({"_id": ObjectId(s.id)})
+        return session_public(Session.from_mongo(doc))
+
+    @router.patch("/sessions/{session_id}/review/parts/{idx}")
+    async def edit_review_part(
+        session_id: str, idx: int, data: ReviewPartIn, person: Annotated[Person, Depends(consenting_person)]
+    ):
+        s = await reviewable(session_id, person)
+        pos = next((i for i, p in enumerate(s.review.parts) if p.idx == idx), None)
+        if pos is None:
+            raise HTTPException(404, "Parte non trovata")
+        update = {}
+        if data.text is not None:
+            text = " ".join(data.text.split())
+            if not text:
+                raise HTTPException(400, "Il testo non può essere vuoto: per toglierla usa \"Togli\"")
+            update[f"review.parts.{pos}.text"] = text
+        if data.excluded is not None:
+            update[f"review.parts.{pos}.excluded"] = data.excluded
+        if not update:
+            raise HTTPException(400, "Niente da modificare")
+        res = await db.sessions.update_one({"_id": ObjectId(s.id), "review.confirmed_at": None}, {"$set": update})
+        if res.modified_count != 1 and res.matched_count != 1:
+            raise HTTPException(409, "Hai già confermato il racconto")
+        doc = await db.sessions.find_one({"_id": ObjectId(s.id)}, {"review.parts": 1})
+        return doc["review"]["parts"][pos]
+
+    @router.post("/sessions/{session_id}/review/confirm")
+    async def confirm_review(session_id: str, person: Annotated[Person, Depends(consenting_person)]):
+        s = await reviewable(session_id, person)
+        if all(p.excluded for p in s.review.parts):
+            raise HTTPException(400, "Lascia almeno una parte del racconto")
+        ts = now_iso()
+        res = await db.sessions.update_one(
+            {"_id": ObjectId(s.id), "review.confirmed_at": None}, {"$set": {"review.confirmed_at": ts}}
+        )
+        if res.modified_count != 1:
+            raise HTTPException(409, "Hai già confermato il racconto")
+        s.review.confirmed_at = ts
+        return session_public(s)
 
     return router
 

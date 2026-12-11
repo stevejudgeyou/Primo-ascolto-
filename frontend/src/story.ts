@@ -30,7 +30,11 @@ export type StorySession = {
   text_parts: TextPart[];
   audio: { duration_s: number; size: number } | null;
   transcript: { status: "pending" | "done" | "error"; parts: TranscriptPart[] } | null;
+  risk: { detected: boolean };
+  review: { parts: ReviewPart[]; confirmed_at: string | null } | null;
 };
+
+export type ReviewPart = { idx: number; start_s: number; original: string; text: string; excluded: boolean };
 
 export type TranscriptPart = { idx: number; start_s: number; end_s: number; text: string };
 

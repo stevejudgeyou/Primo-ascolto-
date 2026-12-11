@@ -1,0 +1,257 @@
+// Step 4: "Rileggi". La persona corregge parole o toglie parti prima di confermare.
+// L'originale resta salvato sul server; le parti tolte non verranno mai mostrate allo psicologo.
+import Feather from "@react-native-vector-icons/feather";
+import { router } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+
+import { api } from "@/src/api";
+import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { fmt, ReviewPart, StorySession } from "@/src/story";
+import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+
+export default function Review() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [parts, setParts] = useState<ReviewPart[] | null>(null);
+  const [confirmedAt, setConfirmedAt] = useState<string | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState<number | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const cur = await api<StorySession | null>("/sessions/current", { auth: true });
+        if (!cur || cur.status !== "recorded") return router.replace("/");
+        const s = await api<StorySession>(`/sessions/${cur.id}/review`, { method: "POST", auth: true });
+        setSessionId(s.id);
+        setParts(s.review!.parts);
+        setConfirmedAt(s.review!.confirmed_at);
+      } catch (e: any) {
+        setError(e.message);
+      }
+    })();
+  }, []);
+
+  async function patch(idx: number, body: { text?: string; excluded?: boolean }) {
+    if (!sessionId) return;
+    setBusy(idx);
+    setError("");
+    try {
+      const updated = await api<ReviewPart>(`/sessions/${sessionId}/review/parts/${idx}`, { method: "PATCH", auth: true, body });
+      setParts((ps) => ps!.map((p) => (p.idx === idx ? updated : p)));
+      setEditing(null);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function doConfirm() {
+    if (!sessionId) return;
+    setConfirming(true);
+    setError("");
+    try {
+      const s = await api<StorySession>(`/sessions/${sessionId}/review/confirm`, { method: "POST", auth: true });
+      setConfirmedAt(s.review!.confirmed_at);
+      setConfirm(false);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setConfirming(false);
+    }
+  }
+
+  if (parts === null) {
+    return (
+      <View style={[styles.root, styles.center]}>
+        {error ? <ErrorText testID="review-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
+      </View>
+    );
+  }
+
+  const locked = !!confirmedAt;
+  const kept = parts.filter((p) => !p.excluded).length;
+
+  return (
+    <View style={styles.root} testID="review-screen">
+      <TopBar testID="review-topbar" />
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Text style={styles.title}>{locked ? "Racconto confermato" : "Rileggi il tuo racconto"}</Text>
+        <Text style={styles.body}>
+          {locked
+            ? "Grazie. Nel prossimo passo prepareremo una sintesi con le tue parole, per scegliere lo psicologo più adatto."
+            : "Puoi correggere le parole sbagliate e togliere le parti che non vuoi condividere. Lo psicologo vedrà solo le parti rimaste."}
+        </Text>
+
+        {parts.map((p) => {
+          const isEditing = editing === p.idx;
+          const changed = p.text !== p.original;
+          return (
+            <View key={p.idx} style={[styles.part, p.excluded && styles.partExcluded]} testID={`review-part-${p.idx}`}>
+              <View style={styles.partHead}>
+                <Text style={styles.partTime}>{fmt(p.start_s)}</Text>
+                {p.excluded ? <Text style={styles.tag}>Tolta</Text> : changed ? <Text style={styles.tag}>Corretta</Text> : null}
+              </View>
+              {isEditing ? (
+                <TextInput
+                  testID={`review-part-${p.idx}-input`}
+                  value={draft}
+                  onChangeText={setDraft}
+                  multiline
+                  autoFocus
+                  maxLength={2000}
+                  style={styles.input}
+                />
+              ) : (
+                <Text style={[styles.partText, p.excluded && styles.partTextExcluded]}>{p.text}</Text>
+              )}
+              {!locked ? (
+                <View style={styles.actions}>
+                  {isEditing ? (
+                    <>
+                      <SmallButton testID={`review-part-${p.idx}-save`} icon="check" label="Salva" disabled={!draft.trim() || busy === p.idx} onPress={() => patch(p.idx, { text: draft })} />
+                      <SmallButton testID={`review-part-${p.idx}-cancel`} icon="x" label="Annulla" onPress={() => setEditing(null)} />
+                    </>
+                  ) : (
+                    <>
+                      {!p.excluded ? (
+                        <SmallButton
+                          testID={`review-part-${p.idx}-edit`}
+                          icon="edit-2"
+                          label="Correggi"
+                          onPress={() => {
+                            setEditing(p.idx);
+                            setDraft(p.text);
+                          }}
+                        />
+                      ) : null}
+                      <SmallButton
+                        testID={`review-part-${p.idx}-toggle`}
+                        icon={p.excluded ? "rotate-ccw" : "trash-2"}
+                        label={p.excluded ? "Rimetti" : "Togli"}
+                        disabled={busy === p.idx}
+                        onPress={() => patch(p.idx, { excluded: !p.excluded })}
+                      />
+                      {changed && !p.excluded ? (
+                        <SmallButton testID={`review-part-${p.idx}-restore`} icon="corner-up-left" label="Testo originale" onPress={() => patch(p.idx, { text: p.original })} />
+                      ) : null}
+                    </>
+                  )}
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
+
+        <ErrorText testID="review-error" message={error} />
+        {confirm ? (
+          <View style={styles.confirm} testID="review-confirm-panel">
+            <Text style={styles.confirmTitle}>Confermi il racconto?</Text>
+            <Text style={styles.small}>
+              Restano {kept} {kept === 1 ? "parte" : "parti"}. Dopo la conferma non potrai più modificarlo.
+            </Text>
+            <PrimaryButton testID="review-confirm-send-button" label="Confermo" loading={confirming} onPress={doConfirm} />
+            <PrimaryButton testID="review-confirm-back-button" label="Continua a rileggere" variant="ghost" onPress={() => setConfirm(false)} />
+          </View>
+        ) : null}
+        <EmergencyNote testID="review-emergency-112" />
+      </ScrollView>
+      {!locked && !confirm ? (
+        <Footer>
+          <PrimaryButton
+            testID="review-confirm-button"
+            label="Confermo il racconto"
+            disabled={kept === 0 || editing !== null}
+            onPress={() => {
+              setConfirm(true);
+              setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+            }}
+          />
+        </Footer>
+      ) : null}
+    </View>
+  );
+}
+
+function SmallButton({
+  icon,
+  label,
+  onPress,
+  disabled,
+  testID,
+}: {
+  icon: "check" | "x" | "edit-2" | "trash-2" | "rotate-ccw" | "corner-up-left";
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  testID: string;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <Pressable testID={testID} accessibilityRole="button" disabled={disabled} onPress={onPress} hitSlop={6} style={[styles.small_btn, disabled && { opacity: 0.4 }]}>
+      <Feather name={icon} size={16} color={colors.onSurface} />
+      <Text style={styles.smallBtnText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
+  content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
+  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
+  body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.muted },
+  small: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
+  part: { gap: spacing.sm, padding: spacing.lg, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary },
+  partExcluded: { backgroundColor: c.surfaceTertiary, borderStyle: "dashed" },
+  partHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  partTime: {
+    fontFamily: fonts.text,
+    fontSize: fontSize.sm,
+    color: c.onBrandTertiary,
+    backgroundColor: c.brandTertiary,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    overflow: "hidden",
+    fontVariant: ["tabular-nums"],
+  },
+  tag: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted },
+  partText: { fontFamily: fonts.display, fontSize: fontSize.lg, lineHeight: 24, color: c.onSurface },
+  partTextExcluded: { color: c.muted, textDecorationLine: "line-through" },
+  input: {
+    minHeight: 80,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: c.brandPrimary,
+    padding: spacing.md,
+    fontFamily: fonts.display,
+    fontSize: fontSize.lg,
+    lineHeight: 24,
+    color: c.onSurface,
+    textAlignVertical: "top",
+  },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  small_btn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: c.borderStrong,
+  },
+  smallBtnText: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.onSurface, fontWeight: "600" },
+  confirm: { backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, padding: spacing.lg, gap: spacing.md },
+  confirmTitle: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
+}));
