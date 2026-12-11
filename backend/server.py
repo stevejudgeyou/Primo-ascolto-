@@ -1,0 +1,199 @@
+import asyncio
+import hashlib
+import logging
+import os
+from contextlib import suppress
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Annotated, List, Optional
+
+import jwt
+from bson import ObjectId
+from dotenv import load_dotenv
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel, Field
+from pymongo import ASCENDING, DESCENDING, IndexModel
+from starlette.middleware.cors import CORSMiddleware
+
+from consent_text import CONSENT_TEXT, CONSENT_VERSION
+from models import Consent, Person, Signature
+from story import build_router as build_story_router
+
+ROOT_DIR = Path(__file__).parent
+load_dotenv(ROOT_DIR / ".env")
+
+client = AsyncIOMotorClient(os.environ["MONGO_URL"])
+db = client[os.environ["DB_NAME"]]
+JWT_SECRET = os.environ["JWT_SECRET"]
+JWT_ALG = "HS256"
+PERSON_TOKEN_DAYS = 30
+
+INDEXES: dict[str, list[IndexModel]] = {
+    "persons": [IndexModel([("created_at", ASCENDING)], name="created_at")],
+    "sessions": [IndexModel([("person_id", ASCENDING), ("created_at", DESCENDING)], name="person_created")],
+}
+
+logger = logging.getLogger(__name__)
+
+
+async def ensure_indexes() -> None:
+    for collection, models in INDEXES.items():
+        for model in models:
+            try:
+                await db[collection].create_indexes([model])
+            except Exception as exc:
+                logger.error("ensure_indexes(%s.%s): %s", collection, model.document["name"], exc)
+
+
+# ---------- API schemas ----------
+class PersonCreate(BaseModel):
+    alias: str = Field(min_length=1, max_length=40)
+    age_confirmed: bool
+
+
+class ConsentIn(BaseModel):
+    version: str
+    signature: Signature
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def person_public(p: Person) -> dict:
+    return {
+        "id": p.id,
+        "alias": p.alias,
+        "age_confirmed_at": p.age_confirmed_at,
+        "created_at": p.created_at,
+        "consent": p.consent.model_dump() if p.consent else None,
+    }
+
+
+bearer = HTTPBearer(auto_error=False)
+
+
+async def current_person(
+    creds: Annotated[Optional[HTTPAuthorizationCredentials], Depends(bearer)],
+) -> Person:
+    if not creds:
+        raise HTTPException(401, "Sessione mancante")
+    try:
+        payload = jwt.decode(creds.credentials, JWT_SECRET, algorithms=[JWT_ALG])
+        if payload.get("role") != "person":
+            raise ValueError
+        doc = await db.persons.find_one({"_id": ObjectId(payload["sub"])})
+    except Exception:
+        doc = None
+    if not doc:
+        raise HTTPException(401, "Sessione non valida")
+    return Person.from_mongo(doc)
+
+
+app = FastAPI()
+
+
+@app.get("/health", include_in_schema=False)
+@app.head("/health", include_in_schema=False)
+async def health():
+    return {"status": "ok"}
+
+
+api = APIRouter(prefix="/api")
+
+
+@api.get("/")
+async def root():
+    return {"message": "Primo Ascolto API"}
+
+
+@api.get("/consent/current")
+async def consent_current():
+    return {"version": CONSENT_VERSION, "text": CONSENT_TEXT}
+
+
+@api.post("/persons", status_code=201)
+async def create_person(data: PersonCreate):
+    alias = data.alias.strip()
+    if not alias:
+        raise HTTPException(400, "Il nome non può essere vuoto")
+    if not data.age_confirmed:
+        raise HTTPException(400, "Il servizio è riservato a persone maggiorenni")
+    ts = now_iso()
+    person = Person(alias=alias, age_confirmed_at=ts, created_at=ts)
+    res = await db.persons.insert_one(person.to_mongo())
+    person.id = str(res.inserted_id)
+    token = jwt.encode(
+        {
+            "sub": person.id,
+            "role": "person",
+            "iat": datetime.now(timezone.utc),
+            "exp": datetime.now(timezone.utc) + timedelta(days=PERSON_TOKEN_DAYS),
+        },
+        JWT_SECRET,
+        algorithm=JWT_ALG,
+    )
+    return {"token": token, "person": person_public(person)}
+
+
+@api.get("/persons/me")
+async def get_me(person: Annotated[Person, Depends(current_person)]):
+    doc = await db.sessions.find_one({"person_id": person.id}, {"status": 1, "mode": 1}, sort=[("created_at", -1)])
+    data = person_public(person)
+    data["current_session"] = {"id": str(doc["_id"]), "status": doc["status"], "mode": doc["mode"]} if doc else None
+    return data
+
+
+@api.post("/persons/me/consent")
+async def sign_consent(data: ConsentIn, person: Annotated[Person, Depends(current_person)]):
+    if data.version != CONSENT_VERSION:
+        raise HTTPException(409, "Il testo del consenso è stato aggiornato: rileggilo")
+    paths = [p for p in data.signature.paths if p.strip()]
+    if not paths:
+        raise HTTPException(400, "Firma mancante")
+    if person.consent:
+        raise HTTPException(409, "Consenso già firmato")
+    consent = Consent(
+        version=CONSENT_VERSION,
+        text_sha256=hashlib.sha256(CONSENT_TEXT.encode("utf-8")).hexdigest(),
+        signature=Signature(paths=paths, width=data.signature.width, height=data.signature.height),
+        signed_at=now_iso(),
+    )
+    # Firma, data/ora e versione salvate insieme in un'unica scrittura
+    res = await db.persons.update_one(
+        {"_id": ObjectId(person.id), "consent": None},
+        {"$set": {"consent": consent.model_dump()}},
+    )
+    if res.modified_count != 1:
+        raise HTTPException(409, "Consenso già firmato")
+    person.consent = consent
+    return person_public(person)
+
+
+api.include_router(build_story_router(db, current_person))
+app.include_router(api)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+
+
+@app.on_event("startup")
+async def start_index_build():
+    app.state.index_task = asyncio.create_task(ensure_indexes())
+
+
+@app.on_event("shutdown")
+async def shutdown_db_client():
+    app.state.index_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await app.state.index_task
+    client.close()

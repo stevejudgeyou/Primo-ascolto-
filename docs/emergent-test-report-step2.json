@@ -1,0 +1,46 @@
+{
+  "summary": "Step 2 (racconto Parla/Scrivi) tested. Backend: 25/25 pytest pass (24 in test_story_step2.py + test_onboarding_step1.py; race test passed 3 times). Covered: 403 without consent, 401 without a token, the draft is idempotent, the mode can be changed until there is a written part (then 409), 409 after sending, GET /sessions/current, start_s 0..900 and text 1..2000 checks (422), a part with only spaces returns 400, idx goes up, start_s is raised to the previous part's value, 409 for a text part on an audio session and for an upload on a text session, 404 for another person's session or an invalid id, finish without parts returns 400 and then 'recorded', audio duration 0/-3/906 returns 400, an empty file returns 400, a second upload returns 409 and leaves no orphan file. GridFS (bucket 'audio') holds a Fernet token, not the original bytes. /persons/me current_session is correct. Frontend at 375x667: done -> Inizia a raccontare -> Scrivi -> timer 15:00 that starts only when typing, Pausa/Riprendi stop and resume the timer, sent parts show mm:ss (00:00, 00:05, 06:40), the 12 prompts are in order (first 'Cosa ti ha spinto a cercare aiuto proprio adesso?', last 'Quanto puoi spendere a seduta?', 1-12 counter, prev/next disabled at the ends), Ho finito -> confirm panel -> Continua / Termina e invia -> story-sent. Audio: with a fake getUserMedia stream (oscillator) the full flow worked: start, pause (timer stops), resume, Ho finito, confirm, Continua, Termina e invia. The upload returned 200 and the DB holds audio/webm, 121158 bytes, duration 7.985s (paused time is excluded correctly). The GridFS content starts with gAAAAA and decrypts to a valid WebM (1a45dfa3). Permission card (prompt state simulated): 15:00, 'Consenti il microfono' and 'Preferisco scrivere'. After a denial it shows 'Riprova', and after the second denial 'Apri impostazioni'. 'Preferisco scrivere' goes to the mode screen, and choosing Scrivi switches the draft to text. No crashes or page errors. Reopening the app: text draft -> write (parts and timer restored, prompt 6/12 at 400s), audio draft -> record, sent -> story-sent. No deprecated Expo packages (uses expo-audio; no expo-av, expo-barcode-scanner or expo-background-fetch).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/sessions", "issue": "There is no unique constraint or partial unique index for one draft per person (index person_created is not unique). Not reproduced with 8 parallel requests, but the find-then-insert pattern can create 2 drafts under load. Consider a unique index on person_id (one story per person) or an upsert."},
+      {"endpoint": "POST /api/sessions/{id}/audio", "issue": "duration_s and the mime type are trusted from the client (no server-side probe). Acceptable for now; note it for the transcription step."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "RecordButton label in the confirm phase", "issue": "While the confirm panel is open (recorder paused), the main button label becomes 'Inizia a registrare' with the mic icon, because the label falls through to the default for phase 'confirm'. It should read 'In pausa'/'Riprendi'. Reference: /app/frontend/app/story/record.tsx:230", "testID": "record-main-label", "priority": "LOW"},
+      {"component": "Apri impostazioni on web", "issue": "react-native-web Linking has no openSettings, so pressing it on web throws 'Linking.openSettings is not a function'. Guard with Platform.OS !== 'web' or hide the button on web. Reference: /app/frontend/app/story/record.tsx:161", "testID": "record-open-settings-button", "priority": "LOW"},
+      {"component": "Write: time is up", "issue": "When the timer reaches 15:00 the send button and the input are disabled (editable={!timeUp}, disabled includes timeUp). Text the person typed but did not send is lost. Allow sending the part in progress after time is up. Reference: /app/frontend/app/story/write.tsx:150,160", "testID": "write-send-part-button", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Deep link /story/write or /story/record without id, or after sending", "issue": "write.tsx and record.tsx take the session id only from route params. Opening /story/write after the story was sent shows an editable composer; sending a part shows 'Racconto non trovato' (POST /sessions/undefined/text-parts -> 404). /story after sending shows the mode chooser and a 409 'Hai già inviato il tuo racconto'. Use the id from /sessions/current and redirect to /story/sent when status === 'recorded'.", "affected_testIDs": ["write-screen", "record-screen", "story-mode-screen"]},
+      {"flow": "Leaving the screen mid-recording or mid-writing", "issue": "TopBar back or a reload while recording drops the recording without asking (after reload: 'Registrato: 00:00'). Unsent text in the composer is also lost. Add a confirmation before leaving while phase is recording/paused, or while there is unsent text.", "affected_testIDs": ["record-topbar", "write-topbar"]},
+      {"flow": "Write timer after a reload", "issue": "When the screen reopens, elapsed time is restored from the last part's start_s. Time spent after that part started is given back, so reloading gives the person extra time. Acceptable for an MVP; consider saving the elapsed time.", "affected_testIDs": ["write-timer"]}
+    ],
+    "design_issues": [
+      {"screen": "write / record confirm panel", "issues": ["At 375x667 the 'Vuoi terminare il racconto?' panel opens below the fold. 'Termina e invia' is hidden behind the composer/footer and the person has to scroll. Scroll the panel into view (scrollToEnd) when it opens."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_story_step2.py", "/app/backend/tests/test_story_race.py", "/app/backend/tests/inspect_audio_session.py", "/app/test_reports/pytest/pytest_results_iter2.xml"],
+  "action_items": [
+    "write.tsx/record.tsx: read the session from /sessions/current (do not rely only on the id param) and redirect to /story/sent when it is recorded. index.tsx (story mode) should also redirect when it is already sent.",
+    "write.tsx: allow sending the part in progress when time is up (do not lose the text).",
+    "Confirm panels: scroll them into view when opened (the 'Termina e invia' button is below the fold on small phones).",
+    "record.tsx: correct the main label in the 'confirm' phase; guard Linking.openSettings on web.",
+    "Optional: confirm before leaving while recording or with unsent text; a unique index or upsert for one draft per person."
+  ],
+  "critical_code_review_comments": [
+    "story.py: AUDIO_ENC_KEY is a single Fernet key. If it is lost or rotated, all audio becomes unreadable. Plan for MultiFernet key rotation and make sure the key is set in deployment (backend.err.log shows an earlier KeyError: 'AUDIO_ENC_KEY' at startup).",
+    "story.py: finish_text update_one does not filter on status 'draft'. Harmless now, but for consistency with upload_audio, check modified_count.",
+    "The text-parts append is well protected ($size optimistic check). Audio upload deletes the GridFS file when the draft update fails (no orphans), verified."
+  ],
+  "updated_files": ["/app/backend/tests/test_story_step2.py", "/app/backend/tests/test_story_race.py", "/app/backend/tests/inspect_audio_session.py"],
+  "success_rate": {"backend": "100% (25/25)", "frontend": "100% of requested flows pass; 3 UI bugs + 3 integration issues outside the happy path"},
+  "seed_data_creation": "Created test persons with TEST_ aliases (TEST_Story, TEST_A, TEST_B, TEST_NoConsent, TEST_Race, TEST_UIWrite, TEST_UIAudio*, TEST_UIPerm, TEST_UIDeep, TEST_UIDiag), their sessions, and about 2 encrypted GridFS audio files (pytest + UI, e.g. session 6af1890834b0bebd28c6caf0). There is no delete API and not all ids were captured, so they were NOT deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "export EXPO_PUBLIC_BACKEND_URL=$(grep EXPO_PUBLIC_BACKEND_URL /app/frontend/.env | cut -d= -f2); pytest /app/backend/tests -n0 -p no:cacheprovider. On web the token is in localStorage 'person_token' as a JSON string (setItem(key, JSON.stringify(token))). The browser_automation browser reports mic permission as granted. To test the permission card, override navigator.permissions.query to return 'prompt' and make getUserMedia reject. For recording, wrap getUserMedia with an AudioContext oscillator fallback. Keep each automation script under about 40s or the tool times out.",
+  "rca_of_issue": "Deep-link issue: write.tsx/record.tsx call `/sessions/${id}` with id from useLocalSearchParams. Without the param, id is undefined -> backend 404 'Racconto non trovato'. There is also no status guard on these screens."
+}

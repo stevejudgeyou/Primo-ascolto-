@@ -1,0 +1,30 @@
+import { storage } from "@/src/utils/storage";
+
+const BASE = `${process.env.EXPO_PUBLIC_BACKEND_URL}/api`;
+export const API_BASE = BASE;
+export const PERSON_TOKEN_KEY = "person_token";
+
+export async function getPersonToken(): Promise<string | null> {
+  return storage.secureGet(PERSON_TOKEN_KEY, null);
+}
+
+export async function setPersonToken(token: string | null) {
+  if (token === null) await storage.secureRemove(PERSON_TOKEN_KEY);
+  else await storage.secureSet(PERSON_TOKEN_KEY, token);
+}
+
+export async function api<T = any>(path: string, options: { method?: string; body?: unknown; auth?: boolean } = {}): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (options.auth) {
+    const token = await getPersonToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+  const res = await fetch(`${BASE}${path}`, {
+    method: options.method ?? "GET",
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Qualcosa non ha funzionato. Riprova.");
+  return data as T;
+}

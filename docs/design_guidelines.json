@@ -1,0 +1,199 @@
+{
+  "app_name": "Primo Ascolto",
+  "personality": "3 Editorial Mobile LIGHT",
+  "personality_one_liner": "A calm, safe, and professional clinical service that feels deeply human, utilizing generous whitespace and elegant typography.",
+  "color": {
+    "surface": "#F9F8F6",
+    "onSurface": "#1E2320",
+    "surfaceSecondary": "#FFFFFF",
+    "onSurfaceSecondary": "#1E2320",
+    "surfaceTertiary": "#F0EFEB",
+    "onSurfaceTertiary": "#1E2320",
+    "surfaceInverse": "#1E2320",
+    "onSurfaceInverse": "#F9F8F6",
+    "brand": "#4A5D4E",
+    "onBrand": "#FFFFFF",
+    "brandPrimary": "#4A5D4E",
+    "onBrandPrimary": "#FFFFFF",
+    "brandSecondary": "#6B7A64",
+    "onBrandSecondary": "#FFFFFF",
+    "brandTertiary": "#E3E7E1",
+    "onBrandTertiary": "#2A362D",
+    "success": "#507A57",
+    "onSuccess": "#FFFFFF",
+    "warning": "#A67C6B",
+    "onWarning": "#FFFFFF",
+    "error": "#C44D4D",
+    "onError": "#FFFFFF",
+    "info": "#6B8E9B",
+    "onInfo": "#FFFFFF",
+    "border": "#E8E6E1",
+    "borderStrong": "#D1CFC9",
+    "divider": "#E8E6E1",
+    "muted": "#6D736F"
+  },
+  "typography": {
+    "displayFontFamily": "Lora",
+    "textFontFamily": "DM Sans",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Generous vertical breathing room. Cards and sections should feel uncluttered. Let typography and whitespace frame the content.",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 6,
+    "md": 12,
+    "lg": 20,
+    "pill": 999
+  },
+  "shadow_tier": "0",
+  "navigation": "stack_only",
+  "icon_set": "Phosphor",
+  "glassmorphism": {
+    "enabled": "false",
+    "do's": [],
+    "dont's": [
+      "No blur or glassmorphism. Rely on flat, solid surfaces with borders and spacing to maintain an editorial, grounded feel."
+    ]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "expo-glass-effect",
+      "android": "expo-blur",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "Consent & Onboarding (User)",
+      "purpose": "Verify age, set alias, and capture digital signature for consent.",
+      "states": {
+        "loading": "Centered soft spinner.",
+        "empty": "N/A",
+        "error": "Message clarifying consent is legally required to proceed."
+      },
+      "layout": "Editorial layout with large Lora heading. A clean, single-column form. The signature pad takes up a significant surface area with a clear border. Sticky 'Accetto e Continua' button at the bottom."
+    },
+    {
+      "name": "Audio Recording (User)",
+      "purpose": "Record up to 15 minutes of audio with live countdown and scrolling prompts.",
+      "states": {
+        "loading": "N/A",
+        "empty": "N/A",
+        "error": "Microphone permission error with clear retry."
+      },
+      "layout": "Minimalist and calm. Centered large timer (DM Sans) and a soft waveform. Below, a horizontally scrolling or fading list of optional 'spunti' (prompts) in elegant serif to inspire the user. Primary action is the record/pause button."
+    },
+    {
+      "name": "Transcription Review (User)",
+      "purpose": "Allow the user to read the segmented transcription and edit/exclude parts.",
+      "states": {
+        "loading": "AI transcribing with a calming message and progress indicator.",
+        "empty": "N/A",
+        "error": "Transcription failed; retry button."
+      },
+      "layout": "A vertical list of transcription segments. Each segment has a subtle mm:ss timestamp. Content is in Lora for readability. Edit/exclude actions are soft icon buttons on the right."
+    },
+    {
+      "name": "AI Analysis & Preferences (User)",
+      "purpose": "Present extracted needs and themes with tappable citations, and confirm preferences.",
+      "states": {
+        "loading": "Analyzing text...",
+        "empty": "N/A",
+        "error": "Analysis failed; retry."
+      },
+      "layout": "Magazine-like reading flow. AI summary at the top. Citations are highlighted: Lora italic for the quote, paired with a brandTertiary pill containing the timestamp. Tapping the pill plays audio. Preference toggles (online/in-person, budget) at the bottom."
+    },
+    {
+      "name": "Psychologist Matches (User)",
+      "purpose": "Display the top 3 psychologist matches based on the AI analysis.",
+      "states": {
+        "loading": "Matching algorithms running...",
+        "empty": "No perfect matches found, suggesting alternatives.",
+        "error": "Failed to fetch matches."
+      },
+      "layout": "A clean vertical list of 3 profile cards. Each card displays the psychologist's photo, name, match score, and 1-2 bullet points explaining the match (e.g., 'Specializzato nei tuoi temi')."
+    },
+    {
+      "name": "Psychologist Inbox (Psychologist)",
+      "purpose": "A global inbox for psychologists to prioritize and review incoming requests.",
+      "states": {
+        "loading": "Loading requests...",
+        "empty": "Inbox zero illustration: 'Nessuna nuova richiesta'.",
+        "error": "Network error, pull to refresh."
+      },
+      "layout": "High information density but structured. List view prioritizing urgency. Each row shows patient alias, key tags (in brandTertiary chips), and an urgency/status indicator. Unread items have a stronger typography weight."
+    },
+    {
+      "name": "Request Detail (Psychologist)",
+      "purpose": "Full dossier view allowing the psychologist to read, listen via citations, and accept/decline.",
+      "states": {
+        "loading": "Loading dossier...",
+        "empty": "N/A",
+        "error": "Failed to load details."
+      },
+      "layout": "Editorial deep-dive. Patient alias as the main header. Sections divided by subtle borders. Citations are tappable to trigger a sticky mini audio player at the bottom. 'Accetta' and 'Declina' are sticky bottom actions."
+    },
+    {
+      "name": "Emergency Screen (Global)",
+      "purpose": "Provide immediate help numbers if self-harm or violence risks are detected.",
+      "states": {
+        "loading": "N/A",
+        "empty": "N/A",
+        "error": "N/A"
+      },
+      "layout": "Absolute fullscreen overlay. Stark white background. A large red 'error' icon and clear, large text. Buttons for 112, Telefono Amico, etc., use the 'error' color to signify urgency. No dismiss or back button."
+    },
+    {
+      "name": "Admin Dashboard",
+      "purpose": "Verify psychologist credentials and view system metrics.",
+      "states": {
+        "loading": "Loading metrics...",
+        "empty": "No pending verifications.",
+        "error": "Failed to load dashboard."
+      },
+      "layout": "Utility-focused table/list layout. Clear separation between pending verifications and active users. Use status colors (success, warning) to indicate verification states."
+    }
+  ],
+  "images": {
+    "welcome_background": {
+      "url": "https://images.unsplash.com/photo-1791516797058-f4bed8687bb9?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NzR8MHwxfHNlYXJjaHwxfHxjYWxtJTIwYWJzdHJhY3QlMjBvbGl2ZSUyMHNhZ2UlMjBncmVlbiUyMHRleHR1cmV8ZW58MHx8fHwxNzk0MjExNTY4fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Soft abstract gradient shifting from pale sage green to muted grey"
+    },
+    "psychologist_avatar_1": {
+      "url": "https://images.unsplash.com/photo-1655249493799-9cee4fe983bb?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzl8MHwxfHNlYXJjaHwzfHxwcm9mZXNzaW9uYWwlMjBwb3J0cmFpdCUyMG1lZGljYWwlMjBwc3ljaG9sb2dpc3R8ZW58MHx8fHwxNzk0MjExNTY4fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Portrait of a professional psychologist"
+    },
+    "psychologist_avatar_2": {
+      "url": "https://images.unsplash.com/photo-1484863137850-59afcfe05386?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzl8MHwxfHNlYXJjaHwyfHxwcm9mZXNzaW9uYWwlMjBwb3J0cmFpdCUyMG1lZGljYWwlMjBwc3ljaG9sb2dpc3R8ZW58MHx8fHwxNzk0MjExNTY4fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Portrait of a professional psychologist in office"
+    }
+  },
+  "instructions_to_main_agent": [
+    "Strictly follow the 3 Editorial Mobile LIGHT personality. This is a clinical mental health app in Italy: it must feel serious, calm, safe, and professional. Avoid 'pop' or playful aesthetics.",
+    "Use Lora (serif) for headings, quotes, and AI-generated prompts. Use DM Sans for UI elements, labels, buttons, and timestamps.",
+    "Implement a generous vertical spacing rhythm. Sections should breathe.",
+    "Tappable citations are a core mechanic: When a user or psychologist views an AI-extracted theme or quote, format it with Lora italic. Accompany it with a `brandTertiary` pill showing the timestamp (e.g., [04:12]). Pressing this pill must trigger audio playback from that exact minute.",
+    "The Emergency Screen is a strict constraint. If risk is detected, render a fullscreen, absolute View that completely obscures the app. Use the `error` color for primary actions to call 112, Telefono Amico, Samaritans, and 1522. There must be no way to dismiss this screen.",
+    "For the psychologist inbox, prioritize urgency and context. Avoid deep navigation trees; keep internal clinical review and external matching data within a unified scrolling dossier view.",
+    "The signature pad on the onboarding screen should have a visible `border` on a `surfaceSecondary` background to clearly indicate the writable area."
+  ]
+}

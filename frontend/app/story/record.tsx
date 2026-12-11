@@ -1,0 +1,284 @@
+import Feather from "@react-native-vector-icons/feather";
+import {
+  getRecordingPermissionsAsync,
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from "expo-audio";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { AppState, Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+
+import { API_BASE, getPersonToken } from "@/src/api";
+import { PromptTicker } from "@/src/components/prompt-ticker";
+import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { fmt, MAX_STORY_S } from "@/src/story";
+import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+import { uploadForm } from "@/src/utils/upload";
+
+type Phase = "checking" | "permission" | "blocked" | "ready" | "recording" | "paused" | "confirm" | "uploading" | "upload-error";
+
+export default function RecordStory() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const state = useAudioRecorderState(recorder, 250);
+  const [phase, setPhase] = useState<Phase>("checking");
+  const [askedOnce, setAskedOnce] = useState(false);
+  const [error, setError] = useState("");
+  const recorded = useRef<{ uri: string; duration: number } | null>(null);
+
+  const elapsedS = Math.min(MAX_STORY_S, (state.durationMillis ?? 0) / 1000);
+  const remainingS = MAX_STORY_S - elapsedS;
+
+  useEffect(() => {
+    getRecordingPermissionsAsync().then((p) => setPhase(p.granted ? "ready" : "permission"));
+  }, []);
+
+  // In Expo Go the recording cannot continue in background: pause it so nothing is lost.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s !== "active" && recorder.isRecording) {
+        recorder.pause();
+        setPhase("paused");
+      }
+    });
+    return () => sub.remove();
+  }, [recorder]);
+
+  // Time is over: stop automatically.
+  useEffect(() => {
+    if (phase === "recording" && elapsedS >= MAX_STORY_S) stopAndUpload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [elapsedS, phase]);
+
+  async function askPermission() {
+    const p = await requestRecordingPermissionsAsync();
+    setAskedOnce(true);
+    if (p.granted) setPhase("ready");
+    else if (!p.canAskAgain || askedOnce) setPhase("blocked");
+    else setPhase("permission");
+  }
+
+  async function start() {
+    setError("");
+    try {
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setPhase("recording");
+    } catch {
+      setError("Non riesco ad avviare il microfono. Riprova o scegli di scrivere.");
+    }
+  }
+
+  function pause() {
+    recorder.pause();
+    setPhase("paused");
+  }
+
+  function resume() {
+    recorder.record();
+    setPhase("recording");
+  }
+
+  function askFinish() {
+    if (recorder.isRecording) recorder.pause();
+    setPhase("confirm");
+  }
+
+  async function stopAndUpload() {
+    setPhase("uploading");
+    const duration = (recorder.getStatus().durationMillis ?? state.durationMillis) / 1000;
+    try {
+      await recorder.stop();
+      await setAudioModeAsync({ allowsRecording: false });
+    } catch {}
+    if (!recorder.uri) {
+      setError("La registrazione non è stata salvata. Riprova.");
+      setPhase("upload-error");
+      return;
+    }
+    recorded.current = { uri: recorder.uri, duration: Math.max(1, Math.min(MAX_STORY_S, duration)) };
+    upload();
+  }
+
+  async function upload() {
+    if (!recorded.current) return;
+    setPhase("uploading");
+    setError("");
+    try {
+      const token = await getPersonToken();
+      const isWeb = Platform.OS === "web";
+      const res = await uploadForm(`${API_BASE}/sessions/${id}/audio`, {
+        headers: { Authorization: `Bearer ${token}` },
+        fields: { duration_s: String(recorded.current.duration) },
+        files: {
+          file: { uri: recorded.current.uri, name: isWeb ? "racconto.webm" : "racconto.m4a", mimeType: isWeb ? "audio/webm" : "audio/mp4" },
+        },
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(typeof body.detail === "string" ? body.detail : "Invio non riuscito");
+      }
+      router.replace("/story/sent");
+    } catch (e: any) {
+      setError(`${e.message}. La registrazione è ancora sul telefono: puoi riprovare.`);
+      setPhase("upload-error");
+    }
+  }
+
+  const active = phase === "recording" || phase === "paused" || phase === "confirm";
+
+  return (
+    <View style={styles.root} testID="record-screen">
+      <TopBar testID="record-topbar" />
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.timerWrap}>
+          <Text style={styles.timerLabel}>{phase === "paused" || phase === "confirm" ? "In pausa" : "Tempo rimasto"}</Text>
+          <Text style={styles.timer} testID="record-timer">
+            {fmt(remainingS)}
+          </Text>
+          <Text style={styles.elapsed} testID="record-elapsed">
+            Registrato: {fmt(elapsedS)}
+          </Text>
+        </View>
+
+        {phase === "checking" ? null : phase === "permission" || phase === "blocked" ? (
+          <View style={styles.permCard} testID="record-permission-card">
+            <Feather name="mic" size={22} color={colors.brandPrimary} />
+            <Text style={styles.permTitle}>Serve il microfono</Text>
+            <Text style={styles.permText}>
+              {phase === "blocked"
+                ? "L'accesso al microfono è stato negato. Puoi attivarlo nelle impostazioni del telefono, oppure scrivere il tuo racconto."
+                : "Usiamo il microfono solo mentre registri il tuo racconto. L'audio viene cifrato e potrà ascoltarlo solo lo psicologo a cui verrai indirizzato."}
+            </Text>
+            {phase === "blocked" ? (
+              <PrimaryButton testID="record-open-settings-button" label="Apri impostazioni" onPress={() => Linking.openSettings()} />
+            ) : (
+              <PrimaryButton testID="record-allow-mic-button" label={askedOnce ? "Riprova" : "Consenti il microfono"} onPress={askPermission} />
+            )}
+            <PrimaryButton
+              testID="record-switch-to-text-button"
+              label="Preferisco scrivere"
+              variant="ghost"
+              onPress={() => router.replace("/story")}
+            />
+          </View>
+        ) : (
+          <>
+            <RecordButton phase={phase} onStart={start} onPause={pause} onResume={resume} />
+            <PromptTicker elapsedS={elapsedS} testID="record-prompts" />
+          </>
+        )}
+
+        {phase === "confirm" ? (
+          <View style={styles.confirm} testID="record-confirm-panel">
+            <Text style={styles.confirmTitle}>Vuoi terminare il racconto?</Text>
+            <Text style={styles.permText}>Dopo l&apos;invio non potrai aggiungere altro audio. Nel prossimo passo potrai rileggere il testo.</Text>
+            <PrimaryButton testID="record-confirm-send-button" label="Termina e invia" onPress={stopAndUpload} />
+            <PrimaryButton testID="record-confirm-continue-button" label="Continua a raccontare" variant="ghost" onPress={resume} />
+          </View>
+        ) : null}
+
+        {phase === "uploading" ? (
+          <Text style={styles.status} testID="record-uploading">
+            Invio cifrato del racconto in corso…
+          </Text>
+        ) : null}
+        <ErrorText testID="record-error" message={error} />
+        {phase === "upload-error" && recorded.current ? (
+          <PrimaryButton testID="record-retry-upload-button" label="Riprova l'invio" onPress={upload} />
+        ) : null}
+        <EmergencyNote testID="record-emergency-112" />
+      </ScrollView>
+      {active && phase !== "confirm" ? (
+        <Footer>
+          <PrimaryButton testID="record-finish-button" label="Ho finito" variant="ghost" disabled={elapsedS < 1} onPress={askFinish} />
+        </Footer>
+      ) : null}
+    </View>
+  );
+}
+
+function RecordButton({
+  phase,
+  onStart,
+  onPause,
+  onResume,
+}: {
+  phase: Phase;
+  onStart: () => void;
+  onPause: () => void;
+  onResume: () => void;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const pulse = useSharedValue(1);
+  const recording = phase === "recording";
+
+  useEffect(() => {
+    pulse.value = recording ? withRepeat(withTiming(1.12, { duration: 900 }), -1, true) : withTiming(1);
+  }, [recording, pulse]);
+
+  const ring = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
+  const disabled = phase === "uploading" || phase === "confirm" || phase === "upload-error";
+  const label = recording ? "Pausa" : phase === "paused" ? "Riprendi" : "Inizia a registrare";
+  const icon = recording ? "pause" : "mic";
+
+  return (
+    <View style={styles.recWrap}>
+      <Animated.View style={[styles.recRing, ring, recording && styles.recRingOn]} />
+      <Pressable
+        testID="record-main-button"
+        accessibilityLabel={label}
+        disabled={disabled}
+        onPress={recording ? onPause : phase === "paused" ? onResume : onStart}
+        style={({ pressed }) => [styles.recBtn, disabled && { opacity: 0.4 }, pressed && { transform: [{ scale: 0.95 }] }]}
+      >
+        <Feather name={icon} size={34} color={colors.onBrandPrimary} />
+      </Pressable>
+      <Text style={styles.recLabel} testID="record-main-label">
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  content: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing["2xl"], gap: spacing.xl },
+  timerWrap: { alignItems: "center", gap: spacing.xs },
+  timerLabel: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted, letterSpacing: 1, textTransform: "uppercase" },
+  timer: { fontFamily: fonts.text, fontSize: 64, fontWeight: "300", color: c.onSurface, fontVariant: ["tabular-nums"] },
+  elapsed: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.muted, fontVariant: ["tabular-nums"] },
+  recWrap: { alignItems: "center", justifyContent: "center", height: 170, gap: spacing.md },
+  recRing: { position: "absolute", top: 13, width: 112, height: 112, borderRadius: radius.pill, backgroundColor: c.brandTertiary },
+  recRingOn: { backgroundColor: c.brandTertiary },
+  recBtn: { width: 88, height: 88, borderRadius: radius.pill, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center", marginTop: 12 },
+  recLabel: { fontFamily: fonts.text, fontSize: fontSize.lg, color: c.onSurface, fontWeight: "600", marginTop: spacing.sm },
+  permCard: {
+    backgroundColor: c.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  permTitle: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
+  permText: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 21, color: c.muted },
+  confirm: {
+    backgroundColor: c.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: c.borderStrong,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  confirmTitle: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
+  status: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.brandPrimary, textAlign: "center" },
+}));

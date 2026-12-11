@@ -1,0 +1,32 @@
+// I 12 spunti, nell'ordine indicato. Scorrono da soli ogni 75 secondi (12 x 75s = 15 minuti).
+export const PROMPTS = [
+  "Cosa ti ha spinto a cercare aiuto proprio adesso?",
+  "Da quanto tempo va avanti questa situazione?",
+  "C'è un momento della giornata più difficile degli altri?",
+  "Come vanno il sonno, il lavoro o lo studio?",
+  "Chi ti sta vicino in questo periodo?",
+  "Cosa ti fa stare meglio, anche solo un po'?",
+  "Hai già parlato con uno psicologo? Com'è andata?",
+  "Cosa vorresti che cambiasse?",
+  "Cosa ti aspetti da questo percorso?",
+  "Hai preferenze sullo psicologo?",
+  "Preferisci incontri online o di persona? In che città?",
+  "Quanto puoi spendere a seduta?",
+];
+
+export const PROMPT_EVERY_S = 75;
+export const MAX_STORY_S = 15 * 60;
+
+export function fmt(totalSeconds: number): string {
+  const s = Math.max(0, Math.round(totalSeconds));
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
+export type TextPart = { idx: number; start_s: number; text: string; created_at: string };
+export type StorySession = {
+  id: string;
+  mode: "audio" | "text";
+  status: "draft" | "recorded";
+  text_parts: TextPart[];
+  audio: { duration_s: number; size: number } | null;
+};

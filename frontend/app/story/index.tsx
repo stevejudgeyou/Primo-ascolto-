@@ -1,0 +1,88 @@
+import Feather from "@react-native-vector-icons/feather";
+import { router } from "expo-router";
+import { useState } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
+
+import { api } from "@/src/api";
+import { EmergencyNote, ErrorText, TopBar } from "@/src/components/ui";
+import { StorySession } from "@/src/story";
+import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+
+const MODES = [
+  { mode: "audio", icon: "mic", title: "Parla", text: "Registra fino a 15 minuti. Puoi mettere in pausa e riprendere." },
+  { mode: "text", icon: "edit-3", title: "Scrivi", text: "Scrivi il tuo racconto a parti, per un massimo di 15 minuti." },
+] as const;
+
+export default function ChooseMode() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
+  async function choose(mode: "audio" | "text") {
+    setBusy(mode);
+    setError("");
+    try {
+      const s = await api<StorySession>("/sessions", { method: "POST", auth: true, body: { mode } });
+      router.push({ pathname: mode === "audio" ? "/story/record" : "/story/write", params: { id: s.id } });
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <View style={styles.root} testID="story-mode-screen">
+      <TopBar testID="story-mode-topbar" />
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.title}>Come preferisci raccontare?</Text>
+        <Text style={styles.body}>
+          Hai fino a 15 minuti. Racconta quello che vuoi: sullo schermo troverai degli spunti, ma non sei obbligato a seguirli.
+        </Text>
+        {MODES.map((m) => (
+          <Pressable
+            key={m.mode}
+            testID={`story-mode-${m.mode}-button`}
+            disabled={busy !== null}
+            onPress={() => choose(m.mode)}
+            style={({ pressed }) => [styles.card, pressed && { transform: [{ scale: 0.98 }] }, busy === m.mode && styles.cardBusy]}
+          >
+            <View style={styles.icon}>
+              <Feather name={m.icon} size={22} color={colors.onBrandTertiary} />
+            </View>
+            <View style={{ flex: 1, gap: spacing.xs }}>
+              <Text style={styles.cardTitle}>{m.title}</Text>
+              <Text style={styles.cardText}>{m.text}</Text>
+            </View>
+            <Feather name="chevron-right" size={20} color={colors.muted} />
+          </Pressable>
+        ))}
+        <ErrorText testID="story-mode-error" message={error} />
+        <EmergencyNote testID="story-mode-emergency-112" />
+      </ScrollView>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing["2xl"], gap: spacing.lg },
+  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
+  body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.muted },
+  card: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.lg,
+    padding: spacing.lg,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surfaceSecondary,
+    minHeight: 88,
+  },
+  cardBusy: { borderColor: c.brandPrimary },
+  icon: { width: 48, height: 48, borderRadius: radius.pill, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
+  cardTitle: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
+  cardText: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
+}));
