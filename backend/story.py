@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 from models import BaseDocument, Person
-from analysis import Analysis, call_model, provider_name as analysis_provider, verify
+from analysis import MODES, THEMES, Analysis, call_model, provider_name as analysis_provider, verify
 from risk import detect as detect_risk
 from transcription import Transcript, TranscriptionError, now_iso as t_now, provider_name, split_into_parts, transcribe
 
@@ -57,6 +57,7 @@ class Session(BaseDocument):
     emergency_events: List["EmergencyEvent"] = []
     review: Optional["Review"] = None
     analysis: Optional[Analysis] = None
+    choices: Optional["Choices"] = None
 
 
 class RiskFlag(BaseModel):
@@ -87,7 +88,23 @@ class Review(BaseModel):
     confirmed_at: Optional[str] = None
 
 
-Session.model_rebuild()
+
+
+class ChoicesIn(BaseModel):
+    """Step 6: temi e preferenze confermati dalla persona. Valgono più di quelli proposti dall'IA."""
+    themes: List[str] = Field(min_length=1, max_length=5)
+    mode: Literal["online", "di persona", "indifferente"]
+    city: Optional[str] = Field(default=None, max_length=60)
+    max_budget_eur: Optional[int] = Field(default=None, ge=0, le=1000)  # None = "non so"
+    # Facoltativa: non dà punti, serve solo a decidere tra due psicologi alla pari (decisione di Stefano)
+    gender: Literal["donna", "uomo", "indifferente"] = "indifferente"
+
+
+class Choices(ChoicesIn):
+    confirmed_at: str
+
+
+Session.model_rebuild()  # risolve i riferimenti in avanti (RiskFlag, Review, Choices…)
 
 
 class EmergencyIn(BaseModel):
@@ -136,6 +153,7 @@ def session_public(s: Session) -> dict:
         ),
         "risk": {"detected": bool(s.risk_flags)},
         "analysis": analysis_public(s.analysis),
+        "choices": s.choices.model_dump() if s.choices else None,
         "review": (
             {
                 "parts": [p.model_dump() for p in s.review.parts],
@@ -502,6 +520,38 @@ def build_router(db, current_person) -> APIRouter:
         if not s.review or not s.review.confirmed_at:
             raise HTTPException(409, "Prima conferma il racconto in \"Rileggi\"")
         return session_public(await start_analysis(s, background))
+
+    # ---------- Step 6: conferma di temi e preferenze ----------
+    @router.get("/themes")
+    async def themes_list():
+        return {"themes": THEMES, "modes": MODES}
+
+    @router.put("/sessions/{session_id}/choices")
+    async def save_choices(session_id: str, data: ChoicesIn, person: Annotated[Person, Depends(consenting_person)]):
+        s = await own_session(session_id, person)
+        if not s.review or not s.review.confirmed_at:
+            raise HTTPException(409, "Prima conferma il racconto in \"Rileggi\"")
+        themes = []
+        for t in data.themes:
+            t = t.strip().lower()
+            if t not in THEMES:
+                raise HTTPException(400, f"Tema sconosciuto: {t}")
+            if t not in themes:
+                themes.append(t)
+        city = " ".join((data.city or "").split()) or None
+        if data.mode == "di persona" and not city:
+            raise HTTPException(400, "Indica la città per gli incontri di persona")
+        choices = Choices(
+            themes=themes,
+            mode=data.mode,
+            city=city if data.mode != "online" else None,
+            max_budget_eur=data.max_budget_eur,
+            gender=data.gender,
+            confirmed_at=now_iso(),
+        )
+        await db.sessions.update_one({"_id": ObjectId(s.id)}, {"$set": {"choices": choices.model_dump()}})
+        s.choices = choices
+        return session_public(s)
 
     return router
 
