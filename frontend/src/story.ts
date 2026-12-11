@@ -29,7 +29,10 @@ export type StorySession = {
   status: "draft" | "recorded";
   text_parts: TextPart[];
   audio: { duration_s: number; size: number } | null;
+  transcript: { status: "pending" | "done" | "error"; parts: TranscriptPart[] } | null;
 };
+
+export type TranscriptPart = { idx: number; start_s: number; end_s: number; text: string };
 
 // Lo schermo di registrazione/scrittura non si fida del parametro "id" nell'indirizzo:
 // legge il racconto dal server e porta la persona nel posto giusto.

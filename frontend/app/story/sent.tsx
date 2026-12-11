@@ -1,45 +1,109 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, setPersonToken } from "@/src/api";
-import { EmergencyNote, Footer, PrimaryButton } from "@/src/components/ui";
+import { EmergencyNote, ErrorText, Footer, PrimaryButton } from "@/src/components/ui";
 import { fmt, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+
+const POLL_MS = 3000;
 
 export default function StorySent() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [s, setS] = useState<StorySession | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = useCallback(() => api<StorySession>("/sessions/current", { auth: true }).then(setS), []);
 
   useEffect(() => {
-    api<StorySession>("/sessions/current", { auth: true }).then(setS).catch(() => router.replace("/"));
-  }, []);
+    load().catch(() => router.replace("/"));
+  }, [load]);
+
+  // Step 3: finché la trascrizione è in corso, ricontrolla ogni pochi secondi
+  const pending = s?.mode === "audio" && (!s.transcript || s.transcript.status === "pending");
+  useEffect(() => {
+    if (!pending) return;
+    const t = setInterval(() => load().catch(() => {}), POLL_MS);
+    return () => clearInterval(t);
+  }, [pending, load]);
+
+  async function retry() {
+    if (!s) return;
+    setRetrying(true);
+    setError("");
+    try {
+      setS(await api<StorySession>(`/sessions/${s.id}/transcribe`, { method: "POST", auth: true }));
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setRetrying(false);
+    }
+  }
+
+  const parts =
+    s?.mode === "text"
+      ? s.text_parts.map((p) => ({ idx: p.idx, start_s: p.start_s, text: p.text }))
+      : s?.transcript?.status === "done"
+        ? s.transcript.parts
+        : [];
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + spacing["2xl"] }]} testID="story-sent-screen">
-      <Animated.View entering={FadeIn.duration(500)} style={styles.content}>
-        <View style={styles.icon}>
-          <Feather name="check" size={28} color={colors.onBrandTertiary} />
-        </View>
-        <Text style={styles.title}>Il tuo racconto è stato salvato.</Text>
-        {s ? (
-          <View style={styles.card} testID="story-sent-summary">
-            <Text style={styles.cardLabel}>{s.mode === "audio" ? "Registrazione audio cifrata" : "Racconto scritto"}</Text>
-            <Text style={styles.cardValue}>
-              {s.mode === "audio" && s.audio ? `Durata ${fmt(s.audio.duration_s)}` : `${s.text_parts.length} ${s.text_parts.length === 1 ? "parte" : "parti"}`}
-            </Text>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Animated.View entering={FadeIn.duration(500)} style={{ gap: spacing.lg }}>
+          <View style={styles.icon}>
+            <Feather name="check" size={28} color={colors.onBrandTertiary} />
+          </View>
+          <Text style={styles.title}>Il tuo racconto è stato salvato.</Text>
+          {s ? (
+            <View style={styles.card} testID="story-sent-summary">
+              <Text style={styles.cardLabel}>{s.mode === "audio" ? "Registrazione audio cifrata" : "Racconto scritto"}</Text>
+              <Text style={styles.cardValue}>
+                {s.mode === "audio" && s.audio ? `Durata ${fmt(s.audio.duration_s)}` : `${s.text_parts.length} ${s.text_parts.length === 1 ? "parte" : "parti"}`}
+              </Text>
+            </View>
+          ) : null}
+        </Animated.View>
+
+        {pending ? (
+          <View style={styles.status} testID="story-transcript-pending">
+            <ActivityIndicator color={colors.brandPrimary} />
+            <Text style={styles.body}>Stiamo trascrivendo il tuo racconto. Può volerci qualche minuto: puoi restare qui.</Text>
           </View>
         ) : null}
-        <Text style={styles.body}>Nel prossimo passo il racconto verrà trascritto e potrai rileggerlo, correggerlo o togliere delle parti.</Text>
+
+        {s?.transcript?.status === "error" ? (
+          <View style={styles.status} testID="story-transcript-error">
+            <Text style={styles.body}>La trascrizione non è riuscita. Il tuo audio è al sicuro: puoi riprovare.</Text>
+            <PrimaryButton testID="story-transcript-retry-button" label="Riprova la trascrizione" loading={retrying} onPress={retry} />
+          </View>
+        ) : null}
+        <ErrorText testID="story-sent-error" message={error} />
+
+        {parts.length > 0 ? (
+          <View style={{ gap: spacing.sm }} testID="story-transcript">
+            <Text style={styles.sectionTitle}>Il tuo racconto, in parti</Text>
+            <Text style={styles.small}>Nel prossimo passo potrai rileggerlo, correggere parole e togliere le parti che non vuoi condividere.</Text>
+            {parts.map((p) => (
+              <View key={p.idx} style={styles.part} testID={`story-transcript-part-${p.idx}`}>
+                <Text style={styles.partTime}>{fmt(p.start_s)}</Text>
+                <Text style={styles.partText}>{p.text}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         <EmergencyNote testID="story-sent-emergency-112" />
-      </Animated.View>
+      </ScrollView>
       <Footer>
-        <PrimaryButton testID="story-sent-next-button" label="Trascrizione: prossimo passo" disabled onPress={() => {}} />
+        <PrimaryButton testID="story-sent-next-button" label="Rileggi: prossimo passo" disabled onPress={() => {}} />
         <PrimaryButton
           testID="story-sent-reset-button"
           label="Ricomincia (solo per prova)"
@@ -56,11 +120,28 @@ export default function StorySent() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  content: { flex: 1, paddingHorizontal: spacing.xl, gap: spacing.lg },
+  content: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xl, gap: spacing.lg },
   icon: { width: 56, height: 56, borderRadius: radius.pill, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
   body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.muted },
+  small: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
   card: { backgroundColor: c.surfaceSecondary, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, padding: spacing.lg, gap: spacing.xs },
   cardLabel: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted },
   cardValue: { fontFamily: fonts.text, fontSize: fontSize.lg, color: c.onSurface, fontWeight: "600" },
+  status: { gap: spacing.md, alignItems: "flex-start" },
+  sectionTitle: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
+  part: { flexDirection: "row", gap: spacing.md, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: c.divider },
+  partTime: {
+    fontFamily: fonts.text,
+    fontSize: fontSize.sm,
+    color: c.onBrandTertiary,
+    backgroundColor: c.brandTertiary,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    alignSelf: "flex-start",
+    overflow: "hidden",
+    fontVariant: ["tabular-nums"],
+  },
+  partText: { flex: 1, fontFamily: fonts.display, fontSize: fontSize.lg, lineHeight: 24, color: c.onSurface },
 }));

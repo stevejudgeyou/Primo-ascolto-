@@ -16,7 +16,7 @@ propone lo psicologo. Specifica di prodotto e PRD: vedi `docs/`.
 |---|---|---|
 | 1 | Benvenuto, maggiore età, nome, consenso firmato | fatto |
 | 2 | Racconto a voce (audio cifrato) o per iscritto, con spunti | fatto |
-| 3 | Trascrizione in parti brevi con il minuto | da fare |
+| 3 | Trascrizione in parti brevi con il minuto (Mistral Voxtral, UE) | fatto (da provare con chiave vera) |
 | 4-12 | Rileggi, analisi IA, scelta psicologo, area psicologi, admin, cancellazione | da fare |
 
 ## Provarla sul computer

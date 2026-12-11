@@ -1,16 +1,20 @@
 """Step 2: il racconto (audio o scritto). Audio cifrato (Fernet) in GridFS: si può cancellare davvero."""
+import logging
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, List, Literal, Optional
 
 from bson import ObjectId
 from cryptography.fernet import Fernet
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 from gridfs import AsyncGridFSBucket
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 from models import BaseDocument, Person
+from transcription import Transcript, TranscriptionError, now_iso as t_now, provider_name, split_into_parts, transcribe
+
+logger = logging.getLogger(__name__)
 
 MAX_STORY_S = 15 * 60
 MAX_AUDIO_BYTES = 60 * 1024 * 1024
@@ -40,6 +44,7 @@ class Session(BaseDocument):
     finished_at: Optional[str] = None
     text_parts: List[TextPart] = []
     audio: Optional[AudioMeta] = None
+    transcript: Optional[Transcript] = None
 
 
 class SessionCreate(BaseModel):
@@ -66,6 +71,14 @@ def session_public(s: Session) -> dict:
         "audio": (
             {"duration_s": s.audio.duration_s, "size": s.audio.size, "mime": s.audio.mime, "uploaded_at": s.audio.uploaded_at}
             if s.audio
+            else None
+        ),
+        "transcript": (
+            {
+                "status": s.transcript.status,
+                "parts": [p.model_dump() for p in s.transcript.parts],
+            }
+            if s.transcript
             else None
         ),
     }
@@ -164,6 +177,7 @@ def build_router(db, current_person) -> APIRouter:
     @router.post("/sessions/{session_id}/audio")
     async def upload_audio(
         session_id: str,
+        background: BackgroundTasks,
         person: Annotated[Person, Depends(consenting_person)],
         file: UploadFile = File(...),
         duration_s: float = Form(...),
@@ -192,7 +206,67 @@ def build_router(db, current_person) -> APIRouter:
             await bucket.delete(file_id)  # never leave an orphan file
             raise HTTPException(409, "Il racconto è già stato inviato")
         s.audio, s.status, s.finished_at = audio, "recorded", audio.uploaded_at
+        # Step 3: la trascrizione parte subito, dopo aver risposto all'app
+        s = await start_transcription(s, background)
         return session_public(s)
+
+    async def run_transcription(session_id: str) -> None:
+        """Decifra l'audio in memoria, lo manda al fornitore e salva le parti. Mai lasciare 'pending' per sempre."""
+        doc = await db.sessions.find_one({"_id": ObjectId(session_id)})
+        if not doc:
+            return
+        s = Session.from_mongo(doc)
+        try:
+            stream = await bucket.open_download_stream(ObjectId(s.audio.file_id))
+            raw = fernet.decrypt(await stream.read())
+            model, segments = await transcribe(raw, s.audio.mime, s.audio.duration_s)
+            parts = split_into_parts(segments)
+            if not parts:
+                raise TranscriptionError("Trascrizione vuota")
+            update = {
+                "transcript.status": "done",
+                "transcript.model": model,
+                "transcript.parts": [p.model_dump() for p in parts],
+                "transcript.error": None,
+                "transcript.finished_at": t_now(),
+            }
+        except Exception as exc:  # noqa: BLE001 - qualsiasi errore va salvato, non perso
+            logger.error("Trascrizione %s fallita: %s", session_id, exc)
+            update = {"transcript.status": "error", "transcript.error": str(exc)[:500], "transcript.finished_at": t_now()}
+        await db.sessions.update_one({"_id": ObjectId(session_id), "transcript.status": "pending"}, {"$set": update})
+
+    async def start_transcription(s: Session, background: BackgroundTasks) -> Session:
+        """Segna il racconto come 'in trascrizione' (una volta sola) e avvia il lavoro dopo la risposta."""
+        stale = (datetime.now(timezone.utc) - timedelta(minutes=15)).isoformat()
+        transcript = Transcript(status="pending", provider=provider_name(), requested_at=t_now())
+        res = await db.sessions.update_one(
+            {
+                "_id": ObjectId(s.id),
+                "status": "recorded",
+                "mode": "audio",
+                "$or": [
+                    {"transcript": None},
+                    {"transcript.status": "error"},
+                    # un lavoro rimasto a metà (es. server riavviato) si può rilanciare dopo 15 minuti
+                    {"transcript.status": "pending", "transcript.requested_at": {"$lt": stale}},
+                ],
+            },
+            {"$set": {"transcript": transcript.model_dump()}},
+        )
+        if res.modified_count != 1:
+            raise HTTPException(409, "La trascrizione è già in corso o completata")
+        background.add_task(run_transcription, s.id)
+        s.transcript = transcript
+        return s
+
+    @router.post("/sessions/{session_id}/transcribe")
+    async def retry_transcription(
+        session_id: str, background: BackgroundTasks, person: Annotated[Person, Depends(consenting_person)]
+    ):
+        s = await own_session(session_id, person)
+        if s.mode != "audio" or s.status != "recorded":
+            raise HTTPException(409, "C'è da trascrivere solo un racconto audio già inviato")
+        return session_public(await start_transcription(s, background))
 
     return router
 
