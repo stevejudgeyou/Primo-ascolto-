@@ -19,7 +19,8 @@ propone lo psicologo. Specifica di prodotto e PRD: vedi `docs/`.
 | 3 | Trascrizione in parti brevi con il minuto (Mistral Voxtral, UE) | fatto (da provare con chiave vera) |
 | - | Controllo del pericolo sul testo originale + schermata di emergenza (parole chiave da far rivedere a uno psicologo) | fatto |
 | 4 | Rileggi: correggere parole, togliere parti, confermare | fatto |
-| 5-12 | Analisi IA, scelta psicologo, area psicologi, admin, cancellazione | da fare |
+| 5 | Analisi IA (Mistral Large 3) con verifica delle citazioni | fatto (da provare con chiave vera) |
+| 6-12 | Conferma temi, scelta psicologo, area psicologi, admin, cancellazione | da fare |
 
 ## Provarla sul computer
 
