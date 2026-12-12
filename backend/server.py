@@ -16,6 +16,7 @@ from pymongo import ASCENDING, DESCENDING, AsyncMongoClient, IndexModel
 from starlette.middleware.cors import CORSMiddleware
 
 from consent_text import CONSENT_TEXT, CONSENT_VERSION
+from matching import seed_demo, seed_demo_enabled
 from models import Consent, Person, Signature
 from story import build_router as build_story_router
 
@@ -98,6 +99,8 @@ async def current_person(
 async def lifespan(app: FastAPI):
     # Gli indici vanno creati prima di servire richieste: quello unico protegge da doppioni
     await ensure_indexes()
+    if seed_demo_enabled():
+        await seed_demo(db)  # psicologi finti per provare l'app (Step 7)
     yield
     await client.close()
 
