@@ -38,7 +38,23 @@ export type StorySession = {
     preferences: { mode: string | null; city: string | null; max_budget_eur: number | null; about_psychologist: string[] } | null;
   } | null;
   choices: Choices | null;
+  match: Match | null;
 };
+
+export type Psychologist = {
+  id: string;
+  name: string;
+  gender: "donna" | "uomo";
+  themes: string[];
+  modes: ("online" | "di persona")[];
+  city: string | null;
+  fee_eur: number;
+  bio: string;
+  albo_verified: boolean;
+  demo: boolean;
+};
+export type MatchProposal = { psychologist: Psychologist; shared_themes: string[]; reasons: string[] };
+export type Match = { proposals: MatchProposal[]; chosen_id: string | null; chosen_at: string | null };
 
 export type Mode = "online" | "di persona" | "indifferente";
 export type Gender = "donna" | "uomo" | "indifferente";

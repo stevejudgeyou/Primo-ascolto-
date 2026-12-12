@@ -1,9 +1,10 @@
-"""Il racconto (Step 2-4).
+"""Il racconto (Step 2-7).
 
 Step 2: audio cifrato (Fernet) in GridFS, si può cancellare davvero; oppure testo a parti.
 Step 3: trascrizione (vedi transcription.py).
 Controllo del pericolo sul testo originale (vedi risk.py), prima di "Rileggi".
 Step 4: "Rileggi": la persona corregge parole o toglie parti; l'originale resta salvato.
+Step 5: analisi IA. Step 6: temi e preferenze. Step 7: scelta dello psicologo (vedi matching.py).
 """
 import logging
 import os
@@ -18,6 +19,7 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 from models import BaseDocument, Person
+from matching import Proposal, Psychologist, psychologist_public, rank
 from analysis import MODES, THEMES, Analysis, call_model, provider_name as analysis_provider, verify
 from risk import detect as detect_risk
 from transcription import Transcript, TranscriptionError, now_iso as t_now, provider_name, split_into_parts, transcribe
@@ -58,6 +60,7 @@ class Session(BaseDocument):
     review: Optional["Review"] = None
     analysis: Optional[Analysis] = None
     choices: Optional["Choices"] = None
+    match: Optional["Match"] = None
 
 
 class RiskFlag(BaseModel):
@@ -102,6 +105,22 @@ class ChoicesIn(BaseModel):
 
 class Choices(ChoicesIn):
     confirmed_at: str
+
+
+class MatchProposal(Proposal):
+    psychologist: dict  # la scheda com'era quando l'abbiamo proposta
+
+
+class Match(BaseModel):
+    """Step 7: la prima proposta è la "Scelta dell'AI", le altre sono dietro un tasto."""
+    proposals: List[MatchProposal]
+    created_at: str
+    chosen_id: Optional[str] = None
+    chosen_at: Optional[str] = None
+
+
+class ChooseIn(BaseModel):
+    psychologist_id: str = Field(min_length=1, max_length=64)
 
 
 Session.model_rebuild()  # risolve i riferimenti in avanti (RiskFlag, Review, Choices…)
@@ -154,6 +173,18 @@ def session_public(s: Session) -> dict:
         "risk": {"detected": bool(s.risk_flags)},
         "analysis": analysis_public(s.analysis),
         "choices": s.choices.model_dump() if s.choices else None,
+        "match": (
+            {
+                "proposals": [
+                    {"psychologist": p.psychologist, "shared_themes": p.shared_themes, "reasons": p.reasons}
+                    for p in s.match.proposals
+                ],
+                "chosen_id": s.match.chosen_id,
+                "chosen_at": s.match.chosen_at,
+            }
+            if s.match
+            else None
+        ),
         "review": (
             {
                 "parts": [p.model_dump() for p in s.review.parts],
@@ -531,6 +562,8 @@ def build_router(db, current_person) -> APIRouter:
         s = await own_session(session_id, person)
         if not s.review or not s.review.confirmed_at:
             raise HTTPException(409, "Prima conferma il racconto in \"Rileggi\"")
+        if s.match and s.match.chosen_id:
+            raise HTTPException(409, "Hai già scelto lo psicologo")
         themes = []
         for t in data.themes:
             t = t.strip().lower()
@@ -549,8 +582,52 @@ def build_router(db, current_person) -> APIRouter:
             gender=data.gender,
             confirmed_at=now_iso(),
         )
-        await db.sessions.update_one({"_id": ObjectId(s.id)}, {"$set": {"choices": choices.model_dump()}})
+        # Le scelte sono cambiate: la proposta vecchia non vale più
+        await db.sessions.update_one({"_id": ObjectId(s.id)}, {"$set": {"choices": choices.model_dump(), "match": None}})
         s.choices = choices
+        s.match = None
+        return session_public(s)
+
+    # ---------- Step 7: scelta dello psicologo ----------
+    @router.post("/sessions/{session_id}/match")
+    async def make_match(session_id: str, person: Annotated[Person, Depends(consenting_person)]):
+        s = await own_session(session_id, person)
+        if not s.choices:
+            raise HTTPException(409, "Prima conferma temi e preferenze")
+        if s.match and s.match.chosen_id:
+            return session_public(s)  # la scelta è fatta: non si ricalcola
+        psychologists = [Psychologist.from_mongo(d) async for d in db.psychologists.find({"active": True, "albo_verified": True})]
+        by_id = {p.id: p for p in psychologists}
+        proposals = [
+            MatchProposal(**pr.model_dump(), psychologist=psychologist_public(by_id[pr.psychologist_id]))
+            for pr in rank(s.choices, psychologists)
+        ]
+        match = Match(proposals=proposals, created_at=now_iso())
+        res = await db.sessions.update_one(
+            {"_id": ObjectId(s.id), "match.chosen_id": {"$in": [None]}}, {"$set": {"match": match.model_dump()}}
+        )
+        if res.matched_count == 0:  # scelta fatta nel frattempo da un'altra richiesta
+            return session_public(await own_session(session_id, person))
+        s.match = match
+        return session_public(s)
+
+    @router.post("/sessions/{session_id}/match/choose")
+    async def choose(session_id: str, data: ChooseIn, person: Annotated[Person, Depends(consenting_person)]):
+        s = await own_session(session_id, person)
+        if not s.match:
+            raise HTTPException(409, "Prima chiedi la proposta")
+        if s.match.chosen_id:
+            raise HTTPException(409, "Hai già scelto lo psicologo")
+        if data.psychologist_id not in {p.psychologist_id for p in s.match.proposals}:
+            raise HTTPException(400, "Puoi scegliere solo tra gli psicologi proposti")
+        when = now_iso()
+        res = await db.sessions.update_one(
+            {"_id": ObjectId(s.id), "match.chosen_id": None, "match.created_at": s.match.created_at},
+            {"$set": {"match.chosen_id": data.psychologist_id, "match.chosen_at": when}},
+        )
+        if res.matched_count == 0:
+            raise HTTPException(409, "La proposta è cambiata o hai già scelto: ricarica")
+        s.match.chosen_id, s.match.chosen_at = data.psychologist_id, when
         return session_public(s)
 
     return router

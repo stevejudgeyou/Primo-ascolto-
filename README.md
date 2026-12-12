@@ -21,7 +21,8 @@ propone lo psicologo. Specifica di prodotto e PRD: vedi `docs/`.
 | 4 | Rileggi: correggere parole, togliere parti, confermare | fatto |
 | 5 | Analisi IA (Mistral Large 3) con verifica delle citazioni | fatto (da provare con chiave vera) |
 | 6 | Conferma di temi e preferenze (modalità, città, budget, psicologa/psicologo) | fatto |
-| 7-12 | Scelta psicologo, area psicologi, admin, cancellazione | da fare |
+| 7 | Scelta dello psicologo: punteggio del PRD, "Scelta dell'AI" + altre 2 (psicologi di prova) | fatto |
+| 8-12 | Area psicologi, admin, cancellazione | da fare |
 
 ## Provarla sul computer
 
