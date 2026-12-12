@@ -1,5 +1,5 @@
 // Step 6: la persona conferma i temi proposti dall'IA e indica le sue preferenze.
-// Le sue scelte valgono più di quelle dell'IA e servono allo Step 7 per scegliere lo psicologo.
+// Le sue scelte valgono più di quelle dell'IA e servono allo Step 7 (match.tsx) per scegliere lo psicologo.
 import Feather from "@react-native-vector-icons/feather";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -46,6 +46,7 @@ export default function ChoicesScreen() {
           api<StorySession | null>("/sessions/current", { auth: true }),
         ]);
         if (!s?.review?.confirmed_at) return router.replace("/story/review");
+        if (s.match?.chosen_id) return router.replace("/story/match");
         setSessionId(s.id);
         setAllThemes(list);
         const ai = s.analysis?.themes ?? [];
@@ -89,6 +90,7 @@ export default function ChoicesScreen() {
         body: { themes, mode, city: needsCity ? city.trim() : null, max_budget_eur: budgetNum, gender },
       });
       setSaved(true);
+      router.push("/story/match");
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -173,13 +175,13 @@ export default function ChoicesScreen() {
         {saved ? (
           <View style={styles.done} testID="choices-saved">
             <Text style={styles.doneTitle}>Fatto, grazie.</Text>
-            <Text style={styles.small}>Nel prossimo passo sceglieremo lo psicologo più adatto a te. Puoi ancora cambiare queste scelte.</Text>
+            <Text style={styles.small}>Ora ti mostriamo lo psicologo più adatto a te.</Text>
           </View>
         ) : null}
         <EmergencyNote testID="choices-emergency-112" />
       </KeyboardAwareScrollView>
       <Footer>
-        <PrimaryButton testID="choices-save-button" label="Conferma le mie scelte" disabled={!valid || saved} loading={saving} onPress={save} />
+        <PrimaryButton testID="choices-save-button" label="Conferma le mie scelte" disabled={!valid} loading={saving} onPress={save} />
       </Footer>
     </View>
   );

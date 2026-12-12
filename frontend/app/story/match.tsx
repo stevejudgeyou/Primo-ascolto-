@@ -1,0 +1,251 @@
+// Step 7: la "Scelta dell'AI" con i motivi; le altre opzioni restano dietro un tasto.
+// Il punteggio lo calcola il server con le regole del PRD (vedi backend/matching.py).
+import Feather from "@react-native-vector-icons/feather";
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+
+import { api } from "@/src/api";
+import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { MatchProposal, StorySession } from "@/src/story";
+import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+
+export default function MatchScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const [session, setSession] = useState<StorySession | null>(null);
+  const [showOthers, setShowOthers] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const s = await api<StorySession | null>("/sessions/current", { auth: true });
+        if (!s?.choices) return router.replace("/story/choices");
+        // La proposta si calcola ogni volta che le scelte cambiano; dopo la scelta resta quella
+        const withMatch = s.match ? s : await api<StorySession>(`/sessions/${s.id}/match`, { method: "POST", auth: true });
+        setSession(withMatch);
+        setSelected(withMatch.match?.chosen_id ?? withMatch.match?.proposals[0]?.psychologist.id ?? null);
+      } catch (e: any) {
+        setError(e.message);
+      }
+    })();
+  }, []);
+
+  async function choose() {
+    if (!session || !selected) return;
+    setBusy(true);
+    setError("");
+    try {
+      const s = await api<StorySession>(`/sessions/${session.id}/match/choose`, {
+        method: "POST",
+        auth: true,
+        body: { psychologist_id: selected },
+      });
+      setSession(s);
+      setConfirming(false);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const match = session?.match;
+  if (!match) {
+    return (
+      <View style={[styles.root, styles.center]}>
+        {error ? <ErrorText testID="match-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
+      </View>
+    );
+  }
+
+  const [first, ...others] = match.proposals;
+  const chosen = match.proposals.find((p) => p.psychologist.id === match.chosen_id);
+  const selectedName = match.proposals.find((p) => p.psychologist.id === selected)?.psychologist.name;
+
+  if (chosen) {
+    return (
+      <View style={styles.root} testID="match-chosen">
+        <TopBar testID="match-topbar" />
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={styles.title}>Hai scelto {chosen.psychologist.name}.</Text>
+          <Text style={styles.body}>
+            Invieremo il tuo racconto riletto e le tue preferenze. Quando arriva la risposta, la troverai qui nell&apos;app.
+          </Text>
+          <Card p={chosen} testID="match-chosen-card" />
+          <EmergencyNote testID="match-emergency-112" />
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (!first) {
+    return (
+      <View style={styles.root} testID="match-empty">
+        <TopBar testID="match-topbar" />
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={styles.title}>Per ora non abbiamo trovato lo psicologo giusto.</Text>
+          <Text style={styles.body}>
+            Nessuno degli psicologi disponibili si occupa dei temi che hai scelto. Puoi provare a cambiare le tue scelte.
+          </Text>
+          <EmergencyNote testID="match-emergency-112" />
+        </ScrollView>
+        <Footer>
+          <PrimaryButton testID="match-edit-choices-button" label="Cambia le mie scelte" onPress={() => router.replace("/story/choices")} />
+        </Footer>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.root} testID="match-screen">
+      <TopBar testID="match-topbar" />
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.kicker}>LA SCELTA DELL&apos;AI</Text>
+        <Text style={styles.title}>Lo psicologo più adatto a te</Text>
+        <Text style={styles.body}>L&apos;abbiamo scelto in base ai temi e alle preferenze che hai confermato.</Text>
+        <Card p={first} selected={selected === first.psychologist.id} onPress={() => setSelected(first.psychologist.id)} testID="match-first" />
+
+        {others.length ? (
+          <Pressable
+            testID="match-show-others-button"
+            onPress={() => setShowOthers((v) => !v)}
+            style={styles.othersToggle}
+            accessibilityRole="button"
+          >
+            <Text style={styles.othersText}>
+              {showOthers ? "Nascondi le altre opzioni" : others.length === 1 ? "Vedi un'altra opzione" : `Vedi altre ${others.length} opzioni`}
+            </Text>
+            <Feather name={showOthers ? "chevron-up" : "chevron-down"} size={18} color={colors.brandPrimary} />
+          </Pressable>
+        ) : null}
+        {showOthers
+          ? others.map((p, i) => (
+              <Card
+                key={p.psychologist.id}
+                p={p}
+                selected={selected === p.psychologist.id}
+                onPress={() => setSelected(p.psychologist.id)}
+                testID={`match-other-${i}`}
+              />
+            ))
+          : null}
+
+        <Pressable testID="match-edit-choices-link" onPress={() => router.replace("/story/choices")} style={styles.link}>
+          <Text style={styles.linkText}>Cambia temi o preferenze</Text>
+        </Pressable>
+        <ErrorText testID="match-error" message={error} />
+        <EmergencyNote testID="match-emergency-112" />
+      </ScrollView>
+      <Footer>
+        {confirming ? (
+          <View style={{ gap: spacing.sm }} testID="match-confirm-box">
+            <Text style={styles.small}>Confermi {selectedName}? Dopo la scelta non potrai cambiarla.</Text>
+            <PrimaryButton testID="match-confirm-choose-button" label="Sì, confermo" loading={busy} onPress={choose} />
+            <PrimaryButton testID="match-cancel-choose-button" label="Torna indietro" variant="ghost" onPress={() => setConfirming(false)} />
+          </View>
+        ) : (
+          <PrimaryButton testID="match-choose-button" label={`Scelgo ${selectedName ?? ""}`.trim()} disabled={!selected} onPress={() => setConfirming(true)} />
+        )}
+      </Footer>
+    </View>
+  );
+}
+
+function Card({ p, selected, onPress, testID }: { p: MatchProposal; selected?: boolean; onPress?: () => void; testID: string }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const ps = p.psychologist;
+  const where = [ps.modes.includes("online") ? "Online" : null, ps.modes.includes("di persona") ? `Di persona a ${ps.city}` : null]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? "radio" : undefined}
+      accessibilityState={onPress ? { selected: !!selected } : undefined}
+      style={[styles.card, selected && styles.cardOn]}
+    >
+      <View style={styles.cardHead}>
+        <View style={styles.avatar}>
+          <Feather name="user" size={22} color={colors.brandPrimary} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.name}>{ps.name}</Text>
+          <Text style={styles.small}>{where}</Text>
+          <Text style={styles.small}>{ps.fee_eur} € a seduta</Text>
+        </View>
+        {onPress ? <Feather name={selected ? "check-circle" : "circle"} size={22} color={selected ? colors.brandPrimary : colors.borderStrong} /> : null}
+      </View>
+      <View style={styles.badges}>
+        {ps.albo_verified ? (
+          <View style={styles.badge}>
+            <Feather name="shield" size={12} color={colors.onBrandTertiary} />
+            <Text style={styles.badgeText}>Verificato sull&apos;Albo</Text>
+          </View>
+        ) : null}
+        {ps.demo ? (
+          <View style={[styles.badge, styles.badgeDemo]} testID={`${testID}-demo`}>
+            <Text style={styles.badgeText}>Profilo di prova</Text>
+          </View>
+        ) : null}
+      </View>
+      <Text style={styles.why}>Perché te lo proponiamo</Text>
+      {p.reasons.map((r) => (
+        <View key={r} style={styles.reason}>
+          <Text style={styles.bullet}>•</Text>
+          <Text style={styles.reasonText}>{r}</Text>
+        </View>
+      ))}
+      {ps.bio ? <Text style={styles.small}>{ps.bio}</Text> : null}
+    </Pressable>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
+  content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
+  kicker: { fontFamily: fonts.text, fontSize: fontSize.sm, letterSpacing: 2, color: c.muted },
+  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
+  body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.muted },
+  small: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
+  card: {
+    padding: spacing.lg,
+    gap: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.borderStrong,
+    backgroundColor: c.surfaceSecondary,
+  },
+  cardOn: { borderColor: c.brandPrimary, borderWidth: 2 },
+  cardHead: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  avatar: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: c.brandTertiary },
+  name: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
+  badge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    backgroundColor: c.brandTertiary,
+  },
+  badgeDemo: { backgroundColor: c.surfaceTertiary },
+  badgeText: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.onBrandTertiary },
+  why: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "700", color: c.onSurface, marginTop: spacing.xs },
+  reason: { flexDirection: "row", gap: spacing.xs },
+  bullet: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.brandPrimary },
+  reasonText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
+  othersToggle: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, minHeight: 48 },
+  othersText: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.brandPrimary },
+  link: { alignItems: "center", minHeight: 44, justifyContent: "center" },
+  linkText: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.muted, textDecorationLine: "underline" },
+}));
