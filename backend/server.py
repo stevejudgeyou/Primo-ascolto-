@@ -38,6 +38,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     ],
     "sessions": [
         IndexModel([("person_id", ASCENDING), ("created_at", DESCENDING)], name="person_created"),
+        IndexModel([("match.chosen_id", ASCENDING)], name="match_chosen"),
         # Un solo racconto per persona: impedisce due bozze create in parallelo
         IndexModel([("person_id", ASCENDING)], name="one_story_per_person", unique=True),
     ],

@@ -46,7 +46,7 @@ export default function ChoicesScreen() {
           api<StorySession | null>("/sessions/current", { auth: true }),
         ]);
         if (!s?.review?.confirmed_at) return router.replace("/story/review");
-        if (s.match?.chosen_id) return router.replace("/story/match");
+        if (s.match?.status === "pending" || s.match?.status === "accepted") return router.replace("/story/match");
         setSessionId(s.id);
         setAllThemes(list);
         const ai = s.analysis?.themes ?? [];

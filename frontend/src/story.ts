@@ -54,7 +54,21 @@ export type Psychologist = {
   demo: boolean;
 };
 export type MatchProposal = { psychologist: Psychologist; shared_themes: string[]; reasons: string[] };
-export type Match = { proposals: MatchProposal[]; chosen_id: string | null; chosen_at: string | null };
+export type RequestStatus = "pending" | "accepted" | "declined" | "expired";
+export type Match = {
+  proposals: MatchProposal[];
+  chosen_id: string | null;
+  chosen_at: string | null;
+  status: RequestStatus | null;
+  expires_at: string | null;
+  responded_at: string | null;
+  tried_ids: string[];
+};
+
+export function fmtDate(iso: string | null): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleString("it-IT", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+}
 
 export type Mode = "online" | "di persona" | "indifferente";
 export type Gender = "donna" | "uomo" | "indifferente";

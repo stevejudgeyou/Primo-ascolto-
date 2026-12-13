@@ -1,0 +1,162 @@
+// Step 9: le richieste arrivate allo psicologo. Prima quelle con priorità.
+import Feather from "@react-native-vector-icons/feather";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+
+import { ApiError, api, setPsyToken } from "@/src/api";
+import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
+import { ErrorText, TopBar } from "@/src/components/ui";
+import { fmtDate } from "@/src/story";
+import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+
+export type PsyRequest = {
+  id: string;
+  alias: string;
+  status: "pending" | "accepted";
+  priority: boolean;
+  chosen_at: string;
+  expires_at: string;
+  themes: string[];
+  mode: string | null;
+  city: string | null;
+  max_budget_eur: number | null;
+};
+
+export default function PsyRequests() {
+  const styles = useScreenStyles();
+  const own = useStyles();
+  const { colors } = useTheme();
+  const [items, setItems] = useState<PsyRequest[] | null>(null);
+  const [pendingProfile, setPendingProfile] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = useCallback(
+    () =>
+      api<{ requests: PsyRequest[] }>("/psy/requests", { auth: "psy" })
+        .then((d) => {
+          setItems(d.requests);
+          setError("");
+        })
+        .catch(async (e: any) => {
+          if (e instanceof ApiError && e.status === 401) {
+            await setPsyToken(null);
+            return router.replace("/psy/login");
+          }
+          if (e instanceof ApiError && e.status === 403) {
+            setPendingProfile(true);
+            return setItems([]);
+          }
+          setError(e.message);
+        }),
+    [],
+  );
+
+  // Si aggiorna ogni volta che si torna su questa schermata
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const pending = items?.filter((r) => r.status === "pending") ?? [];
+  const accepted = items?.filter((r) => r.status === "accepted") ?? [];
+
+  return (
+    <View style={styles.root} testID="psy-requests-screen">
+      <TopBar testID="psy-requests-topbar" />
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.kicker}>AREA PSICOLOGI</Text>
+        <Text style={styles.title}>Richieste</Text>
+        <Pressable testID="psy-requests-profile-link" onPress={() => router.push("/psy/profile")} style={own.profileLink}>
+          <Feather name="user" size={18} color={colors.brandPrimary} />
+          <Text style={own.profileText}>Il mio profilo</Text>
+        </Pressable>
+
+        {!items ? (
+          error ? <ErrorText testID="psy-requests-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />
+        ) : pendingProfile ? (
+          <View style={own.empty} testID="psy-requests-not-verified">
+            <Text style={own.emptyTitle}>Profilo in verifica</Text>
+            <Text style={styles.body}>Riceverai le richieste dopo il controllo della tua iscrizione all&apos;Albo.</Text>
+          </View>
+        ) : items.length === 0 ? (
+          <View style={own.empty} testID="psy-requests-empty">
+            <Text style={own.emptyTitle}>Nessuna richiesta, per ora.</Text>
+            <Text style={styles.body}>Quando una persona ti sceglie, la trovi qui. Hai 48 ore per rispondere.</Text>
+          </View>
+        ) : (
+          <>
+            {pending.length ? <Text style={own.section}>In attesa di risposta</Text> : null}
+            {pending.map((r, i) => (
+              <RequestRow key={r.id} r={r} testID={`psy-request-${i}`} />
+            ))}
+            {accepted.length ? <Text style={own.section}>Accettate</Text> : null}
+            {accepted.map((r, i) => (
+              <RequestRow key={r.id} r={r} testID={`psy-accepted-${i}`} />
+            ))}
+          </>
+        )}
+        <Pressable testID="psy-requests-refresh" onPress={load} style={styles.link}>
+          <Text style={styles.linkText}>Aggiorna</Text>
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+function RequestRow({ r, testID }: { r: PsyRequest; testID: string }) {
+  const own = useStyles();
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      testID={testID}
+      onPress={() => router.push({ pathname: "/psy/request/[id]", params: { id: r.id } })}
+      style={[own.row, r.priority && r.status === "pending" && own.rowPriority]}
+      accessibilityRole="button"
+    >
+      <View style={{ flex: 1, gap: 4 }}>
+        <View style={own.rowHead}>
+          <Text style={own.alias}>{r.alias}</Text>
+          {r.priority ? (
+            <View style={own.priority} testID={`${testID}-priority`}>
+              <Feather name="alert-triangle" size={12} color={colors.onError} />
+              <Text style={own.priorityText}>Priorità</Text>
+            </View>
+          ) : null}
+        </View>
+        <Text style={own.meta}>{r.themes.join(", ")}</Text>
+        <Text style={own.meta}>
+          {r.mode === "di persona" ? `Di persona a ${r.city}` : r.mode === "online" ? "Online" : "Online o di persona"}
+          {r.max_budget_eur != null ? ` · fino a ${r.max_budget_eur} €` : ""}
+        </Text>
+        {r.status === "pending" ? <Text style={own.meta}>Rispondi entro {fmtDate(r.expires_at)}</Text> : null}
+      </View>
+      <Feather name="chevron-right" size={20} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  profileLink: { flexDirection: "row", alignItems: "center", gap: spacing.xs, alignSelf: "flex-start", minHeight: 40 },
+  profileText: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.brandPrimary },
+  section: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface, marginTop: spacing.md },
+  empty: { padding: spacing.lg, borderRadius: radius.md, backgroundColor: c.surfaceTertiary, gap: spacing.xs },
+  emptyTitle: { fontFamily: fonts.text, fontSize: fontSize.lg, fontWeight: "700", color: c.onSurface },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.borderStrong,
+    backgroundColor: c.surfaceSecondary,
+  },
+  rowPriority: { borderColor: c.error, borderWidth: 2 },
+  rowHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  alias: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
+  meta: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
+  priority: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: c.error },
+  priorityText: { fontFamily: fonts.text, fontSize: fontSize.sm, fontWeight: "700", color: c.onError },
+}));

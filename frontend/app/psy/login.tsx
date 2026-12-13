@@ -21,7 +21,7 @@ export default function PsyLogin() {
 
   useEffect(() => {
     getPsyToken().then((t) => {
-      if (t) router.replace("/psy/profile");
+      if (t) router.replace("/psy/requests");
     });
   }, []);
 
@@ -31,7 +31,7 @@ export default function PsyLogin() {
     try {
       const d = await api<{ token: string }>("/psy/login", { method: "POST", body: { email, password } });
       await setPsyToken(d.token);
-      router.replace("/psy/profile");
+      router.replace("/psy/requests");
     } catch (e: any) {
       setError(e.message);
     } finally {
