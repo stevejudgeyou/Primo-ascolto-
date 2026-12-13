@@ -13,10 +13,31 @@ export async function setPersonToken(token: string | null) {
   else await storage.secureSet(PERSON_TOKEN_KEY, token);
 }
 
-export async function api<T = any>(path: string, options: { method?: string; body?: unknown; auth?: boolean } = {}): Promise<T> {
+// Step 8: lo psicologo ha un accesso separato da quello della persona
+export const PSY_TOKEN_KEY = "psy_token";
+
+export async function getPsyToken(): Promise<string | null> {
+  return storage.secureGet(PSY_TOKEN_KEY, null);
+}
+
+export async function setPsyToken(token: string | null) {
+  if (token === null) await storage.secureRemove(PSY_TOKEN_KEY);
+  else await storage.secureSet(PSY_TOKEN_KEY, token);
+}
+
+export class ApiError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+  }
+}
+
+export async function api<T = any>(
+  path: string,
+  options: { method?: string; body?: unknown; auth?: boolean | "psy" } = {},
+): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (options.auth) {
-    const token = await getPersonToken();
+    const token = options.auth === "psy" ? await getPsyToken() : await getPersonToken();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
   const res = await fetch(`${BASE}${path}`, {
@@ -25,6 +46,9 @@ export async function api<T = any>(path: string, options: { method?: string; bod
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Qualcosa non ha funzionato. Riprova.");
+  if (!res.ok) {
+    const msg = typeof data.detail === "string" ? data.detail : res.status === 422 ? "Controlla i campi inseriti." : "Qualcosa non ha funzionato. Riprova.";
+    throw new ApiError(msg, res.status);
+  }
   return data as T;
 }

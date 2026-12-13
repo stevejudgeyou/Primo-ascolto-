@@ -18,6 +18,7 @@ from starlette.middleware.cors import CORSMiddleware
 from consent_text import CONSENT_TEXT, CONSENT_VERSION
 from matching import seed_demo, seed_demo_enabled
 from models import Consent, Person, Signature
+from psy import build_router as build_psy_router
 from story import build_router as build_story_router
 
 ROOT_DIR = Path(__file__).parent
@@ -31,6 +32,10 @@ PERSON_TOKEN_DAYS = 30
 
 INDEXES: dict[str, list[IndexModel]] = {
     "persons": [IndexModel([("created_at", ASCENDING)], name="created_at")],
+    "psychologists": [
+        IndexModel([("email", ASCENDING)], name="email_unique", unique=True,
+                   partialFilterExpression={"email": {"$type": "string"}}),
+    ],
     "sessions": [
         IndexModel([("person_id", ASCENDING), ("created_at", DESCENDING)], name="person_created"),
         # Un solo racconto per persona: impedisce due bozze create in parallelo
@@ -186,6 +191,7 @@ async def sign_consent(data: ConsentIn, person: Annotated[Person, Depends(curren
 
 
 api.include_router(build_story_router(db, current_person))
+api.include_router(build_psy_router(db, JWT_SECRET, JWT_ALG))
 app.include_router(api)
 
 app.add_middleware(

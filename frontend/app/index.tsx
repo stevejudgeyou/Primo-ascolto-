@@ -89,6 +89,7 @@ export default function Welcome() {
       </ScrollView>
       <Footer>
         <PrimaryButton testID="welcome-start-button" label="Inizia" onPress={() => router.push("/onboarding/age")} />
+        <PrimaryButton testID="welcome-psy-button" label="Sei psicologa o psicologo? Entra qui" variant="ghost" onPress={() => router.push("/psy/login")} />
       </Footer>
     </View>
   );

@@ -1,0 +1,148 @@
+// Step 8: il profilo dello psicologo: stato della verifica, modifica, pausa, uscita.
+import Feather from "@react-native-vector-icons/feather";
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, Switch, Text, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+
+import { ApiError, api, setPsyToken } from "@/src/api";
+import { PsyOptions, PsyProfile, PsyProfileForm, profileBody, profileFromApi, profileValid } from "@/src/components/psy-profile-form";
+import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
+import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+
+type Me = { email: string; albo_verified: boolean; active: boolean; name: string };
+
+export default function PsyProfileScreen() {
+  const styles = useScreenStyles();
+  const own = useStyles();
+  const { colors } = useTheme();
+  const [options, setOptions] = useState<PsyOptions | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
+  const [profile, setProfile] = useState<PsyProfile | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  async function logout() {
+    await setPsyToken(null);
+    router.replace("/psy/login");
+  }
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const [o, d] = await Promise.all([api<PsyOptions>("/psy/options"), api<any>("/psy/me", { auth: "psy" })]);
+        setOptions(o);
+        setMe(d);
+        setProfile(profileFromApi(d));
+      } catch (e: any) {
+        if (e instanceof ApiError && e.status === 401) return logout();
+        setError(e.message);
+      }
+    })();
+  }, []);
+
+  async function patch(body: object, okMsg: string) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const d = await api<any>("/psy/me", { method: "PATCH", auth: "psy", body });
+      setMe(d);
+      setProfile(profileFromApi(d));
+      setDirty(false);
+      setNotice(okMsg);
+    } catch (e: any) {
+      if (e instanceof ApiError && e.status === 401) return logout();
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!options || !me || !profile) {
+    return (
+      <View style={[styles.root, styles.center]}>
+        {error ? <ErrorText testID="psy-profile-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
+      </View>
+    );
+  }
+
+  const status = !me.albo_verified
+    ? { icon: "clock" as const, title: "Profilo in verifica", text: "Stiamo controllando la tua iscrizione all'Albo. Finché non è verificata non ti proponiamo alle persone." }
+    : !me.active
+      ? { icon: "pause-circle" as const, title: "Profilo in pausa", text: "Non ti proponiamo a nuove persone finché non lo riattivi." }
+      : { icon: "check-circle" as const, title: "Profilo verificato e attivo", text: "Ti proponiamo alle persone i cui temi corrispondono ai tuoi." };
+
+  return (
+    <View style={styles.root} testID="psy-profile-screen">
+      <TopBar testID="psy-profile-topbar" />
+      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
+        <Text style={styles.kicker}>AREA PSICOLOGI</Text>
+        <Text style={styles.title}>Il mio profilo</Text>
+        <Text style={styles.body}>{me.email}</Text>
+
+        <View style={[own.status, !me.albo_verified && own.statusPending]} testID="psy-profile-status">
+          <Feather name={status.icon} size={22} color={colors.onBrandTertiary} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={own.statusTitle}>{status.title}</Text>
+            <Text style={own.statusText}>{status.text}</Text>
+          </View>
+        </View>
+
+        <View style={own.pauseRow}>
+          <Text style={[own.statusTitle, { flex: 1 }]}>Ricevo nuove persone</Text>
+          <Switch
+            testID="psy-active-switch"
+            value={me.active}
+            disabled={busy}
+            onValueChange={(v) => patch({ active: v }, v ? "Profilo riattivato." : "Profilo in pausa.")}
+            trackColor={{ true: colors.brandPrimary, false: colors.borderStrong }}
+            thumbColor={colors.surfaceSecondary}
+          />
+        </View>
+
+        <PsyProfileForm
+          value={profile}
+          onChange={(p) => {
+            setProfile(p);
+            setDirty(true);
+            setNotice("");
+          }}
+          options={options}
+        />
+        <Text style={own.hint}>Se cambi numero o Ordine dell&apos;Albo, il profilo torna in verifica.</Text>
+        {notice ? (
+          <Text style={own.notice} testID="psy-profile-notice">
+            {notice}
+          </Text>
+        ) : null}
+        <ErrorText testID="psy-profile-error" message={error} />
+        <Pressable testID="psy-logout-button" onPress={logout} style={styles.link}>
+          <Text style={styles.linkText}>Esci</Text>
+        </Pressable>
+      </KeyboardAwareScrollView>
+      <Footer>
+        <PrimaryButton
+          testID="psy-profile-save-button"
+          label="Salva le modifiche"
+          disabled={!dirty || !profileValid(profile)}
+          loading={busy}
+          onPress={() => patch(profileBody(profile), "Modifiche salvate.")}
+        />
+      </Footer>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  status: { flexDirection: "row", gap: spacing.md, padding: spacing.lg, borderRadius: radius.md, backgroundColor: c.brandTertiary },
+  statusPending: { backgroundColor: c.surfaceTertiary },
+  statusTitle: { fontFamily: fonts.text, fontSize: fontSize.lg, fontWeight: "700", color: c.onSurface },
+  statusText: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
+  pauseRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.sm },
+  hint: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted },
+  notice: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.brandPrimary },
+}));
