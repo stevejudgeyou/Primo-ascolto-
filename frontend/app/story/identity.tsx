@@ -1,0 +1,105 @@
+// Step 10: "I miei dati". Servono allo psicologo per prenderti in carico e per la fattura.
+// Restano cifrati e li vede solo lo psicologo che hai scelto, dopo che ha accettato e solo se li condividi.
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Text, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+
+import { api } from "@/src/api";
+import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
+import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
+import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { spacing, useTheme } from "@/src/theme";
+
+type Identity = {
+  first_name: string;
+  last_name: string;
+  tax_code: string;
+  street: string;
+  postal_code: string;
+  city: string;
+  province: string;
+  email: string;
+  phone: string;
+};
+const EMPTY: Identity = { first_name: "", last_name: "", tax_code: "", street: "", postal_code: "", city: "", province: "", email: "", phone: "" };
+const FIELDS: { key: keyof Identity; label: string; props?: object }[] = [
+  { key: "first_name", label: "Nome", props: { autoComplete: "given-name", autoCapitalize: "words" } },
+  { key: "last_name", label: "Cognome", props: { autoComplete: "family-name", autoCapitalize: "words" } },
+  { key: "tax_code", label: "Codice fiscale", props: { autoCapitalize: "characters", maxLength: 16 } },
+  { key: "street", label: "Indirizzo di residenza (via e numero)", props: { autoComplete: "street-address" } },
+  { key: "postal_code", label: "CAP", props: { keyboardType: "number-pad", maxLength: 5 } },
+  { key: "city", label: "Comune", props: { autoCapitalize: "words" } },
+  { key: "province", label: "Provincia (es. BO)", props: { autoCapitalize: "characters", maxLength: 2 } },
+  { key: "email", label: "Email", props: { keyboardType: "email-address", autoCapitalize: "none", autoComplete: "email" } },
+  { key: "phone", label: "Telefono", props: { keyboardType: "phone-pad", autoComplete: "tel" } },
+];
+
+export default function IdentityScreen() {
+  const styles = useScreenStyles();
+  const form = useFormStyles();
+  const { colors } = useTheme();
+  const [data, setData] = useState<Identity | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api<{ identity: Identity | null }>("/persons/me/identity", { auth: true })
+      .then((d) => setData(d.identity ?? EMPTY))
+      .catch((e) => setError(e.message));
+  }, []);
+
+  async function save() {
+    if (!data) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api("/persons/me/identity", { method: "PUT", auth: true, body: data });
+      if (router.canGoBack()) router.back();
+      else router.replace("/story/chat");
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!data) {
+    return (
+      <View style={[styles.root, styles.center]}>
+        {error ? <ErrorText testID="identity-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
+      </View>
+    );
+  }
+
+  const complete = FIELDS.every((f) => data[f.key].trim().length > 0);
+  return (
+    <View style={styles.root} testID="identity-screen">
+      <TopBar testID="identity-topbar" />
+      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
+        <Text style={styles.title}>I miei dati</Text>
+        <Text style={styles.body}>
+          Servono allo psicologo per prenderti in carico e per la fattura. Li salviamo cifrati e li vede solo lo psicologo che hai
+          scelto, quando glieli condividi.
+        </Text>
+        <View style={{ gap: spacing.md }}>
+          {FIELDS.map((f) => (
+            <Field key={f.key} label={f.label}>
+              <TextInput
+                testID={`identity-${f.key}-input`}
+                value={data[f.key]}
+                onChangeText={(v) => setData({ ...data, [f.key]: v })}
+                style={form.input}
+                {...f.props}
+              />
+            </Field>
+          ))}
+        </View>
+        <ErrorText testID="identity-error" message={error} />
+      </KeyboardAwareScrollView>
+      <Footer>
+        <PrimaryButton testID="identity-save-button" label="Salva i miei dati" disabled={!complete} loading={busy} onPress={save} />
+      </Footer>
+    </View>
+  );
+}

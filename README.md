@@ -24,7 +24,8 @@ propone lo psicologo. Specifica di prodotto e PRD: vedi `docs/`.
 | 7 | Scelta dello psicologo: punteggio del PRD, "Scelta dell'AI" + altre 2 (psicologi di prova) | fatto |
 | 8 | Area psicologi: registrazione, accesso, profilo in verifica fino al controllo dell'Albo (`backend/admin_psy.py`) | fatto |
 | 9 | Invio del racconto allo psicologo: richieste con priorità, lettura del racconto riletto e della sintesi, accetta/rifiuta, 48 ore, nuova scelta | fatto |
-| 10-12 | Chat, admin, cancellazione | da fare |
+| 10 | Chat persona-psicologo: "I miei dati" cifrati e condivisi con il primo messaggio, controllo del pericolo sui messaggi | fatto |
+| 11-12 | Admin, cancellazione | da fare |
 
 ## Provarla sul computer
 

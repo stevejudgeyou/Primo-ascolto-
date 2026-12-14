@@ -165,17 +165,9 @@ def psy_public(doc: dict) -> dict:
     }
 
 
-def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
-    router = APIRouter(prefix="/psy")
+def psy_auth(db, jwt_secret: str, jwt_alg: str):
+    """La dipendenza che riconosce lo psicologo dal suo token (usata anche dalla chat)."""
     bearer = HTTPBearer(auto_error=False)
-
-    def token_for(psy_id: str) -> str:
-        now = datetime.now(timezone.utc)
-        return jwt.encode(
-            {"sub": psy_id, "role": "psy", "iat": now, "exp": now + timedelta(days=PSY_TOKEN_DAYS)},
-            jwt_secret,
-            algorithm=jwt_alg,
-        )
 
     async def current_psy(creds: Annotated[Optional[HTTPAuthorizationCredentials], Depends(bearer)]) -> dict:
         if not creds:
@@ -190,6 +182,22 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
         if not doc:
             raise HTTPException(401, "Accesso non valido: entra di nuovo")
         return doc
+
+    return current_psy
+
+
+def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
+    router = APIRouter(prefix="/psy")
+
+    def token_for(psy_id: str) -> str:
+        now = datetime.now(timezone.utc)
+        return jwt.encode(
+            {"sub": psy_id, "role": "psy", "iat": now, "exp": now + timedelta(days=PSY_TOKEN_DAYS)},
+            jwt_secret,
+            algorithm=jwt_alg,
+        )
+
+    current_psy = psy_auth(db, jwt_secret, jwt_alg)
 
     @router.get("/options")
     async def options():
@@ -311,15 +319,26 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
             "max_budget_eur": c.max_budget_eur if c else None,
         }
 
+    async def with_unread(item: dict, s: Session) -> dict:
+        q: dict = {"session_id": s.id, "sender": "person"}
+        if s.match.psy_read_at:
+            q["created_at"] = {"$gt": s.match.psy_read_at}
+        accepted = item["status"] == "accepted"
+        item["unread"] = await db.messages.count_documents(q) if accepted else 0
+        # Un messaggio non letto in cui è scattato il controllo del pericolo rende la conversazione urgente
+        item["unread_risk"] = bool(accepted and await db.messages.count_documents({**q, "risk.0": {"$exists": True}}))
+        return item
+
     @router.get("/requests")
     async def requests_list(psy: Annotated[dict, Depends(verified_psy)]):
         items = []
         async for doc in db.sessions.find({"match.chosen_id": str(psy["_id"])}):
             s = Session.from_mongo(doc)
             if request_status(s.match) in ("pending", "accepted"):
-                items.append(request_summary(s, await alias_of(s.person_id)))
-        # Prima le richieste in attesa con priorità, poi le altre in attesa (le più vecchie prima), poi le accettate
-        items.sort(key=lambda r: (r["status"] != "pending", not r["priority"], r["chosen_at"] or ""))
+                items.append(await with_unread(request_summary(s, await alias_of(s.person_id)), s))
+        # Prima le chat con un messaggio urgente non letto, poi le richieste in attesa con priorità,
+        # poi le altre in attesa (le più vecchie prima), poi le accettate
+        items.sort(key=lambda r: (not r["unread_risk"], r["status"] != "pending", not r["priority"], r["chosen_at"] or ""))
         return {"requests": items}
 
     @router.get("/requests/{session_id}")

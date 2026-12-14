@@ -221,6 +221,11 @@ export default function PsyRequestDetail() {
           <Text style={own.accepted} testID="psy-request-accepted">
             Hai accettato questa richiesta.
           </Text>
+          <PrimaryButton
+            testID="psy-open-chat-button"
+            label="Apri la chat"
+            onPress={() => router.push({ pathname: "/psy/chat/[id]", params: { id: d.id } })}
+          />
         </Footer>
       )}
     </View>
