@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 
 from bson import ObjectId
 
+from supervision import delete_for_psychologist
 from story import STORY_DAYS, Session, delete_audio_file, drop_audio, request_status, story_delete_at
 
 logger = logging.getLogger(__name__)
@@ -68,6 +69,7 @@ async def delete_psychologist(db, psy_id: str) -> int:
             )
             closed += 1
     await db.messages.delete_many({"psy_id": psy_id})
+    await delete_for_psychologist(db, psy_id)
     await db.psychologists.delete_one({"_id": ObjectId(psy_id)})
     return closed
 
