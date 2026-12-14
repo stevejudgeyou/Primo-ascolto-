@@ -1,17 +1,14 @@
 import Feather from "@react-native-vector-icons/feather";
-import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, getPersonToken, setPersonToken } from "@/src/api";
+import { Tree } from "@/src/components/tree";
 import { EmergencyNote, Footer, PrimaryButton } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
-
-const BG =
-  "https://images.unsplash.com/photo-1791516797058-f4bed8687bb9?crop=entropy&cs=srgb&fm=jpg&q=70&w=900";
 
 const POINTS = [
   { icon: "mic", text: "Racconti fino a 15 minuti, a voce o per iscritto." },
@@ -23,6 +20,8 @@ export default function Welcome() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const treeWidth = Math.min(width - spacing.xl * 2, 300);
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
@@ -64,9 +63,10 @@ export default function Welcome() {
   return (
     <View style={styles.root} testID="welcome-screen">
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
-        <View style={[styles.hero, { paddingTop: insets.top + spacing["2xl"] }]}>
-          <Image source={{ uri: BG }} style={StyleSheet_absolute} contentFit="cover" transition={400} />
-          <View style={styles.heroOverlay} />
+        <View style={[styles.hero, { paddingTop: insets.top + spacing.xl }]}>
+          <View style={styles.tree}>
+            <Tree width={treeWidth} testID="welcome-tree" />
+          </View>
           <Text style={styles.kicker}>PRIMO ASCOLTO</Text>
           <Text style={styles.title}>Un primo passo, al tuo ritmo.</Text>
         </View>
@@ -96,21 +96,14 @@ export default function Welcome() {
   );
 }
 
-const StyleSheet_absolute = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 } as const;
-
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   center: { alignItems: "center", justifyContent: "center" },
   hero: {
     paddingHorizontal: spacing.xl,
-    paddingBottom: spacing["2xl"],
-    minHeight: 280,
-    justifyContent: "flex-end",
-    overflow: "hidden",
-    borderBottomLeftRadius: radius.lg,
-    borderBottomRightRadius: radius.lg,
+    paddingBottom: spacing.md,
   },
-  heroOverlay: { ...StyleSheet_absolute, backgroundColor: c.surface, opacity: 0.35 },
+  tree: { alignItems: "center", marginBottom: spacing.xl },
   kicker: { fontFamily: fonts.text, fontSize: fontSize.sm, letterSpacing: 2, color: c.onBrandTertiary, marginBottom: spacing.sm },
   title: { fontFamily: fonts.display, fontSize: 34, lineHeight: 42, color: c.onSurface, fontWeight: "500" },
   body: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl, gap: spacing.lg },

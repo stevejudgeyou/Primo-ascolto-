@@ -30,6 +30,7 @@ propone lo psicologo. Specifica di prodotto e PRD: vedi `docs/`.
 | 13a | Supervisione tra colleghi verificati: "Offro supervisione", elenco per tema, richiesta senza dati del paziente (codici fiscali, email e telefoni bloccati), 48 ore, chat cifrata; quota di 20 € solo indicata finché non ci sono i pagamenti (`backend/supervision.py`) | fatto |
 | 13b | Supervisione di gruppo (2-8 posti, iscrizione, chat di gruppo; quota 6 € a partecipante solo indicata) e sponsorizzazione attivata dall'admin (19 €/mese solo indicati; etichetta "Sponsorizzato" in cima all'elenco supervisori, mai nello smistamento delle persone) | fatto |
 | Extra | "Password dimenticata" per gli psicologi: link via email (Brevo in produzione, finto in sviluppo), valido un'ora e una sola volta; chiude gli accessi aperti sugli altri dispositivi (`backend/mailer.py`) | fatto |
+| Extra | Albero stilizzato in alto (benvenuto e testate); a dicembre palline e lucine che si accendono piano, ferme con "riduci movimento" (`frontend/src/components/tree.tsx`). Tolta la foto esterna dal benvenuto | fatto |
 
 ## Provarla sul computer
 
