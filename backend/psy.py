@@ -4,6 +4,10 @@
 - Il profilo resta "in verifica" (albo_verified=False) e non viene proposto a nessuno
   finché Stefano non controlla l'Albo e lo approva con admin_psy.py.
 - Lo psicologo può modificare il profilo o metterlo in pausa. Se cambia i dati dell'Albo, torna in verifica.
+
+Step 9: le richieste. Lo psicologo verificato vede solo i racconti di chi l'ha scelto, finché la richiesta
+è in attesa o accettata: il racconto riletto (senza le parti tolte) e la sintesi dell'IA con le citazioni.
+Accetta o rifiuta entro 48 ore; poi la persona può scegliere un'altra opzione.
 """
 import asyncio
 import base64
@@ -22,6 +26,7 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 from analysis import THEMES
+from story import Session, is_priority, request_status
 
 PSY_TOKEN_DAYS = 7
 MAX_FAILED_LOGINS = 5
@@ -96,6 +101,10 @@ class ProfileUpdate(BaseModel):
     fee_eur: Optional[int] = Field(default=None, ge=0, le=1000)
     bio: Optional[str] = Field(default=None, max_length=600)
     active: Optional[bool] = None
+
+
+class DeclineIn(BaseModel):
+    reason: Optional[str] = Field(default=None, max_length=300)
 
 
 class PasswordIn(BaseModel):
@@ -265,5 +274,107 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
         new_hash = await asyncio.to_thread(hash_password, data.new)
         await db.psychologists.update_one({"_id": psy["_id"]}, {"$set": {"password_hash": new_hash}})
         return {"ok": True}
+
+    # ---------- Step 9: richieste e lettura del racconto ----------
+    async def verified_psy(psy: Annotated[dict, Depends(current_psy)]) -> dict:
+        if not psy.get("albo_verified"):
+            raise HTTPException(403, "Il tuo profilo è ancora in verifica")
+        return psy
+
+    async def my_request(session_id: str, psy: dict) -> Session:
+        doc = None
+        if ObjectId.is_valid(session_id):
+            doc = await db.sessions.find_one({"_id": ObjectId(session_id), "match.chosen_id": str(psy["_id"])})
+        s = Session.from_mongo(doc) if doc else None
+        # Dopo un rifiuto o la scadenza il racconto non è più visibile
+        if not s or request_status(s.match) not in ("pending", "accepted"):
+            raise HTTPException(404, "Richiesta non trovata")
+        return s
+
+    async def alias_of(person_id: str) -> str:
+        p = await db.persons.find_one({"_id": ObjectId(person_id)}, {"alias": 1})
+        return p["alias"] if p else "Persona"
+
+    def request_summary(s: Session, alias: str) -> dict:
+        c = s.choices
+        return {
+            "id": s.id,
+            "alias": alias,
+            "status": request_status(s.match),
+            "priority": is_priority(s),
+            "chosen_at": s.match.chosen_at,
+            "expires_at": s.match.expires_at,
+            "responded_at": s.match.responded_at,
+            "themes": c.themes if c else [],
+            "mode": c.mode if c else None,
+            "city": c.city if c else None,
+            "max_budget_eur": c.max_budget_eur if c else None,
+        }
+
+    @router.get("/requests")
+    async def requests_list(psy: Annotated[dict, Depends(verified_psy)]):
+        items = []
+        async for doc in db.sessions.find({"match.chosen_id": str(psy["_id"])}):
+            s = Session.from_mongo(doc)
+            if request_status(s.match) in ("pending", "accepted"):
+                items.append(request_summary(s, await alias_of(s.person_id)))
+        # Prima le richieste in attesa con priorità, poi le altre in attesa (le più vecchie prima), poi le accettate
+        items.sort(key=lambda r: (r["status"] != "pending", not r["priority"], r["chosen_at"] or ""))
+        return {"requests": items}
+
+    @router.get("/requests/{session_id}")
+    async def request_detail(session_id: str, psy: Annotated[dict, Depends(verified_psy)]):
+        s = await my_request(session_id, psy)
+        out = request_summary(s, await alias_of(s.person_id))
+        out["gender_preference"] = s.choices.gender if s.choices else None
+        out["story"] = [
+            {"idx": p.idx, "start_s": p.start_s, "text": p.text} for p in (s.review.parts if s.review else []) if not p.excluded
+        ]
+        out["mode_story"] = s.mode
+        r = s.analysis.result if s.analysis and s.analysis.status == "done" else None
+        cited = lambda items: [c.model_dump() for c in items]  # noqa: E731
+        out["analysis"] = (
+            {
+                "summary": cited(r.summary),
+                "themes": cited(r.themes),
+                "about_psychologist": cited(r.preferences.about_psychologist),
+                "questions": cited(r.questions),
+                "risk_level": r.risk_level,
+                "risk_notes": cited(r.risk_notes),
+                "citations_not_found": r.citations_not_found,
+            }
+            if r
+            else None
+        )
+        out["risk"] = {
+            "keywords": sorted({c for f in s.risk_flags for c in f.categories}),
+            "emergency_screen": [{"choice": e.choice, "at_s": e.at_s} for e in s.emergency_events],
+        }
+        return out
+
+    async def respond(session_id: str, psy: dict, status: str, extra: dict) -> dict:
+        s = await my_request(session_id, psy)
+        now = datetime.now(timezone.utc).isoformat()
+        res = await db.sessions.update_one(
+            {
+                "_id": ObjectId(s.id),
+                "match.chosen_id": str(psy["_id"]),
+                "match.status": "pending",
+                "match.expires_at": {"$gt": now},
+            },
+            {"$set": {"match.status": status, "match.responded_at": now, **extra}},
+        )
+        if res.matched_count == 0:
+            raise HTTPException(409, "La richiesta non è più in attesa")
+        return {"status": status}
+
+    @router.post("/requests/{session_id}/accept")
+    async def accept(session_id: str, psy: Annotated[dict, Depends(verified_psy)]):
+        return await respond(session_id, psy, "accepted", {})
+
+    @router.post("/requests/{session_id}/decline")
+    async def decline(session_id: str, data: DeclineIn, psy: Annotated[dict, Depends(verified_psy)]):
+        # Il motivo resta solo per noi (non viene mostrato alla persona)
+        return await respond(session_id, psy, "declined", {"match.decline_reason": (data.reason or "").strip() or None})
 
     return router

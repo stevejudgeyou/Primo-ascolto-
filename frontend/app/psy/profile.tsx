@@ -120,6 +120,9 @@ export default function PsyProfileScreen() {
           </Text>
         ) : null}
         <ErrorText testID="psy-profile-error" message={error} />
+        <Pressable testID="psy-profile-requests-link" onPress={() => (router.canGoBack() ? router.back() : router.replace("/psy/requests"))} style={styles.link}>
+          <Text style={styles.linkText}>Vai alle richieste</Text>
+        </Pressable>
         <Pressable testID="psy-logout-button" onPress={logout} style={styles.link}>
           <Text style={styles.linkText}>Esci</Text>
         </Pressable>

@@ -1,13 +1,14 @@
 // Step 7: la "Scelta dell'AI" con i motivi; le altre opzioni restano dietro un tasto.
+// Step 9: stato della richiesta; dopo un rifiuto o 48 ore senza risposta si sceglie un'altra opzione.
 // Il punteggio lo calcola il server con le regole del PRD (vedi backend/matching.py).
 import Feather from "@react-native-vector-icons/feather";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
 import { api } from "@/src/api";
 import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
-import { MatchProposal, StorySession } from "@/src/story";
+import { MatchProposal, StorySession, fmtDate } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export default function MatchScreen() {
@@ -20,20 +21,37 @@ export default function MatchScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const s = await api<StorySession | null>("/sessions/current", { auth: true });
-        if (!s?.choices) return router.replace("/story/choices");
-        // La proposta si calcola ogni volta che le scelte cambiano; dopo la scelta resta quella
-        const withMatch = s.match ? s : await api<StorySession>(`/sessions/${s.id}/match`, { method: "POST", auth: true });
-        setSession(withMatch);
-        setSelected(withMatch.match?.chosen_id ?? withMatch.match?.proposals[0]?.psychologist.id ?? null);
-      } catch (e: any) {
-        setError(e.message);
-      }
-    })();
+  const applySession = useCallback((s: StorySession) => {
+    setSession(s);
+    const m = s.match;
+    const gone = new Set([...(m?.tried_ids ?? []), ...(m?.chosen_id ? [m.chosen_id] : [])]);
+    setSelected(m?.proposals.find((p) => !gone.has(p.psychologist.id))?.psychologist.id ?? null);
   }, []);
+
+  // Legge il racconto; la proposta si calcola ogni volta che le scelte cambiano, dopo la scelta resta quella
+  const fetchSession = useCallback(async (): Promise<StorySession | null> => {
+    const s = await api<StorySession | null>("/sessions/current", { auth: true });
+    if (!s?.choices) {
+      router.replace("/story/choices");
+      return null;
+    }
+    return s.match ? s : api<StorySession>(`/sessions/${s.id}/match`, { method: "POST", auth: true });
+  }, []);
+
+  const load = useCallback(
+    () =>
+      fetchSession()
+        .then((s) => {
+          if (s) applySession(s);
+          setError("");
+        })
+        .catch((e: any) => setError(e.message)),
+    [fetchSession, applySession],
+  );
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   async function choose() {
     if (!session || !selected) return;
@@ -45,7 +63,7 @@ export default function MatchScreen() {
         auth: true,
         body: { psychologist_id: selected },
       });
-      setSession(s);
+      applySession(s);
       setConfirming(false);
     } catch (e: any) {
       setError(e.message);
@@ -63,34 +81,59 @@ export default function MatchScreen() {
     );
   }
 
-  const [first, ...others] = match.proposals;
+  const status = match.status;
   const chosen = match.proposals.find((p) => p.psychologist.id === match.chosen_id);
-  const selectedName = match.proposals.find((p) => p.psychologist.id === selected)?.psychologist.name;
 
-  if (chosen) {
+  // Step 9: richiesta in attesa o accettata
+  if (chosen && (status === "pending" || status === "accepted")) {
+    const pending = status === "pending";
     return (
       <View style={styles.root} testID="match-chosen">
         <TopBar testID="match-topbar" />
         <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.title}>Hai scelto {chosen.psychologist.name}.</Text>
-          <Text style={styles.body}>
-            Invieremo il tuo racconto riletto e le tue preferenze. Quando arriva la risposta, la troverai qui nell&apos;app.
-          </Text>
+          <View style={[styles.state, pending ? styles.statePending : styles.stateOk]} testID={`match-status-${status}`}>
+            <Feather name={pending ? "clock" : "check-circle"} size={22} color={colors.onBrandTertiary} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.stateTitle}>{pending ? "Richiesta inviata" : "Richiesta accettata"}</Text>
+              <Text style={styles.small}>
+                {pending
+                  ? `Abbiamo inviato il tuo racconto riletto e le tue preferenze. Ha tempo fino a ${fmtDate(match.expires_at)} per rispondere.`
+                  : "Presto potrete scrivervi qui nell'app."}
+              </Text>
+            </View>
+          </View>
+          <Text style={styles.title}>{chosen.psychologist.name}</Text>
           <Card p={chosen} testID="match-chosen-card" />
+          {pending ? (
+            <Text style={styles.small}>Se non risponde in tempo, potrai scegliere un&apos;altra delle opzioni proposte.</Text>
+          ) : null}
+          <Pressable testID="match-refresh-button" onPress={load} style={styles.link}>
+            <Text style={styles.linkText}>Aggiorna</Text>
+          </Pressable>
           <EmergencyNote testID="match-emergency-112" />
         </ScrollView>
       </View>
     );
   }
 
+  // Chi ha rifiutato o non ha risposto non si può scegliere di nuovo
+  const unavailable = new Set([...match.tried_ids, ...(match.chosen_id ? [match.chosen_id] : [])]);
+  const available = match.proposals.filter((p) => !unavailable.has(p.psychologist.id));
+  const retry = !!chosen && (status === "declined" || status === "expired");
+  const [first, ...others] = available;
+  const selectedName = available.find((p) => p.psychologist.id === selected)?.psychologist.name;
+
   if (!first) {
     return (
       <View style={styles.root} testID="match-empty">
         <TopBar testID="match-topbar" />
         <ScrollView contentContainerStyle={styles.content}>
+          {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} /> : null}
           <Text style={styles.title}>Per ora non abbiamo trovato lo psicologo giusto.</Text>
           <Text style={styles.body}>
-            Nessuno degli psicologi disponibili si occupa dei temi che hai scelto. Puoi provare a cambiare le tue scelte.
+            {retry
+              ? "Non ci sono altre opzioni con le tue scelte di adesso. Puoi provare a cambiare temi o preferenze."
+              : "Nessuno degli psicologi disponibili si occupa dei temi che hai scelto. Puoi provare a cambiare le tue scelte."}
           </Text>
           <EmergencyNote testID="match-emergency-112" />
         </ScrollView>
@@ -101,12 +144,14 @@ export default function MatchScreen() {
     );
   }
 
+  const isAiChoice = first.psychologist.id === match.proposals[0]?.psychologist.id;
   return (
     <View style={styles.root} testID="match-screen">
       <TopBar testID="match-topbar" />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.kicker}>LA SCELTA DELL&apos;AI</Text>
-        <Text style={styles.title}>Lo psicologo più adatto a te</Text>
+        {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} /> : null}
+        <Text style={styles.kicker}>{isAiChoice ? "LA SCELTA DELL'AI" : "UN'ALTRA OPZIONE"}</Text>
+        <Text style={styles.title}>{retry ? "Scegli un'altra opzione" : "Lo psicologo più adatto a te"}</Text>
         <Text style={styles.body}>L&apos;abbiamo scelto in base ai temi e alle preferenze che hai confermato.</Text>
         <Card p={first} selected={selected === first.psychologist.id} onPress={() => setSelected(first.psychologist.id)} testID="match-first" />
 
@@ -144,14 +189,39 @@ export default function MatchScreen() {
       <Footer>
         {confirming ? (
           <View style={{ gap: spacing.sm }} testID="match-confirm-box">
-            <Text style={styles.small}>Confermi {selectedName}? Dopo la scelta non potrai cambiarla.</Text>
+            <Text style={styles.small}>
+              Confermi {selectedName}? Gli invieremo il tuo racconto riletto e le tue preferenze. Avrà 48 ore per rispondere.
+            </Text>
             <PrimaryButton testID="match-confirm-choose-button" label="Sì, confermo" loading={busy} onPress={choose} />
             <PrimaryButton testID="match-cancel-choose-button" label="Torna indietro" variant="ghost" onPress={() => setConfirming(false)} />
           </View>
         ) : (
-          <PrimaryButton testID="match-choose-button" label={`Scelgo ${selectedName ?? ""}`.trim()} disabled={!selected} onPress={() => setConfirming(true)} />
+          <PrimaryButton
+            testID="match-choose-button"
+            label={`Scelgo ${selectedName ?? ""}`.trim()}
+            disabled={!selectedName}
+            onPress={() => setConfirming(true)}
+          />
         )}
       </Footer>
+    </View>
+  );
+}
+
+function RetryBanner({ name, status }: { name: string; status: string | null }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.state, styles.statePending]} testID="match-retry-banner">
+      <Feather name="info" size={22} color={colors.onBrandTertiary} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={styles.stateTitle}>{name} non è disponibile</Text>
+        <Text style={styles.small}>
+          {status === "expired"
+            ? "Non ha risposto entro 48 ore. Il tuo racconto non è più visibile per questo professionista."
+            : "Non può seguirti in questo momento. Il tuo racconto non è più visibile per questo professionista."}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -247,5 +317,9 @@ const useStyles = makeStyles((c) => ({
   othersToggle: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, minHeight: 48 },
   othersText: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.brandPrimary },
   link: { alignItems: "center", minHeight: 44, justifyContent: "center" },
+  state: { flexDirection: "row", gap: spacing.md, padding: spacing.lg, borderRadius: radius.md },
+  statePending: { backgroundColor: c.surfaceTertiary },
+  stateOk: { backgroundColor: c.brandTertiary },
+  stateTitle: { fontFamily: fonts.text, fontSize: fontSize.lg, fontWeight: "700", color: c.onSurface },
   linkText: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.muted, textDecorationLine: "underline" },
 }));

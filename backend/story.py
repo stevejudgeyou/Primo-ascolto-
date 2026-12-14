@@ -61,6 +61,7 @@ class Session(BaseDocument):
     analysis: Optional[Analysis] = None
     choices: Optional["Choices"] = None
     match: Optional["Match"] = None
+    tried_ids: List[str] = []  # Step 9: psicologi che hanno rifiutato o non hanno risposto in tempo
 
 
 class RiskFlag(BaseModel):
@@ -117,6 +118,34 @@ class Match(BaseModel):
     created_at: str
     chosen_id: Optional[str] = None
     chosen_at: Optional[str] = None
+    # Step 9: la richiesta allo psicologo scelto
+    status: Optional[Literal["pending", "accepted", "declined", "expired"]] = None
+    expires_at: Optional[str] = None
+    responded_at: Optional[str] = None
+
+
+REQUEST_HOURS = 48
+
+
+def request_status(m: Optional["Match"]) -> Optional[str]:
+    """Lo stato vero della richiesta: una richiesta senza risposta dopo 48 ore è scaduta."""
+    if not m or not m.chosen_id:
+        return None
+    if m.status == "pending" and m.expires_at and datetime.fromisoformat(m.expires_at) <= datetime.now(timezone.utc):
+        return "expired"
+    return m.status or "pending"
+
+
+def can_choose_again(m: Optional["Match"]) -> bool:
+    return not m or not m.chosen_id or request_status(m) in ("declined", "expired")
+
+
+def is_priority(s: "Session") -> bool:
+    """Priorità: è scattato il controllo del pericolo, oppure l'IA ha segnalato un rischio."""
+    if s.risk_flags:
+        return True
+    r = s.analysis.result if s.analysis and s.analysis.status == "done" else None
+    return bool(r and r.risk_level != "nessuno")
 
 
 class ChooseIn(BaseModel):
@@ -181,6 +210,10 @@ def session_public(s: Session) -> dict:
                 ],
                 "chosen_id": s.match.chosen_id,
                 "chosen_at": s.match.chosen_at,
+                "status": request_status(s.match),
+                "expires_at": s.match.expires_at,
+                "responded_at": s.match.responded_at,
+                "tried_ids": s.tried_ids,
             }
             if s.match
             else None
@@ -562,8 +595,9 @@ def build_router(db, current_person) -> APIRouter:
         s = await own_session(session_id, person)
         if not s.review or not s.review.confirmed_at:
             raise HTTPException(409, "Prima conferma il racconto in \"Rileggi\"")
-        if s.match and s.match.chosen_id:
+        if not can_choose_again(s.match):
             raise HTTPException(409, "Hai già scelto lo psicologo")
+        prev = s.match.chosen_id if s.match else None
         themes = []
         for t in data.themes:
             t = t.strip().lower()
@@ -582,8 +616,16 @@ def build_router(db, current_person) -> APIRouter:
             gender=data.gender,
             confirmed_at=now_iso(),
         )
-        # Le scelte sono cambiate: la proposta vecchia non vale più
-        await db.sessions.update_one({"_id": ObjectId(s.id)}, {"$set": {"choices": choices.model_dump(), "match": None}})
+        # Le scelte sono cambiate: la proposta vecchia non vale più.
+        # Chi ha già rifiutato o non ha risposto non viene riproposto.
+        update: dict = {"$set": {"choices": choices.model_dump(), "match": None}}
+        if prev:
+            update["$addToSet"] = {"tried_ids": prev}
+        res = await db.sessions.update_one({"_id": ObjectId(s.id), "match.chosen_id": prev}, update)
+        if res.matched_count == 0:
+            raise HTTPException(409, "La situazione è cambiata: ricarica")
+        if prev and prev not in s.tried_ids:
+            s.tried_ids.append(prev)
         s.choices = choices
         s.match = None
         return session_public(s)
@@ -596,7 +638,11 @@ def build_router(db, current_person) -> APIRouter:
             raise HTTPException(409, "Prima conferma temi e preferenze")
         if s.match and s.match.chosen_id:
             return session_public(s)  # la scelta è fatta: non si ricalcola
-        psychologists = [Psychologist.from_mongo(d) async for d in db.psychologists.find({"active": True, "albo_verified": True})]
+        psychologists = [
+            p
+            for p in [Psychologist.from_mongo(d) async for d in db.psychologists.find({"active": True, "albo_verified": True})]
+            if p.id not in s.tried_ids
+        ]
         by_id = {p.id: p for p in psychologists}
         proposals = [
             MatchProposal(**pr.model_dump(), psychologist=psychologist_public(by_id[pr.psychologist_id]))
@@ -616,19 +662,39 @@ def build_router(db, current_person) -> APIRouter:
         s = await own_session(session_id, person)
         if not s.match:
             raise HTTPException(409, "Prima chiedi la proposta")
-        if s.match.chosen_id:
+        if not can_choose_again(s.match):
             raise HTTPException(409, "Hai già scelto lo psicologo")
+        prev = s.match.chosen_id
         if data.psychologist_id not in {p.psychologist_id for p in s.match.proposals}:
             raise HTTPException(400, "Puoi scegliere solo tra gli psicologi proposti")
-        when = now_iso()
+        if data.psychologist_id == prev or data.psychologist_id in s.tried_ids:
+            raise HTTPException(409, "Questo professionista non è disponibile: scegli un'altra opzione")
+        pid = data.psychologist_id
+        available = await db.psychologists.find_one(
+            {"_id": ObjectId(pid) if ObjectId.is_valid(pid) else pid, "active": True, "albo_verified": True}, {"_id": 1}
+        )
+        if not available:
+            raise HTTPException(409, "Questo professionista non è più disponibile: scegli un'altra opzione")
+        now = datetime.now(timezone.utc)
+        new = {
+            "match.chosen_id": pid,
+            "match.chosen_at": now.isoformat(),
+            "match.status": "pending",
+            "match.expires_at": (now + timedelta(hours=REQUEST_HOURS)).isoformat(),
+            "match.responded_at": None,
+        }
+        update: dict = {"$set": new}
+        if prev:
+            update["$addToSet"] = {"tried_ids": prev}
+        # Stesso stato letto prima: evita due scelte in contemporanea
         res = await db.sessions.update_one(
-            {"_id": ObjectId(s.id), "match.chosen_id": None, "match.created_at": s.match.created_at},
-            {"$set": {"match.chosen_id": data.psychologist_id, "match.chosen_at": when}},
+            {"_id": ObjectId(s.id), "match.chosen_id": prev, "match.created_at": s.match.created_at,
+             "match.status": s.match.status},
+            update,
         )
         if res.matched_count == 0:
             raise HTTPException(409, "La proposta è cambiata o hai già scelto: ricarica")
-        s.match.chosen_id, s.match.chosen_at = data.psychologist_id, when
-        return session_public(s)
+        return session_public(await own_session(session_id, person))
 
     return router
 
