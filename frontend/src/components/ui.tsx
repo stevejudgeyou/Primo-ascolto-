@@ -5,6 +5,7 @@ import { ReactNode } from "react";
 import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Tree } from "@/src/components/tree";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export function PrimaryButton({
@@ -60,7 +61,9 @@ export function TopBar({ step, total, testID }: { step?: number; total?: number;
         <Feather name="arrow-left" size={22} color={colors.onSurface} />
       </Pressable>
       {step && total ? <Text style={styles.stepText}>Passo {step} di {total}</Text> : null}
-      <View style={styles.backBtn} />
+      <View style={styles.treeMark}>
+        <Tree width={64} lights={false} testID={`${testID}-tree`} />
+      </View>
     </View>
   );
 }
@@ -116,6 +119,7 @@ const useStyles = makeStyles((c) => ({
     backgroundColor: c.surface,
   },
   backBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  treeMark: { width: 64, height: 44, alignItems: "flex-end", justifyContent: "center" },
   stepText: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted, letterSpacing: 0.5 },
   footer: {
     paddingHorizontal: spacing.xl,
