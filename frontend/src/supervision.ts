@@ -14,6 +14,7 @@ export type Supervisor = {
   city: string | null;
   fee_eur: number;
   bio: string;
+  sponsored: boolean;
 };
 export type SupStatus = "pending" | "accepted" | "declined" | "expired";
 export type SupRequest = {
@@ -38,6 +39,26 @@ export type Offer = {
   city: string | null;
   fee_eur: number;
   bio: string;
+};
+
+export type Group = {
+  id: string;
+  title: string;
+  description: string;
+  themes: string[];
+  mode: SupMode;
+  city: string | null;
+  starts_at: string;
+  duration_min: number;
+  max_participants: number;
+  spots_left: number;
+  fee_eur: number;
+  platform_fee_eur: number;
+  supervisor_name: string;
+  status: "open" | "cancelled";
+  role: "leader" | "participant" | null;
+  unread: number;
+  participants?: string[];
 };
 
 export const STATUS_LABEL: Record<SupStatus, string> = {

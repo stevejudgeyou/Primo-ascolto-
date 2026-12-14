@@ -7,7 +7,8 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { api } from "@/src/api";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { ErrorText, TopBar } from "@/src/components/ui";
-import { STATUS_LABEL, SupRequest, Supervisor, handlePsyError, modesLabel } from "@/src/supervision";
+import { fmtDate } from "@/src/story";
+import { Group, STATUS_LABEL, SupRequest, Supervisor, handlePsyError, modesLabel } from "@/src/supervision";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 type Lists = { received: SupRequest[]; sent: SupRequest[] };
@@ -22,6 +23,7 @@ export default function SupervisionHome() {
   const [theme, setTheme] = useState<string | null>(null);
   const [themes, setThemes] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [groups, setGroups] = useState<{ upcoming: Group[]; mine: Group[]; platform_fee_eur: number } | null>(null);
 
   const load = useCallback(
     () =>
@@ -31,8 +33,10 @@ export default function SupervisionHome() {
           `/psy/supervisors${theme ? `?theme=${encodeURIComponent(theme)}` : ""}`,
           { auth: "psy" },
         ),
+        api<{ upcoming: Group[]; mine: Group[]; platform_fee_eur: number }>("/psy/supervision/groups", { auth: "psy" }),
       ])
-        .then(([l, s]) => {
+        .then(([l, s, g]) => {
+          setGroups(g);
           setLists(l);
           setSups(s.supervisors);
           setThemes(s.themes);
@@ -109,6 +113,11 @@ export default function SupervisionHome() {
                   accessibilityRole="button"
                 >
                   <View style={{ flex: 1, gap: 4 }}>
+                    {s.sponsored ? (
+                      <View style={own.sponsor} testID={`sup-supervisor-${i}-sponsored`}>
+                        <Text style={own.sponsorText}>Sponsorizzato</Text>
+                      </View>
+                    ) : null}
                     <Text style={own.name}>{s.name}</Text>
                     <Text style={own.meta}>{s.approach}</Text>
                     <Text style={own.meta}>{s.themes.join(", ")}</Text>
@@ -120,6 +129,25 @@ export default function SupervisionHome() {
                 </Pressable>
               ))
             )}
+            <Text style={own.section}>Supervisione di gruppo</Text>
+            {groups?.mine.map((g, i) => (
+              <GroupRow key={g.id} g={g} testID={`sup-mygroup-${i}`} />
+            ))}
+            {groups?.upcoming.map((g, i) => (
+              <GroupRow key={g.id} g={g} testID={`sup-group-${i}`} />
+            ))}
+            {groups && !groups.mine.length && !groups.upcoming.length ? (
+              <View style={own.empty}>
+                <Text style={own.meta}>Per ora non ci sono gruppi in programma.</Text>
+              </View>
+            ) : null}
+            <Pressable testID="sup-group-new-link" onPress={() => router.push("/psy/supervision/group/new")} style={own.newGroup}>
+              <Feather name="plus" size={18} color={colors.brandPrimary} />
+              <Text style={own.newGroupText}>Conduci un gruppo</Text>
+            </Pressable>
+            <Text style={own.hint}>
+              Ai gruppi si aggiunge una quota del servizio di {groups?.platform_fee_eur ?? 6} € a partecipante.
+            </Text>
             <Text style={own.hint}>
               A ogni supervisione si aggiunge la quota del servizio di {fee} € (IVA inclusa), a carico di chi la chiede. I pagamenti in app
               arriveranno presto: per ora la quota è solo indicata.
@@ -128,6 +156,48 @@ export default function SupervisionHome() {
         )}
       </ScrollView>
     </View>
+  );
+}
+
+function GroupRow({ g, testID }: { g: Group; testID: string }) {
+  const own = useStyles();
+  const { colors } = useTheme();
+  const state =
+    g.status === "cancelled"
+      ? "Annullato"
+      : g.role === "leader"
+        ? `Lo conduci tu · ${g.max_participants - g.spots_left} iscritti`
+        : g.role === "participant"
+          ? "Partecipi"
+          : g.spots_left > 0
+            ? `${g.spots_left} ${g.spots_left === 1 ? "posto libero" : "posti liberi"}`
+            : "Completo";
+  return (
+    <Pressable
+      testID={testID}
+      onPress={() => router.push({ pathname: "/psy/supervision/group/[id]", params: { id: g.id } })}
+      style={[own.row, g.role && own.rowTodo]}
+      accessibilityRole="button"
+    >
+      <View style={{ flex: 1, gap: 4 }}>
+        <View style={own.rowHead}>
+          <Text style={own.name}>{g.title}</Text>
+          {g.unread ? (
+            <View style={own.badge} testID={`${testID}-unread`}>
+              <Text style={own.badgeText}>{g.unread === 1 ? "1 nuovo" : `${g.unread} nuovi`}</Text>
+            </View>
+          ) : null}
+        </View>
+        <Text style={own.meta}>
+          {fmtDate(g.starts_at)} · {g.mode === "online" ? "online" : `di persona a ${g.city}`}
+        </Text>
+        <Text style={own.meta}>
+          Con {g.supervisor_name} · {g.fee_eur} € a partecipante
+        </Text>
+        <Text style={[own.meta, { color: colors.onSurface, fontWeight: "600" }]}>{state}</Text>
+      </View>
+      <Feather name="chevron-right" size={20} color={colors.muted} />
+    </Pressable>
   );
 }
 
@@ -183,6 +253,10 @@ const useStyles = makeStyles((c) => ({
   empty: { padding: spacing.lg, borderRadius: radius.md, backgroundColor: c.surfaceTertiary },
   badge: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: c.brandPrimary },
   badgeText: { fontFamily: fonts.text, fontSize: fontSize.sm, fontWeight: "700", color: c.onBrandPrimary },
+  sponsor: { alignSelf: "flex-start", paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: c.surfaceTertiary },
+  sponsorText: { fontFamily: fonts.text, fontSize: fontSize.sm, fontWeight: "700", color: c.muted },
+  newGroup: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, minHeight: 48 },
+  newGroupText: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.brandPrimary },
   chip: { paddingHorizontal: spacing.md, minHeight: 36, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: c.borderStrong },
   chipOn: { backgroundColor: c.brandPrimary, borderColor: c.brandPrimary },
   chipText: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.onSurface },

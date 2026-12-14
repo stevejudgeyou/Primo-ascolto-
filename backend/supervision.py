@@ -71,6 +71,22 @@ class RequestIn(BaseModel):
     no_patient_data: bool
 
 
+class GroupIn(BaseModel):
+    title: str = Field(min_length=3, max_length=120)
+    description: str = Field(default="", max_length=1000)
+    themes: List[str] = Field(min_length=1, max_length=5)
+    mode: Literal["online", "di persona"]
+    city: Optional[str] = Field(default=None, max_length=60)
+    starts_at: datetime
+    duration_min: int = Field(ge=30, le=240)
+    max_participants: int = Field(ge=2, le=8)
+    fee_eur: int = Field(ge=0, le=1000)  # a partecipante
+
+
+class JoinIn(BaseModel):
+    no_patient_data: bool
+
+
 class TextIn(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_TEXT)
 
@@ -118,13 +134,23 @@ def supervisor_public(doc: dict) -> dict:
         "city": o.get("city"),
         "fee_eur": o.get("fee_eur", 0),
         "bio": o.get("bio", ""),
+        "sponsored": is_sponsored(doc),
     }
+
+
+def is_sponsored(doc: dict) -> bool:
+    until = doc.get("sponsor_until")
+    return bool(until) and datetime.fromisoformat(until) > now()
 
 
 def status_of(r: dict) -> str:
     if r["status"] == "pending" and datetime.fromisoformat(r["expires_at"]) <= now():
         return "expired"
     return r["status"]
+
+
+def group_open(g: dict) -> bool:
+    return g["status"] == "open" and datetime.fromisoformat(g["starts_at"]) > now()
 
 
 def build_router(db, current_psy) -> APIRouter:
@@ -148,9 +174,9 @@ def build_router(db, current_psy) -> APIRouter:
             out[str(d["_id"])] = d["name"]
         return out
 
-    async def unread(r: dict, me: str) -> int:
+    async def unread(r: dict, me: str, key: str = "request_id") -> int:
         since = (r.get("read_at") or {}).get(me)
-        q: dict = {"request_id": str(r["_id"]), "sender": {"$ne": me}}
+        q: dict = {key: str(r["_id"]), "sender": {"$ne": me}}
         if since:
             q["created_at"] = {"$gt": since}
         return await db.supervision_messages.count_documents(q)
@@ -204,6 +230,8 @@ def build_router(db, current_psy) -> APIRouter:
         if theme:
             q["supervision.themes"] = theme
         out = [supervisor_public(d) async for d in db.psychologists.find(q).sort("name", 1).limit(200)]
+        # Sponsorizzati in cima, con l'etichetta (solo qui, nell'area professionisti)
+        out.sort(key=lambda x: not x["sponsored"])
         return {"supervisors": out, "themes": THEMES, "platform_fee_eur": SUPERVISION_FEE_EUR}
 
     # ---------- richieste ----------
@@ -315,6 +343,168 @@ def build_router(db, current_psy) -> APIRouter:
         await db.supervision_requests.update_one({"_id": r["_id"]}, {"$set": {f"read_at.{me}": ts}})
         return {"id": str(res.inserted_id), "mine": True, "text": text, "created_at": ts}
 
+    # ---------- Supervisione di gruppo ----------
+    async def group_public(g: dict, me: str, people: dict) -> dict:
+        role = "leader" if g["supervisor_id"] == me else "participant" if me in g["participants"] else None
+        out = {
+            "id": str(g["_id"]),
+            "title": g["title"],
+            "description": g["description"],
+            "themes": g["themes"],
+            "mode": g["mode"],
+            "city": g.get("city"),
+            "starts_at": g["starts_at"],
+            "duration_min": g["duration_min"],
+            "max_participants": g["max_participants"],
+            "spots_left": g["max_participants"] - len(g["participants"]),
+            "fee_eur": g["fee_eur"],
+            "platform_fee_eur": g["platform_fee_eur"],
+            "supervisor_name": people.get(g["supervisor_id"], "Profilo non più disponibile"),
+            "status": g["status"],
+            "role": role,
+            "unread": await unread(g, me, "group_id") if role else 0,
+        }
+        if role == "leader":
+            out["participants"] = [people.get(p, "?") for p in g["participants"]]
+        return out
+
+    async def groups_public(docs: List[dict], me: str) -> List[dict]:
+        ids = {d["supervisor_id"] for d in docs} | {p for d in docs for p in d["participants"]}
+        people = await names(list(ids))
+        return [await group_public(d, me, people) for d in docs]
+
+    async def get_group(group_id: str) -> dict:
+        g = await db.supervision_groups.find_one({"_id": ObjectId(group_id)}) if ObjectId.is_valid(group_id) else None
+        if not g:
+            raise HTTPException(404, "Gruppo non trovato")
+        return g
+
+    @router.post("/supervision/groups", status_code=201)
+    async def create_group(data: GroupIn, psy: Annotated[dict, Depends(verified)]):
+        if not (psy.get("supervision") or {}).get("active"):
+            raise HTTPException(403, "Per creare un gruppo attiva prima \"Offro supervisione\"")
+        starts = data.starts_at if data.starts_at.tzinfo else data.starts_at.replace(tzinfo=timezone.utc)
+        if starts <= now() + timedelta(hours=1):
+            raise HTTPException(400, "Scegli una data e un'ora future (almeno tra un'ora)")
+        themes = clean_offer(OfferIn(active=False, themes=data.themes))["themes"]
+        city = " ".join((data.city or "").split()) or None
+        if data.mode == "di persona" and not city:
+            raise HTTPException(400, "Indica la città dell'incontro")
+        doc = {
+            "supervisor_id": str(psy["_id"]),
+            "title": check_text(data.title),
+            "description": check_text(data.description) if data.description.strip() else "",
+            "themes": themes,
+            "mode": data.mode,
+            "city": city if data.mode == "di persona" else None,
+            "starts_at": starts.astimezone(timezone.utc).isoformat(),
+            "duration_min": data.duration_min,
+            "max_participants": data.max_participants,
+            "fee_eur": data.fee_eur,
+            "platform_fee_eur": GROUP_FEE_EUR,
+            "participants": [],
+            "status": "open",
+            "created_at": now().isoformat(),
+            "read_at": {},
+        }
+        res = await db.supervision_groups.insert_one(doc)
+        doc["_id"] = res.inserted_id
+        return await group_public(doc, str(psy["_id"]), {str(psy["_id"]): psy["name"]})
+
+    @router.get("/supervision/groups")
+    async def list_groups(psy: Annotated[dict, Depends(verified)]):
+        me = str(psy["_id"])
+        ts = now().isoformat()
+        upcoming = [d async for d in db.supervision_groups.find(
+            {"status": "open", "starts_at": {"$gt": ts}, "supervisor_id": {"$ne": me}, "participants": {"$ne": me}}
+        ).sort("starts_at", 1).limit(100)]
+        mine = [d async for d in db.supervision_groups.find(
+            {"$or": [{"supervisor_id": me}, {"participants": me}]}).sort("starts_at", -1).limit(100)]
+        return {
+            "upcoming": await groups_public(upcoming, me),
+            "mine": await groups_public(mine, me),
+            "platform_fee_eur": GROUP_FEE_EUR,
+        }
+
+    @router.get("/supervision/groups/{group_id}")
+    async def group_detail(group_id: str, psy: Annotated[dict, Depends(verified)]):
+        g = await get_group(group_id)
+        return (await groups_public([g], str(psy["_id"])))[0]
+
+    @router.post("/supervision/groups/{group_id}/join")
+    async def join(group_id: str, data: JoinIn, psy: Annotated[dict, Depends(verified)]):
+        if not data.no_patient_data:
+            raise HTTPException(400, "Conferma che non porterai dati che rendono riconoscibili i pazienti")
+        me = str(psy["_id"])
+        g = await get_group(group_id)
+        if g["supervisor_id"] == me:
+            raise HTTPException(409, "Sei tu a condurre questo gruppo")
+        if not group_open(g):
+            raise HTTPException(409, "Le iscrizioni a questo gruppo sono chiuse")
+        res = await db.supervision_groups.update_one(
+            {"_id": g["_id"], "status": "open", "participants": {"$ne": me},
+             "$expr": {"$lt": [{"$size": "$participants"}, "$max_participants"]}},
+            {"$push": {"participants": me}},
+        )
+        if res.modified_count != 1:
+            raise HTTPException(409, "Sei già iscritto o i posti sono finiti")
+        return (await groups_public([await get_group(group_id)], me))[0]
+
+    @router.post("/supervision/groups/{group_id}/leave")
+    async def leave(group_id: str, psy: Annotated[dict, Depends(verified)]):
+        me = str(psy["_id"])
+        g = await get_group(group_id)
+        if me not in g["participants"]:
+            raise HTTPException(409, "Non sei iscritto a questo gruppo")
+        if not group_open(g):
+            raise HTTPException(409, "L'incontro è già iniziato o è stato annullato")
+        await db.supervision_groups.update_one({"_id": g["_id"]}, {"$pull": {"participants": me}})
+        return (await groups_public([await get_group(group_id)], me))[0]
+
+    @router.post("/supervision/groups/{group_id}/cancel")
+    async def cancel(group_id: str, psy: Annotated[dict, Depends(verified)]):
+        me = str(psy["_id"])
+        g = await get_group(group_id)
+        if g["supervisor_id"] != me:
+            raise HTTPException(403, "Solo chi conduce il gruppo può annullarlo")
+        if g["status"] != "open":
+            raise HTTPException(409, "Il gruppo è già annullato")
+        await db.supervision_groups.update_one({"_id": g["_id"]}, {"$set": {"status": "cancelled", "cancelled_at": now().isoformat()}})
+        return (await groups_public([await get_group(group_id)], me))[0]
+
+    async def member_group(group_id: str, psy: dict) -> dict:
+        me = str(psy["_id"])
+        g = await get_group(group_id)
+        if g["supervisor_id"] != me and me not in g["participants"]:
+            raise HTTPException(403, "La chat è solo per chi partecipa al gruppo")
+        return g
+
+    @router.get("/supervision/groups/{group_id}/chat")
+    async def group_chat(group_id: str, psy: Annotated[dict, Depends(verified)]):
+        me = str(psy["_id"])
+        g = await member_group(group_id, psy)
+        docs = [m async for m in db.supervision_messages.find({"group_id": group_id}).sort("created_at", 1)]
+        people = await names(list({m["sender"] for m in docs}))
+        msgs = [
+            {"id": str(m["_id"]), "mine": m["sender"] == me, "author": people.get(m["sender"], "?"),
+             "text": dec(m["text_enc"]), "created_at": m["created_at"]}
+            for m in docs
+        ]
+        await db.supervision_groups.update_one({"_id": g["_id"]}, {"$set": {f"read_at.{me}": now().isoformat()}})
+        return {"messages": msgs}
+
+    @router.post("/supervision/groups/{group_id}/chat")
+    async def group_send(group_id: str, data: TextIn, psy: Annotated[dict, Depends(verified)]):
+        me = str(psy["_id"])
+        g = await member_group(group_id, psy)
+        if g["status"] != "open":
+            raise HTTPException(409, "Il gruppo è stato annullato")
+        text = check_text(data.text)
+        ts = now().isoformat()
+        res = await db.supervision_messages.insert_one({"group_id": group_id, "sender": me, "text_enc": enc(text), "created_at": ts})
+        await db.supervision_groups.update_one({"_id": g["_id"]}, {"$set": {f"read_at.{me}": ts}})
+        return {"id": str(res.inserted_id), "mine": True, "author": psy["name"], "text": text, "created_at": ts}
+
     return router
 
 
@@ -325,3 +515,10 @@ async def delete_for_psychologist(db, psy_id: str) -> None:
     if ids:
         await db.supervision_messages.delete_many({"request_id": {"$in": ids}})
         await db.supervision_requests.delete_many({"_id": {"$in": [ObjectId(i) for i in ids]}})
+    # Gruppi: quelli che conduce si cancellano con le chat; da quelli a cui partecipa esce
+    led = [str(g["_id"]) async for g in db.supervision_groups.find({"supervisor_id": psy_id}, {"_id": 1})]
+    if led:
+        await db.supervision_messages.delete_many({"group_id": {"$in": led}})
+        await db.supervision_groups.delete_many({"_id": {"$in": [ObjectId(i) for i in led]}})
+    await db.supervision_groups.update_many({"participants": psy_id}, {"$pull": {"participants": psy_id}})
+    await db.supervision_messages.delete_many({"group_id": {"$exists": True}, "sender": psy_id})

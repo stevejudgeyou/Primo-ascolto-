@@ -28,7 +28,7 @@ propone lo psicologo. Specifica di prodotto e PRD: vedi `docs/`.
 | 11 | Pannello admin: accesso creato solo da comando, approva/revoca psicologi, numeri e avvisi senza contenuti | fatto |
 | 12 | Conservazione e cancellazione: audio cancellato alla conferma del testo, tutto cancellato se nessuno accetta entro 30 giorni (avviso in app), "Cancella il mio account" per persona e psicologo, controllo ogni notte alle 3 (`backend/retention.py`) | fatto |
 | 13a | Supervisione tra colleghi verificati: "Offro supervisione", elenco per tema, richiesta senza dati del paziente (codici fiscali, email e telefoni bloccati), 48 ore, chat cifrata; quota di 20 € solo indicata finché non ci sono i pagamenti (`backend/supervision.py`) | fatto |
-| 13b | Supervisione di gruppo (6 € a partecipante, da confermare) e sponsorizzazione (19 €/mese, da confermare) | da fare |
+| 13b | Supervisione di gruppo (2-8 posti, iscrizione, chat di gruppo; quota 6 € a partecipante solo indicata) e sponsorizzazione attivata dall'admin (19 €/mese solo indicati; etichetta "Sponsorizzato" in cima all'elenco supervisori, mai nello smistamento delle persone) | fatto |
 
 ## Provarla sul computer
 

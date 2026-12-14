@@ -144,3 +144,116 @@ class TestRequests:
 def test_patient_data_patterns():
     assert patient_data_found("Ha 34 anni e lavora in banca dal 2019.") is None
     assert patient_data_found("tel. +39 347 1234567") == "un numero di telefono"
+
+
+# ---------- Supervisione di gruppo ----------
+def future(hours=48):
+    return (datetime.now(timezone.utc) + timedelta(hours=hours)).isoformat()
+
+
+GROUP = {
+    "title": "Gruppo su ansia e attacchi di panico", "description": "Due ore per discutere casi in modo anonimo.",
+    "themes": ["ansia e preoccupazioni"], "mode": "online", "duration_min": 120, "max_participants": 2, "fee_eur": 30,
+}
+
+
+def new_group(sh, **over):
+    return requests.post(f"{API}/psy/supervision/groups", json={**GROUP, "starts_at": future(), **over}, headers=sh)
+
+
+def member():
+    h, pid = verified_psy()
+    pause(h)
+    return h, pid
+
+
+class TestGroups:
+    def test_needs_active_offer(self):
+        h, _ = member()
+        assert new_group(h).status_code == 403
+
+    def test_validation(self):
+        sh, _ = supervisor()
+        try:
+            assert new_group(sh, starts_at=future(-1)).status_code == 400
+            assert new_group(sh, max_participants=9).status_code == 422
+            assert new_group(sh, mode="di persona").status_code == 400
+            assert new_group(sh, description="Scrivetemi a anna@example.com").status_code == 400
+        finally:
+            off(sh)
+
+    def test_join_full_leave_chat_cancel(self):
+        sh, _ = supervisor()
+        try:
+            r = new_group(sh)
+            assert r.status_code == 201, r.text
+            gid = r.json()["id"]
+            assert r.json()["platform_fee_eur"] == 6 and r.json()["spots_left"] == 2 and r.json()["role"] == "leader"
+            a, b, c = member(), member(), member()
+            assert any(g["id"] == gid for g in requests.get(f"{API}/psy/supervision/groups", headers=a[0]).json()["upcoming"])
+            assert requests.post(f"{API}/psy/supervision/groups/{gid}/join", json={"no_patient_data": False}, headers=a[0]).status_code == 400
+            assert requests.post(f"{API}/psy/supervision/groups/{gid}/join", json={"no_patient_data": True}, headers=a[0]).json()["role"] == "participant"
+            assert requests.post(f"{API}/psy/supervision/groups/{gid}/join", json={"no_patient_data": True}, headers=a[0]).status_code == 409
+            assert requests.post(f"{API}/psy/supervision/groups/{gid}/join", json={"no_patient_data": True}, headers=b[0]).json()["spots_left"] == 0
+            assert requests.post(f"{API}/psy/supervision/groups/{gid}/join", json={"no_patient_data": True}, headers=c[0]).status_code == 409  # pieno
+            assert requests.post(f"{API}/psy/supervision/groups/{gid}/join", json={"no_patient_data": True}, headers=sh).status_code == 409
+            # chi conduce vede i partecipanti, chi partecipa no
+            assert len(requests.get(f"{API}/psy/supervision/groups/{gid}", headers=sh).json()["participants"]) == 2
+            assert "participants" not in requests.get(f"{API}/psy/supervision/groups/{gid}", headers=a[0]).json()
+            # chat di gruppo, chiusa a chi non partecipa
+            assert requests.post(f"{API}/psy/supervision/groups/{gid}/chat", json={"text": "Ciao a tutti"}, headers=a[0]).status_code == 200
+            assert requests.get(f"{API}/psy/supervision/groups/{gid}/chat", headers=c[0]).status_code == 403
+            mine = requests.get(f"{API}/psy/supervision/groups", headers=b[0]).json()["mine"]
+            assert next(g for g in mine if g["id"] == gid)["unread"] == 1
+            msgs = requests.get(f"{API}/psy/supervision/groups/{gid}/chat", headers=b[0]).json()["messages"]
+            assert msgs[0]["text"] == "Ciao a tutti" and msgs[0]["mine"] is False and msgs[0]["author"]
+            # esce e libera il posto
+            assert requests.post(f"{API}/psy/supervision/groups/{gid}/leave", headers=b[0]).json()["role"] is None
+            assert requests.post(f"{API}/psy/supervision/groups/{gid}/join", json={"no_patient_data": True}, headers=c[0]).status_code == 200
+            # annullato
+            assert requests.post(f"{API}/psy/supervision/groups/{gid}/cancel", headers=a[0]).status_code == 403
+            assert requests.post(f"{API}/psy/supervision/groups/{gid}/cancel", headers=sh).json()["status"] == "cancelled"
+            assert requests.post(f"{API}/psy/supervision/groups/{gid}/chat", json={"text": "?"}, headers=a[0]).status_code == 409
+            assert all(g["id"] != gid for g in requests.get(f"{API}/psy/supervision/groups", headers=b[0]).json()["upcoming"])
+        finally:
+            off(sh)
+
+    def test_deleted_with_leader(self):
+        sh, _ = supervisor()
+        gid = new_group(sh).json()["id"]
+        a = member()
+        requests.post(f"{API}/psy/supervision/groups/{gid}/join", json={"no_patient_data": True}, headers=a[0])
+        requests.post(f"{API}/psy/supervision/groups/{gid}/chat", json={"text": "Ciao"}, headers=a[0])
+        assert requests.post(f"{API}/psy/me/delete", json={"password": PASSWORD}, headers=sh).status_code == 200
+        assert db.supervision_groups.find_one({"_id": ObjectId(gid)}) is None
+        assert db.supervision_messages.count_documents({"group_id": gid}) == 0
+
+
+# ---------- Sponsorizzazione ----------
+class TestSponsor:
+    def test_sponsored_first_with_label_only_for_professionals(self):
+        from matching import Psychologist
+        from test_admin import admin
+
+        ah = admin()
+        s1, id1 = supervisor()
+        s2, id2 = supervisor()
+        try:
+            unverified, _ = register()
+            assert requests.post(f"{API}/admin/psychologists/{unverified.json()['psychologist']['id']}/sponsor", json={"months": 1}, headers=ah).status_code == 409
+            r = requests.post(f"{API}/admin/psychologists/{id2}/sponsor", json={"months": 1}, headers=ah)
+            assert r.status_code == 200 and r.json()["sponsor_until"]
+            h, _ = member()
+            lst = requests.get(f"{API}/psy/supervisors", headers=h).json()["supervisors"]
+            assert lst[0]["id"] == id2 and lst[0]["sponsored"] is True
+            assert next(x for x in lst if x["id"] == id1)["sponsored"] is False
+            # lo smistamento delle persone non conosce la sponsorizzazione
+            doc = db.psychologists.find_one({"_id": ObjectId(id2)})
+            assert "sponsor_until" not in Psychologist.from_mongo(doc).model_dump()
+            # scaduta o tolta: niente etichetta
+            requests.post(f"{API}/admin/psychologists/{id2}/unsponsor", headers=ah)
+            lst = requests.get(f"{API}/psy/supervisors", headers=h).json()["supervisors"]
+            assert next(x for x in lst if x["id"] == id2)["sponsored"] is False
+        finally:
+            off(s1)
+            off(s2)
