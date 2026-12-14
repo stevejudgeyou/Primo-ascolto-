@@ -69,6 +69,9 @@ export default function PsyLogin() {
           />
         </Field>
         <ErrorText testID="psy-login-error" message={error} />
+        <Pressable testID="psy-login-forgot-link" onPress={() => router.push("/psy/forgot")} style={styles.link}>
+          <Text style={styles.linkText}>Password dimenticata?</Text>
+        </Pressable>
         <Pressable testID="psy-login-register-link" onPress={() => router.push("/psy/register")} style={styles.link}>
           <Text style={styles.linkText}>Non hai un account? Registrati</Text>
         </Pressable>
