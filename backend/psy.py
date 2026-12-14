@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 from analysis import THEMES
+from retention import delete_psychologist
 from story import Session, is_priority, request_status
 
 PSY_TOKEN_DAYS = 7
@@ -105,6 +106,10 @@ class ProfileUpdate(BaseModel):
 
 class DeclineIn(BaseModel):
     reason: Optional[str] = Field(default=None, max_length=300)
+
+
+class DeletePsyIn(BaseModel):
+    password: str = Field(max_length=200)
 
 
 class PasswordIn(BaseModel):
@@ -282,6 +287,14 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
         new_hash = await asyncio.to_thread(hash_password, data.new)
         await db.psychologists.update_one({"_id": psy["_id"]}, {"$set": {"password_hash": new_hash}})
         return {"ok": True}
+
+    @router.post("/me/delete")
+    async def delete_me(data: DeletePsyIn, psy: Annotated[dict, Depends(current_psy)]):
+        """Step 12: cancella l'account. Serve la password, per sicurezza."""
+        if not await asyncio.to_thread(check_password, data.password, psy["password_hash"]):
+            raise HTTPException(400, "La password non è corretta")
+        closed = await delete_psychologist(db, str(psy["_id"]))
+        return {"ok": True, "closed_requests": closed}
 
     # ---------- Step 9: richieste e lettura del racconto ----------
     async def verified_psy(psy: Annotated[dict, Depends(current_psy)]) -> dict:

@@ -28,7 +28,7 @@ export type StorySession = {
   mode: "audio" | "text";
   status: "draft" | "recorded";
   text_parts: TextPart[];
-  audio: { duration_s: number; size: number } | null;
+  audio: { duration_s: number; size: number; deleted_at: string | null } | null;
   transcript: { status: "pending" | "done" | "error"; parts: TranscriptPart[] } | null;
   risk: { detected: boolean };
   review: { parts: ReviewPart[]; confirmed_at: string | null } | null;
@@ -39,6 +39,7 @@ export type StorySession = {
   } | null;
   choices: Choices | null;
   match: Match | null;
+  delete_at: string | null; // Step 12: senza psicologo che accetta, tutto si cancella in questa data
 };
 
 export type Psychologist = {
@@ -54,7 +55,7 @@ export type Psychologist = {
   demo: boolean;
 };
 export type MatchProposal = { psychologist: Psychologist; shared_themes: string[]; reasons: string[] };
-export type RequestStatus = "pending" | "accepted" | "declined" | "expired";
+export type RequestStatus = "pending" | "accepted" | "declined" | "expired" | "ended";
 export type Match = {
   proposals: MatchProposal[];
   chosen_id: string | null;
@@ -62,8 +63,14 @@ export type Match = {
   status: RequestStatus | null;
   expires_at: string | null;
   responded_at: string | null;
+  ended_at: string | null;
   tried_ids: string[];
 };
+
+export function fmtDay(iso: string | null): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
+}
 
 export function fmtDate(iso: string | null): string {
   if (!iso) return "";

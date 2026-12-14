@@ -7,6 +7,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
 import { api } from "@/src/api";
+import { AccountLink, DeleteNotice } from "@/src/components/retention";
 import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { MatchProposal, StorySession, fmtDate } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -125,6 +126,7 @@ export default function MatchScreen() {
             <Text style={styles.linkText}>Aggiorna</Text>
           </Pressable>
           <EmergencyNote testID="match-emergency-112" />
+          <AccountLink testID="match-account-link" />
         </ScrollView>
       </View>
     );
@@ -133,7 +135,7 @@ export default function MatchScreen() {
   // Chi ha rifiutato o non ha risposto non si può scegliere di nuovo
   const unavailable = new Set([...match.tried_ids, ...(match.chosen_id ? [match.chosen_id] : [])]);
   const available = match.proposals.filter((p) => !unavailable.has(p.psychologist.id));
-  const retry = !!chosen && (status === "declined" || status === "expired");
+  const retry = !!chosen && (status === "declined" || status === "expired" || status === "ended");
   const [first, ...others] = available;
   const selectedName = available.find((p) => p.psychologist.id === selected)?.psychologist.name;
 
@@ -149,7 +151,9 @@ export default function MatchScreen() {
               ? "Non ci sono altre opzioni con le tue scelte di adesso. Puoi provare a cambiare temi o preferenze."
               : "Nessuno degli psicologi disponibili si occupa dei temi che hai scelto. Puoi provare a cambiare le tue scelte."}
           </Text>
+          <DeleteNotice deleteAt={session.delete_at} testID="match-delete-notice" />
           <EmergencyNote testID="match-emergency-112" />
+          <AccountLink testID="match-account-link" />
         </ScrollView>
         <Footer>
           <PrimaryButton testID="match-edit-choices-button" label="Cambia le mie scelte" onPress={() => router.replace("/story/choices")} />
@@ -198,7 +202,9 @@ export default function MatchScreen() {
           <Text style={styles.linkText}>Cambia temi o preferenze</Text>
         </Pressable>
         <ErrorText testID="match-error" message={error} />
+        <DeleteNotice deleteAt={session.delete_at} testID="match-delete-notice" />
         <EmergencyNote testID="match-emergency-112" />
+        <AccountLink testID="match-account-link" />
       </ScrollView>
       <Footer>
         {confirming ? (
@@ -233,7 +239,9 @@ function RetryBanner({ name, status }: { name: string; status: string | null }) 
         <Text style={styles.small}>
           {status === "expired"
             ? "Non ha risposto entro 48 ore. Il tuo racconto non è più visibile per questo professionista."
-            : "Non può seguirti in questo momento. Il tuo racconto non è più visibile per questo professionista."}
+            : status === "ended"
+              ? "Ha lasciato Primo Ascolto. La vostra chat è stata cancellata: puoi scegliere un altro professionista."
+              : "Non può seguirti in questo momento. Il tuo racconto non è più visibile per questo professionista."}
         </Text>
       </View>
     </View>

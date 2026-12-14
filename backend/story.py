@@ -5,6 +5,7 @@ Step 3: trascrizione (vedi transcription.py).
 Controllo del pericolo sul testo originale (vedi risk.py), prima di "Rileggi".
 Step 4: "Rileggi": la persona corregge parole o toglie parti; l'originale resta salvato.
 Step 5: analisi IA. Step 6: temi e preferenze. Step 7: scelta dello psicologo (vedi matching.py).
+Step 12: l'audio si cancella appena la persona conferma il testo; il resto vedi retention.py.
 """
 import logging
 import os
@@ -15,6 +16,7 @@ from bson import ObjectId
 from cryptography.fernet import Fernet
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 from gridfs import AsyncGridFSBucket
+from gridfs.errors import NoFile
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
@@ -38,12 +40,13 @@ class TextPart(BaseModel):
 
 
 class AudioMeta(BaseModel):
-    file_id: str
+    file_id: Optional[str] = None  # None = file cancellato (Step 12)
     mime: str
     size: int
     duration_s: float
     encrypted: bool = True
     uploaded_at: str
+    deleted_at: Optional[str] = None
 
 
 class Session(BaseDocument):
@@ -119,9 +122,11 @@ class Match(BaseModel):
     chosen_id: Optional[str] = None
     chosen_at: Optional[str] = None
     # Step 9: la richiesta allo psicologo scelto
-    status: Optional[Literal["pending", "accepted", "declined", "expired"]] = None
+    # "ended": lo psicologo ha cancellato il suo account (Step 12)
+    status: Optional[Literal["pending", "accepted", "declined", "expired", "ended"]] = None
     expires_at: Optional[str] = None
     responded_at: Optional[str] = None
+    ended_at: Optional[str] = None
     # Step 10: chat
     identity_shared_at: Optional[str] = None
     person_read_at: Optional[str] = None
@@ -141,7 +146,7 @@ def request_status(m: Optional["Match"]) -> Optional[str]:
 
 
 def can_choose_again(m: Optional["Match"]) -> bool:
-    return not m or not m.chosen_id or request_status(m) in ("declined", "expired")
+    return not m or not m.chosen_id or request_status(m) in ("declined", "expired", "ended")
 
 
 def is_priority(s: "Session") -> bool:
@@ -191,7 +196,8 @@ def session_public(s: Session) -> dict:
         "finished_at": s.finished_at,
         "text_parts": [p.model_dump() for p in s.text_parts],
         "audio": (
-            {"duration_s": s.audio.duration_s, "size": s.audio.size, "mime": s.audio.mime, "uploaded_at": s.audio.uploaded_at}
+            {"duration_s": s.audio.duration_s, "size": s.audio.size, "mime": s.audio.mime, "uploaded_at": s.audio.uploaded_at,
+             "deleted_at": s.audio.deleted_at}
             if s.audio
             else None
         ),
@@ -217,6 +223,7 @@ def session_public(s: Session) -> dict:
                 "status": request_status(s.match),
                 "expires_at": s.match.expires_at,
                 "responded_at": s.match.responded_at,
+                "ended_at": s.match.ended_at,
                 "tried_ids": s.tried_ids,
             }
             if s.match
@@ -230,6 +237,8 @@ def session_public(s: Session) -> dict:
             if s.review
             else None
         ),
+        # Step 12: quando si cancella tutto se nessuno psicologo accetta (None = non si cancella)
+        "delete_at": story_delete_at(s),
     }
 
 
@@ -406,6 +415,8 @@ def build_router(db, current_person) -> APIRouter:
             return
         s = Session.from_mongo(doc)
         try:
+            if not s.audio or not s.audio.file_id:
+                raise TranscriptionError("L'audio è già stato cancellato")
             stream = await bucket.open_download_stream(ObjectId(s.audio.file_id))
             raw = fernet.decrypt(await stream.read())
             model, segments = await transcribe(raw, s.audio.mime, s.audio.duration_s)
@@ -535,6 +546,9 @@ def build_router(db, current_person) -> APIRouter:
         if res.modified_count != 1:
             raise HTTPException(409, "Hai già confermato il racconto")
         s.review.confirmed_at = ts
+        # Step 12: l'audio serviva solo per la trascrizione: lo cancelliamo subito (controllo notturno come rete di sicurezza)
+        if s.audio and s.audio.file_id:
+            s.audio = await drop_audio(db, s)
         # Step 5: l'analisi IA parte subito dopo la conferma
         s = await start_analysis(s, background)
         return session_public(s)
@@ -703,6 +717,39 @@ def build_router(db, current_person) -> APIRouter:
     return router
 
 
+STORY_DAYS = 30  # senza psicologo che accetta, dopo 30 giorni si cancella tutto
+GRACE_DAYS = 7  # dopo un rifiuto o una scadenza, almeno 7 giorni per scegliere ancora
+
+
+def story_delete_at(s: Session) -> Optional[str]:
+    """Data di cancellazione del racconto non accettato. None se c'è una richiesta in attesa o accettata."""
+    st = request_status(s.match)
+    if st in ("pending", "accepted"):
+        return None
+    when = datetime.fromisoformat(s.created_at) + timedelta(days=STORY_DAYS)
+    m = s.match
+    end = None
+    if m and m.chosen_id:
+        end = m.expires_at if st == "expired" else (m.ended_at or m.responded_at)
+    if end:
+        when = max(when, datetime.fromisoformat(end) + timedelta(days=GRACE_DAYS))
+    return when.isoformat()
+
+
 async def delete_audio_file(db, file_id: str) -> None:
-    """Cancellazione reale del file cifrato dall'archivio (usata dalla conservazione, Step 12)."""
-    await AsyncGridFSBucket(db, bucket_name="audio").delete(ObjectId(file_id))
+    """Cancellazione reale del file cifrato dall'archivio. Un file già cancellato non è un errore."""
+    try:
+        await AsyncGridFSBucket(db, bucket_name="audio").delete(ObjectId(file_id))
+    except NoFile:
+        pass
+
+
+async def drop_audio(db, s: Session) -> Optional[AudioMeta]:
+    """Cancella il file audio e lo segna nel racconto (restano solo durata e data)."""
+    await delete_audio_file(db, s.audio.file_id)
+    ts = now_iso()
+    await db.sessions.update_one(
+        {"_id": ObjectId(s.id), "audio.file_id": s.audio.file_id},
+        {"$set": {"audio.file_id": None, "audio.deleted_at": ts}},
+    )
+    return s.audio.model_copy(update={"file_id": None, "deleted_at": ts})

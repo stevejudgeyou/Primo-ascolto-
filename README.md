@@ -26,7 +26,7 @@ propone lo psicologo. Specifica di prodotto e PRD: vedi `docs/`.
 | 9 | Invio del racconto allo psicologo: richieste con priorità, lettura del racconto riletto e della sintesi, accetta/rifiuta, 48 ore, nuova scelta | fatto |
 | 10 | Chat persona-psicologo: "I miei dati" cifrati e condivisi con il primo messaggio, controllo del pericolo sui messaggi | fatto |
 | 11 | Pannello admin: accesso creato solo da comando, approva/revoca psicologi, numeri e avvisi senza contenuti | fatto |
-| 12 | Conservazione e cancellazione dei dati | da fare |
+| 12 | Conservazione e cancellazione: audio cancellato alla conferma del testo, tutto cancellato se nessuno accetta entro 30 giorni (avviso in app), "Cancella il mio account" per persona e psicologo, controllo ogni notte alle 3 (`backend/retention.py`) | fatto |
 
 ## Provarla sul computer
 

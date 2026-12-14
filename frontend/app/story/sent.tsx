@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, setPersonToken } from "@/src/api";
 import { EmergencyScreen } from "@/src/components/emergency";
+import { AccountLink, DeleteNotice } from "@/src/components/retention";
 import { EmergencyNote, ErrorText, Footer, PrimaryButton } from "@/src/components/ui";
 import { fmt, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -74,7 +75,9 @@ export default function StorySent() {
           <Text style={styles.title}>Il tuo racconto è stato salvato.</Text>
           {s ? (
             <View style={styles.card} testID="story-sent-summary">
-              <Text style={styles.cardLabel}>{s.mode === "audio" ? "Registrazione audio cifrata" : "Racconto scritto"}</Text>
+              <Text style={styles.cardLabel}>
+                {s.mode === "text" ? "Racconto scritto" : s.audio?.deleted_at ? "Registrazione audio (cancellata dopo la conferma del testo)" : "Registrazione audio cifrata"}
+              </Text>
               <Text style={styles.cardValue}>
                 {s.mode === "audio" && s.audio ? `Durata ${fmt(s.audio.duration_s)}` : `${s.text_parts.length} ${s.text_parts.length === 1 ? "parte" : "parti"}`}
               </Text>
@@ -110,7 +113,9 @@ export default function StorySent() {
           </View>
         ) : null}
 
+        {s && !s.review?.confirmed_at ? <DeleteNotice deleteAt={s.delete_at} testID="story-sent-delete-notice" /> : null}
         <EmergencyNote testID="story-sent-emergency-112" />
+        <AccountLink testID="story-sent-account-link" />
       </ScrollView>
       <Footer>
         <PrimaryButton
