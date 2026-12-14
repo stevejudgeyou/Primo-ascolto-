@@ -31,6 +31,7 @@ export default function Welcome() {
       if (token) {
         try {
           const me = await api("/persons/me", { auth: true });
+          if (me.token) await setPersonToken(me.token); // resta collegato finché usa l'app
           const cs = me.current_session;
           router.replace(
             !me.consent

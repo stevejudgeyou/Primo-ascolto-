@@ -25,6 +25,7 @@ export default function Review() {
   const [error, setError] = useState("");
   const [analysis, setAnalysis] = useState<StorySession["analysis"]>(null);
   const [retrying, setRetrying] = useState(false);
+  const [audioMode, setAudioMode] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -33,6 +34,7 @@ export default function Review() {
         if (!cur || cur.status !== "recorded") return router.replace("/");
         const s = await api<StorySession>(`/sessions/${cur.id}/review`, { method: "POST", auth: true });
         setSessionId(s.id);
+        setAudioMode(s.mode === "audio");
         setParts(s.review!.parts);
         setConfirmedAt(s.review!.confirmed_at);
         setAnalysis(s.analysis);
@@ -212,6 +214,7 @@ export default function Review() {
             <Text style={styles.confirmTitle}>Confermi il racconto?</Text>
             <Text style={styles.small}>
               Restano {kept} {kept === 1 ? "parte" : "parti"}. Dopo la conferma non potrai più modificarlo.
+              {audioMode ? " La registrazione audio verrà cancellata: resta solo il testo." : ""}
             </Text>
             <PrimaryButton testID="review-confirm-send-button" label="Confermo" loading={confirming} onPress={doConfirm} />
             <PrimaryButton testID="review-confirm-back-button" label="Continua a rileggere" variant="ghost" onPress={() => setConfirm(false)} />

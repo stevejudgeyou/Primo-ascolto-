@@ -2,11 +2,20 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Switch, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { ApiError, api, setPsyToken } from "@/src/api";
-import { PsyOptions, PsyProfile, PsyProfileForm, profileBody, profileFromApi, profileValid } from "@/src/components/psy-profile-form";
+import {
+  Field,
+  PsyOptions,
+  PsyProfile,
+  PsyProfileForm,
+  profileBody,
+  profileFromApi,
+  profileValid,
+  useStyles as useFormStyles,
+} from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -16,6 +25,7 @@ type Me = { email: string; albo_verified: boolean; active: boolean; name: string
 export default function PsyProfileScreen() {
   const styles = useScreenStyles();
   const own = useStyles();
+  const form = useFormStyles();
   const { colors } = useTheme();
   const [options, setOptions] = useState<PsyOptions | null>(null);
   const [me, setMe] = useState<Me | null>(null);
@@ -24,6 +34,10 @@ export default function PsyProfileScreen() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  // Step 12: cancellazione dell'account
+  const [deleting, setDeleting] = useState(false);
+  const [password, setPassword] = useState("");
+  const [deleteError, setDeleteError] = useState("");
 
   async function logout() {
     await setPsyToken(null);
@@ -58,6 +72,20 @@ export default function PsyProfileScreen() {
       if (e instanceof ApiError && e.status === 401) return logout();
       setError(e.message);
     } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeAccount() {
+    setBusy(true);
+    setDeleteError("");
+    try {
+      await api("/psy/me/delete", { method: "POST", auth: "psy", body: { password } });
+      await setPsyToken(null);
+      if (router.canDismiss()) router.dismissAll();
+      router.replace("/");
+    } catch (e: any) {
+      setDeleteError(e.message);
       setBusy(false);
     }
   }
@@ -126,6 +154,33 @@ export default function PsyProfileScreen() {
         <Pressable testID="psy-logout-button" onPress={logout} style={styles.link}>
           <Text style={styles.linkText}>Esci</Text>
         </Pressable>
+
+        <View style={own.danger} testID="psy-delete-box">
+          <Text style={own.statusTitle}>Cancella il mio account</Text>
+          <Text style={own.statusText}>
+            Cancelliamo il profilo e le chat. Le persone che ti hanno scelto potranno scegliere un altro professionista. Prima
+            salva ciò che ti serve per la tua documentazione: dopo non potremo recuperare nulla.
+          </Text>
+          {deleting ? (
+            <View style={{ gap: spacing.sm }}>
+              <Field label="La tua password, per conferma">
+                <TextInput
+                  testID="psy-delete-password-input"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry
+                  autoComplete="current-password"
+                  style={form.input}
+                />
+              </Field>
+              <PrimaryButton testID="psy-delete-confirm-button" label="Cancella definitivamente" disabled={!password} loading={busy} onPress={removeAccount} />
+              <PrimaryButton testID="psy-delete-cancel-button" label="Annulla" variant="ghost" onPress={() => setDeleting(false)} />
+            </View>
+          ) : (
+            <PrimaryButton testID="psy-delete-button" label="Cancella il mio account" variant="ghost" onPress={() => setDeleting(true)} />
+          )}
+          <ErrorText testID="psy-delete-error" message={deleteError} />
+        </View>
       </KeyboardAwareScrollView>
       <Footer>
         <PrimaryButton
@@ -147,5 +202,6 @@ const useStyles = makeStyles((c) => ({
   statusText: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
   pauseRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.sm },
   hint: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted },
+  danger: { gap: spacing.sm, padding: spacing.lg, borderRadius: radius.md, borderWidth: 1, borderColor: c.error, marginTop: spacing.md },
   notice: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.brandPrimary },
 }));

@@ -1,0 +1,142 @@
+"""Step 12: conservazione e cancellazione dei dati.
+
+Regole (decise con Stefano, dicembre 2026):
+- Audio: si cancella appena la persona conferma il testo in "Rileggi" (vedi story.confirm_review).
+  Il controllo notturno cancella anche quelli rimasti per errore.
+- Racconto non accettato: se nessuno psicologo accetta entro 30 giorni, si cancella tutto
+  (racconto, trascrizione, analisi, scelte, dati personali e account). Dopo un rifiuto o una
+  scadenza restano almeno 7 giorni per scegliere ancora (vedi story.story_delete_at).
+  La persona vede la data nell'app.
+- Persona che non ha mai iniziato un racconto: account cancellato dopo 30 giorni.
+- La persona e lo psicologo possono cancellare il loro account quando vogliono.
+
+Controllo automatico: ogni notte alle 3 (ora italiana), e una volta all'avvio del server.
+Si può lanciare anche a mano: `python retention.py`.
+"""
+import asyncio
+import logging
+import os
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+from zoneinfo import ZoneInfo
+
+from bson import ObjectId
+
+from story import STORY_DAYS, Session, delete_audio_file, drop_audio, request_status, story_delete_at
+
+logger = logging.getLogger(__name__)
+
+ROME = ZoneInfo("Europe/Rome")
+NIGHT_HOUR = 3
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+async def delete_session(db, doc: dict) -> None:
+    """Cancella un racconto con tutto quello che gli è collegato: file audio e messaggi della chat."""
+    sid = str(doc["_id"])
+    file_id = (doc.get("audio") or {}).get("file_id")
+    if file_id:
+        await delete_audio_file(db, file_id)
+    await db.messages.delete_many({"session_id": sid})
+    await db.sessions.delete_one({"_id": doc["_id"]})
+
+
+async def delete_person(db, person_id: str) -> None:
+    """Cancella l'account della persona: racconti, audio, chat, dati personali, consenso."""
+    async for doc in db.sessions.find({"person_id": person_id}):
+        await delete_session(db, doc)
+    await db.persons.delete_one({"_id": ObjectId(person_id)})
+
+
+async def delete_psychologist(db, psy_id: str) -> int:
+    """Cancella l'account dello psicologo.
+
+    Le richieste in attesa o accettate si chiudono ("ended"): la persona può scegliere un altro
+    professionista. I messaggi della chat con questo psicologo si cancellano.
+    """
+    ts = now().isoformat()
+    closed = 0
+    async for doc in db.sessions.find({"match.chosen_id": psy_id}):
+        s = Session.from_mongo(doc)
+        if request_status(s.match) in ("pending", "accepted"):
+            await db.sessions.update_one(
+                {"_id": doc["_id"], "match.chosen_id": psy_id},
+                {"$set": {"match.status": "ended", "match.ended_at": ts}, "$addToSet": {"tried_ids": psy_id}},
+            )
+            closed += 1
+    await db.messages.delete_many({"psy_id": psy_id})
+    await db.psychologists.delete_one({"_id": ObjectId(psy_id)})
+    return closed
+
+
+async def sweep(db, at: Optional[datetime] = None) -> dict:
+    """Il controllo notturno. Restituisce quante cose ha cancellato (solo numeri, niente contenuti)."""
+    at = at or now()
+    out = {"audio": 0, "stories": 0, "persons": 0}
+
+    # 1. Audio rimasti dopo la conferma del testo (rete di sicurezza)
+    async for doc in db.sessions.find({"audio.file_id": {"$ne": None}, "review.confirmed_at": {"$ne": None}}):
+        await drop_audio(db, Session.from_mongo(doc))
+        out["audio"] += 1
+
+    # 2. Racconti che nessuno psicologo ha accettato: si cancella tutto, account compreso
+    old = (at - timedelta(days=STORY_DAYS)).isoformat()
+    async for doc in db.sessions.find({"created_at": {"$lt": old}, "match.status": {"$ne": "accepted"}}):
+        s = Session.from_mongo(doc)
+        when = story_delete_at(s)
+        if when and datetime.fromisoformat(when) <= at:
+            await delete_person(db, s.person_id)
+            out["stories"] += 1
+
+    # 3. Account senza racconto da più di 30 giorni
+    async for p in db.persons.find({"created_at": {"$lt": old}}, {"_id": 1}):
+        if not await db.sessions.find_one({"person_id": str(p["_id"])}, {"_id": 1}):
+            await db.persons.delete_one({"_id": p["_id"]})
+            out["persons"] += 1
+
+    logger.info("Controllo conservazione dati: %s", out)
+    return out
+
+
+def seconds_until_night(at: Optional[datetime] = None) -> float:
+    local = (at or now()).astimezone(ROME)
+    nxt = local.replace(hour=NIGHT_HOUR, minute=0, second=0, microsecond=0)
+    if nxt <= local:
+        nxt = (local + timedelta(days=1)).replace(hour=NIGHT_HOUR, minute=0, second=0, microsecond=0)
+    return (nxt - local).total_seconds()
+
+
+def job_enabled() -> bool:
+    return os.environ.get("RETENTION_JOB", "true").lower() in ("1", "true", "yes")
+
+
+async def nightly(db) -> None:
+    """Gira per sempre: un controllo all'avvio, poi uno ogni notte. Un errore non ferma i giri successivi."""
+    while True:
+        try:
+            await sweep(db)
+        except Exception:  # noqa: BLE001
+            logger.exception("Controllo conservazione dati fallito")
+        await asyncio.sleep(seconds_until_night())
+
+
+if __name__ == "__main__":
+    from pathlib import Path
+
+    from dotenv import load_dotenv
+    from pymongo import AsyncMongoClient
+
+    load_dotenv(Path(__file__).parent / ".env")
+    logging.basicConfig(level=logging.INFO)
+
+    async def main() -> None:
+        client = AsyncMongoClient(os.environ["MONGO_URL"], tz_aware=True)
+        try:
+            print(await sweep(client[os.environ["DB_NAME"]]))
+        finally:
+            await client.close()
+
+    asyncio.run(main())

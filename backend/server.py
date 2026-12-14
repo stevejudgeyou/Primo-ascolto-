@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import hashlib
 import logging
 import os
@@ -21,6 +23,7 @@ from models import Consent, Person, Signature
 from admin import build_router as build_admin_router
 from chat import build_router as build_chat_router
 from psy import build_router as build_psy_router, psy_auth
+from retention import delete_person, job_enabled, nightly
 from story import build_router as build_story_router
 
 ROOT_DIR = Path(__file__).parent
@@ -66,6 +69,10 @@ class PersonCreate(BaseModel):
     age_confirmed: bool
 
 
+class DeleteIn(BaseModel):
+    confirm: bool
+
+
 class ConsentIn(BaseModel):
     version: str
     signature: Signature
@@ -86,6 +93,19 @@ def person_public(p: Person) -> dict:
 
 
 bearer = HTTPBearer(auto_error=False)
+
+
+def person_token(person_id: str) -> str:
+    return jwt.encode(
+        {
+            "sub": person_id,
+            "role": "person",
+            "iat": datetime.now(timezone.utc),
+            "exp": datetime.now(timezone.utc) + timedelta(days=PERSON_TOKEN_DAYS),
+        },
+        JWT_SECRET,
+        algorithm=JWT_ALG,
+    )
 
 
 async def current_person(
@@ -111,7 +131,13 @@ async def lifespan(app: FastAPI):
     await ensure_indexes()
     if seed_demo_enabled():
         await seed_demo(db)  # psicologi finti per provare l'app (Step 7)
+    # Step 12: controllo della conservazione dei dati, all'avvio e ogni notte
+    job = asyncio.create_task(nightly(db)) if job_enabled() else None
     yield
+    if job:
+        job.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await job
     await client.close()
 
 
@@ -148,17 +174,7 @@ async def create_person(data: PersonCreate):
     person = Person(alias=alias, age_confirmed_at=ts, created_at=ts)
     res = await db.persons.insert_one(person.to_mongo())
     person.id = str(res.inserted_id)
-    token = jwt.encode(
-        {
-            "sub": person.id,
-            "role": "person",
-            "iat": datetime.now(timezone.utc),
-            "exp": datetime.now(timezone.utc) + timedelta(days=PERSON_TOKEN_DAYS),
-        },
-        JWT_SECRET,
-        algorithm=JWT_ALG,
-    )
-    return {"token": token, "person": person_public(person)}
+    return {"token": person_token(person.id), "person": person_public(person)}
 
 
 @api.get("/persons/me")
@@ -166,7 +182,18 @@ async def get_me(person: Annotated[Person, Depends(current_person)]):
     doc = await db.sessions.find_one({"person_id": person.id}, {"status": 1, "mode": 1}, sort=[("created_at", -1)])
     data = person_public(person)
     data["current_session"] = {"id": str(doc["_id"]), "status": doc["status"], "mode": doc["mode"]} if doc else None
+    # Chi apre l'app resta collegato: il token si rinnova a ogni apertura
+    data["token"] = person_token(person.id)
     return data
+
+
+@api.post("/persons/me/delete")
+async def delete_me(data: DeleteIn, person: Annotated[Person, Depends(current_person)]):
+    """Step 12: cancella subito l'account e tutti i dati (racconto, audio, analisi, chat, dati personali)."""
+    if not data.confirm:
+        raise HTTPException(400, "Conferma la cancellazione")
+    await delete_person(db, person.id)
+    return {"ok": True}
 
 
 @api.post("/persons/me/consent")
