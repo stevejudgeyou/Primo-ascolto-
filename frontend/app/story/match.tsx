@@ -2,8 +2,8 @@
 // Step 9: stato della richiesta; dopo un rifiuto o 48 ore senza risposta si sceglie un'altra opzione.
 // Il punteggio lo calcola il server con le regole del PRD (vedi backend/matching.py).
 import Feather from "@react-native-vector-icons/feather";
-import { router } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
 import { api } from "@/src/api";
@@ -21,8 +21,13 @@ export default function MatchScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const [unread, setUnread] = useState(0);
   const applySession = useCallback((s: StorySession) => {
     setSession(s);
+    if (s.match?.status === "accepted")
+      api<{ unread: number }>(`/sessions/${s.id}/chat/unread`, { auth: true })
+        .then((d) => setUnread(d.unread))
+        .catch(() => {});
     const m = s.match;
     const gone = new Set([...(m?.tried_ids ?? []), ...(m?.chosen_id ? [m.chosen_id] : [])]);
     setSelected(m?.proposals.find((p) => !gone.has(p.psychologist.id))?.psychologist.id ?? null);
@@ -49,9 +54,12 @@ export default function MatchScreen() {
     [fetchSession, applySession],
   );
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Si aggiorna ogni volta che si torna qui (es. dalla chat)
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
 
   async function choose() {
     if (!session || !selected) return;
@@ -98,7 +106,7 @@ export default function MatchScreen() {
               <Text style={styles.small}>
                 {pending
                   ? `Abbiamo inviato il tuo racconto riletto e le tue preferenze. Ha tempo fino a ${fmtDate(match.expires_at)} per rispondere.`
-                  : "Presto potrete scrivervi qui nell'app."}
+                  : "Ora potete scrivervi in chat per mettervi d'accordo sul primo colloquio."}
               </Text>
             </View>
           </View>
@@ -106,7 +114,13 @@ export default function MatchScreen() {
           <Card p={chosen} testID="match-chosen-card" />
           {pending ? (
             <Text style={styles.small}>Se non risponde in tempo, potrai scegliere un&apos;altra delle opzioni proposte.</Text>
-          ) : null}
+          ) : (
+            <PrimaryButton
+              testID="match-open-chat-button"
+              label={unread ? `Apri la chat (${unread === 1 ? "1 nuovo messaggio" : `${unread} nuovi messaggi`})` : "Apri la chat"}
+              onPress={() => router.push("/story/chat")}
+            />
+          )}
           <Pressable testID="match-refresh-button" onPress={load} style={styles.link}>
             <Text style={styles.linkText}>Aggiorna</Text>
           </Pressable>

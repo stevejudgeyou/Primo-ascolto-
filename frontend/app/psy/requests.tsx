@@ -21,6 +21,8 @@ export type PsyRequest = {
   mode: string | null;
   city: string | null;
   max_budget_eur: number | null;
+  unread: number;
+  unread_risk: boolean;
 };
 
 export default function PsyRequests() {
@@ -111,17 +113,32 @@ function RequestRow({ r, testID }: { r: PsyRequest; testID: string }) {
   return (
     <Pressable
       testID={testID}
-      onPress={() => router.push({ pathname: "/psy/request/[id]", params: { id: r.id } })}
-      style={[own.row, r.priority && r.status === "pending" && own.rowPriority]}
+      onPress={() =>
+        r.status === "accepted"
+          ? router.push({ pathname: "/psy/chat/[id]", params: { id: r.id } })
+          : router.push({ pathname: "/psy/request/[id]", params: { id: r.id } })
+      }
+      style={[own.row, ((r.priority && r.status === "pending") || r.unread_risk) && own.rowPriority]}
       accessibilityRole="button"
     >
       <View style={{ flex: 1, gap: 4 }}>
         <View style={own.rowHead}>
           <Text style={own.alias}>{r.alias}</Text>
-          {r.priority ? (
+          {r.priority && r.status === "pending" ? (
             <View style={own.priority} testID={`${testID}-priority`}>
               <Feather name="alert-triangle" size={12} color={colors.onError} />
               <Text style={own.priorityText}>Priorità</Text>
+            </View>
+          ) : null}
+          {r.unread_risk ? (
+            <View style={own.priority} testID={`${testID}-urgent`}>
+              <Feather name="alert-triangle" size={12} color={colors.onError} />
+              <Text style={own.priorityText}>Messaggio urgente</Text>
+            </View>
+          ) : null}
+          {r.unread ? (
+            <View style={own.unread} testID={`${testID}-unread`}>
+              <Text style={own.unreadText}>{r.unread === 1 ? "1 nuovo" : `${r.unread} nuovi`}</Text>
             </View>
           ) : null}
         </View>
@@ -154,9 +171,11 @@ const useStyles = makeStyles((c) => ({
     backgroundColor: c.surfaceSecondary,
   },
   rowPriority: { borderColor: c.error, borderWidth: 2 },
-  rowHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  rowHead: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
   alias: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
   meta: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
   priority: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: c.error },
+  unread: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: c.brandPrimary },
+  unreadText: { fontFamily: fonts.text, fontSize: fontSize.sm, fontWeight: "700", color: c.onBrandPrimary },
   priorityText: { fontFamily: fonts.text, fontSize: fontSize.sm, fontWeight: "700", color: c.onError },
 }));

@@ -122,6 +122,10 @@ class Match(BaseModel):
     status: Optional[Literal["pending", "accepted", "declined", "expired"]] = None
     expires_at: Optional[str] = None
     responded_at: Optional[str] = None
+    # Step 10: chat
+    identity_shared_at: Optional[str] = None
+    person_read_at: Optional[str] = None
+    psy_read_at: Optional[str] = None
 
 
 REQUEST_HOURS = 48

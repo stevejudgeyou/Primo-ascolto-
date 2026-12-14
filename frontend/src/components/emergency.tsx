@@ -20,12 +20,14 @@ export function EmergencyScreen({
   onStop,
   continueLabel = "Continua il racconto",
   stopLabel = "Interrompi il racconto",
+  note = "Il tuo racconto verrà letto con priorità dallo psicologo.",
 }: {
   visible: boolean;
   onContinue: () => void;
   onStop?: () => void;
   continueLabel?: string;
   stopLabel?: string;
+  note?: string;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -59,7 +61,7 @@ export function EmergencyScreen({
               <Text style={styles.number}>{n.number}</Text>
             </Pressable>
           ))}
-          <Text style={styles.small}>Il tuo racconto verrà letto con priorità dallo psicologo.</Text>
+          <Text style={styles.small}>{note}</Text>
         </ScrollView>
         <View style={styles.footer}>
           <PrimaryButton testID="emergency-continue-button" label={continueLabel} onPress={onContinue} />
