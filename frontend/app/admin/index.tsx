@@ -33,6 +33,8 @@ type Psy = {
   verified_at: string | null;
   active: boolean;
   created_at: string;
+  sponsor_until: string | null;
+  offers_supervision: boolean;
 };
 
 export default function AdminHome() {
@@ -43,6 +45,7 @@ export default function AdminHome() {
   const [tab, setTab] = useState<"pending" | "verified">("pending");
   const [list, setList] = useState<Psy[] | null>(null);
   const [alboUrl, setAlboUrl] = useState("");
+  const [sponsorPrice, setSponsorPrice] = useState(19);
   const [confirm, setConfirm] = useState<{ id: string; action: "verify" | "revoke" } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -59,12 +62,13 @@ export default function AdminHome() {
     () =>
       Promise.all([
         api<Stats>("/admin/stats", { auth: "admin" }),
-        api<{ psychologists: Psy[]; albo_url: string }>(`/admin/psychologists?status=${tab}`, { auth: "admin" }),
+        api<{ psychologists: Psy[]; albo_url: string; sponsor_eur_month: number }>(`/admin/psychologists?status=${tab}`, { auth: "admin" }),
       ])
         .then(([s, l]) => {
           setStats(s);
           setList(l.psychologists);
           setAlboUrl(l.albo_url);
+          setSponsorPrice(l.sponsor_eur_month);
           setError("");
         })
         .catch(onError),
@@ -83,6 +87,19 @@ export default function AdminHome() {
     try {
       await api(`/admin/psychologists/${confirm.id}/${confirm.action}`, { method: "POST", auth: "admin" });
       setConfirm(null);
+      await load();
+    } catch (e) {
+      await onError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Step 13: sponsorizzazione (solo nell'area professionisti, decisione di Stefano)
+  async function sponsor(id: string, on: boolean) {
+    setBusy(true);
+    try {
+      await api(`/admin/psychologists/${id}/${on ? "sponsor" : "unsponsor"}`, { method: "POST", auth: "admin", body: on ? { months: 1 } : undefined });
       await load();
     } catch (e) {
       await onError(e);
@@ -202,6 +219,26 @@ export default function AdminHome() {
                 onPress={() => setConfirm({ id: p.id, action: p.albo_verified ? "revoke" : "verify" })}
               />
             )}
+            {p.albo_verified ? (
+              <View style={own.sponsorBox} testID={`admin-psy-${i}-sponsor-box`}>
+                <Text style={own.meta}>
+                  {p.sponsor_until && new Date(p.sponsor_until) > new Date()
+                    ? `Sponsorizzato fino al ${fmtDate(p.sponsor_until)}`
+                    : "Non sponsorizzato"}
+                  {p.offers_supervision ? "" : " · non offre supervisione, quindi non compare nell'elenco"}
+                </Text>
+                <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                  <Pressable testID={`admin-psy-${i}-sponsor`} disabled={busy} onPress={() => sponsor(p.id, true)} style={own.smallBtn}>
+                    <Text style={own.smallBtnText}>+1 mese ({sponsorPrice} €)</Text>
+                  </Pressable>
+                  {p.sponsor_until ? (
+                    <Pressable testID={`admin-psy-${i}-unsponsor`} disabled={busy} onPress={() => sponsor(p.id, false)} style={own.smallBtn}>
+                      <Text style={own.smallBtnText}>Togli</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            ) : null}
           </View>
         ))}
         <ErrorText testID="admin-error" message={error} />
@@ -247,4 +284,7 @@ const useStyles = makeStyles((c) => ({
   card: { padding: spacing.lg, gap: 4, borderRadius: radius.md, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surfaceSecondary },
   name: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
   meta: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
+  sponsorBox: { gap: spacing.xs, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: c.border },
+  smallBtn: { paddingHorizontal: spacing.md, minHeight: 36, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: c.borderStrong },
+  smallBtnText: { fontFamily: fonts.text, fontSize: fontSize.sm, fontWeight: "600", color: c.onSurface },
 }));

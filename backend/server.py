@@ -44,7 +44,11 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("requester_id", ASCENDING), ("created_at", DESCENDING)], name="requester_created"),
         IndexModel([("supervisor_id", ASCENDING), ("created_at", DESCENDING)], name="supervisor_created"),
     ],
-    "supervision_messages": [IndexModel([("request_id", ASCENDING), ("created_at", ASCENDING)], name="request_created")],
+    "supervision_messages": [
+        IndexModel([("request_id", ASCENDING), ("created_at", ASCENDING)], name="request_created"),
+        IndexModel([("group_id", ASCENDING), ("created_at", ASCENDING)], name="group_created"),
+    ],
+    "supervision_groups": [IndexModel([("status", ASCENDING), ("starts_at", ASCENDING)], name="status_starts")],
     "psychologists": [
         IndexModel([("email", ASCENDING)], name="email_unique", unique=True,
                    partialFilterExpression={"email": {"$type": "string"}}),

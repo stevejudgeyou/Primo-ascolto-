@@ -3,6 +3,9 @@
 - Accesso riservato: l'account admin si crea solo da riga di comando (admin_psy.py crea-admin EMAIL),
   dall'app nessuno può registrarsi come admin.
 - Approva o revoca gli psicologi dopo aver controllato l'Albo.
+- Step 13: attiva la sponsorizzazione (19 €/mese, solo indicata finché non ci sono i pagamenti).
+  Decisione di Stefano: lo sponsorizzato compare solo nell'area professionisti (in cima all'elenco dei
+  supervisori, con l'etichetta). Mai nello smistamento IA delle persone, mai nell'emergenza.
 - Vede i numeri dell'app e gli avvisi per le priorità rimaste senza risposta.
   Per privacy non vede racconti, chat né dati delle persone.
 """
@@ -18,10 +21,15 @@ from pydantic import BaseModel, Field
 
 from psy import LOCK_MINUTES, MAX_FAILED_LOGINS, _DUMMY_HASH, check_password, norm_email
 from story import Session, is_priority, request_status
+from supervision import SPONSOR_EUR_MONTH
 
 ADMIN_TOKEN_HOURS = 12
 ALERT_HOURS = 12
 ALBO_URL = "https://www.psy.it/"
+
+
+class SponsorIn(BaseModel):
+    months: int = Field(ge=1, le=12)
 
 
 class LoginIn(BaseModel):
@@ -49,6 +57,8 @@ def psy_admin_view(d: dict) -> dict:
         "verified_at": d.get("verified_at"),
         "active": d.get("active", True),
         "created_at": d.get("created_at"),
+        "sponsor_until": d.get("sponsor_until"),
+        "offers_supervision": bool((d.get("supervision") or {}).get("active")),
     }
 
 
@@ -101,7 +111,7 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
     ):
         q = {"demo": False, "albo_verified": status == "verified"}
         items = [psy_admin_view(d) async for d in db.psychologists.find(q).sort("created_at", 1)]
-        return {"psychologists": items, "albo_url": ALBO_URL}
+        return {"psychologists": items, "albo_url": ALBO_URL, "sponsor_eur_month": SPONSOR_EUR_MONTH}
 
     async def set_verified(psy_id: str, verified: bool) -> dict:
         if not ObjectId.is_valid(psy_id):
@@ -121,6 +131,33 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
     @router.post("/psychologists/{psy_id}/revoke")
     async def revoke(psy_id: str, admin: Annotated[dict, Depends(current_admin)]):
         return await set_verified(psy_id, False)
+
+    @router.post("/psychologists/{psy_id}/sponsor")
+    async def sponsor(psy_id: str, data: SponsorIn, admin: Annotated[dict, Depends(current_admin)]):
+        """Attiva o allunga la sponsorizzazione: i mesi si sommano alla scadenza attuale, se è nel futuro."""
+        d = await db.psychologists.find_one({"_id": ObjectId(psy_id), "demo": False}) if ObjectId.is_valid(psy_id) else None
+        if not d:
+            raise HTTPException(404, "Psicologo non trovato")
+        if not d.get("albo_verified"):
+            raise HTTPException(409, "Si può sponsorizzare solo un profilo verificato")
+        cur = d.get("sponsor_until")
+        start = max(now(), datetime.fromisoformat(cur)) if cur else now()
+        until = (start + timedelta(days=30 * data.months)).isoformat()
+        res = await db.psychologists.find_one_and_update(
+            {"_id": d["_id"]}, {"$set": {"sponsor_until": until}}, return_document=True
+        )
+        return psy_admin_view(res)
+
+    @router.post("/psychologists/{psy_id}/unsponsor")
+    async def unsponsor(psy_id: str, admin: Annotated[dict, Depends(current_admin)]):
+        res = None
+        if ObjectId.is_valid(psy_id):
+            res = await db.psychologists.find_one_and_update(
+                {"_id": ObjectId(psy_id), "demo": False}, {"$set": {"sponsor_until": None}}, return_document=True
+            )
+        if not res:
+            raise HTTPException(404, "Psicologo non trovato")
+        return psy_admin_view(res)
 
     @router.get("/stats")
     async def stats(admin: Annotated[dict, Depends(current_admin)]):

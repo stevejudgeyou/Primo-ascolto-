@@ -5,7 +5,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
-export type ChatMessage = { id: string; sender: "person" | "psy"; text: string; created_at: string; risk: boolean };
+export type ChatMessage = { id: string; sender: "person" | "psy"; text: string; created_at: string; risk: boolean; author?: string };
 export const CHAT_POLL_MS = 10_000;
 export const MAX_MESSAGE = 2000;
 
@@ -30,6 +30,7 @@ export function Bubbles({ messages, me, empty }: { messages: ChatMessage[]; me: 
                 <Text style={styles.riskText}>Possibile pericolo: alla persona sono stati mostrati i numeri di emergenza.</Text>
               </View>
             ) : null}
+            {m.author && !mine ? <Text style={styles.author}>{m.author}</Text> : null}
             <Text style={[styles.text, mine && styles.textMine]}>{m.text}</Text>
             <Text style={[styles.time, mine && styles.timeMine]}>{time(m.created_at)}</Text>
           </View>
@@ -115,4 +116,5 @@ const useStyles = makeStyles((c) => ({
     color: c.onSurface,
   },
   send: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: c.brandPrimary },
+  author: { fontFamily: fonts.text, fontSize: fontSize.sm, fontWeight: "700", color: c.brandPrimary },
 }));
