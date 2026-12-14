@@ -27,6 +27,8 @@ propone lo psicologo. Specifica di prodotto e PRD: vedi `docs/`.
 | 10 | Chat persona-psicologo: "I miei dati" cifrati e condivisi con il primo messaggio, controllo del pericolo sui messaggi | fatto |
 | 11 | Pannello admin: accesso creato solo da comando, approva/revoca psicologi, numeri e avvisi senza contenuti | fatto |
 | 12 | Conservazione e cancellazione: audio cancellato alla conferma del testo, tutto cancellato se nessuno accetta entro 30 giorni (avviso in app), "Cancella il mio account" per persona e psicologo, controllo ogni notte alle 3 (`backend/retention.py`) | fatto |
+| 13a | Supervisione tra colleghi verificati: "Offro supervisione", elenco per tema, richiesta senza dati del paziente (codici fiscali, email e telefoni bloccati), 48 ore, chat cifrata; quota di 20 € solo indicata finché non ci sono i pagamenti (`backend/supervision.py`) | fatto |
+| 13b | Supervisione di gruppo (6 € a partecipante, da confermare) e sponsorizzazione (19 €/mese, da confermare) | da fare |
 
 ## Provarla sul computer
 

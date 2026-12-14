@@ -74,6 +74,10 @@ export default function PsyRequests() {
           <Feather name="user" size={18} color={colors.brandPrimary} />
           <Text style={own.profileText}>Il mio profilo</Text>
         </Pressable>
+        <Pressable testID="psy-requests-supervision-link" onPress={() => router.push("/psy/supervision")} style={own.profileLink}>
+          <Feather name="users" size={18} color={colors.brandPrimary} />
+          <Text style={own.profileText}>Supervisione tra colleghi</Text>
+        </Pressable>
 
         {!items ? (
           error ? <ErrorText testID="psy-requests-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />

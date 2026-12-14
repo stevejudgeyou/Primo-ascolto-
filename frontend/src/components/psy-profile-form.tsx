@@ -202,7 +202,7 @@ export function Field({ label, children }: { label: string; children: React.Reac
   );
 }
 
-function Chips({
+export function Chips({
   items,
   isOn,
   onPress,

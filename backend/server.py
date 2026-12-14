@@ -25,6 +25,7 @@ from chat import build_router as build_chat_router
 from psy import build_router as build_psy_router, psy_auth
 from retention import delete_person, job_enabled, nightly
 from story import build_router as build_story_router
+from supervision import build_router as build_supervision_router
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
@@ -39,6 +40,11 @@ INDEXES: dict[str, list[IndexModel]] = {
     "persons": [IndexModel([("created_at", ASCENDING)], name="created_at")],
     "admins": [IndexModel([("email", ASCENDING)], name="email_unique", unique=True)],
     "messages": [IndexModel([("session_id", ASCENDING), ("created_at", ASCENDING)], name="session_created")],
+    "supervision_requests": [
+        IndexModel([("requester_id", ASCENDING), ("created_at", DESCENDING)], name="requester_created"),
+        IndexModel([("supervisor_id", ASCENDING), ("created_at", DESCENDING)], name="supervisor_created"),
+    ],
+    "supervision_messages": [IndexModel([("request_id", ASCENDING), ("created_at", ASCENDING)], name="request_created")],
     "psychologists": [
         IndexModel([("email", ASCENDING)], name="email_unique", unique=True,
                    partialFilterExpression={"email": {"$type": "string"}}),
@@ -226,6 +232,7 @@ api.include_router(build_story_router(db, current_person))
 api.include_router(build_psy_router(db, JWT_SECRET, JWT_ALG))
 api.include_router(build_admin_router(db, JWT_SECRET, JWT_ALG))
 api.include_router(build_chat_router(db, current_person, psy_auth(db, JWT_SECRET, JWT_ALG)))
+api.include_router(build_supervision_router(db, psy_auth(db, JWT_SECRET, JWT_ALG)))
 app.include_router(api)
 
 app.add_middleware(
