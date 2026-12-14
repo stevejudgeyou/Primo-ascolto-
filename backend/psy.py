@@ -8,13 +8,19 @@
 Step 9: le richieste. Lo psicologo verificato vede solo i racconti di chi l'ha scelto, finché la richiesta
 è in attesa o accettata: il racconto riletto (senza le parti tolte) e la sintesi dell'IA con le citazioni.
 Accetta o rifiuta entro 48 ore; poi la persona può scegliere un'altra opzione.
+
+Password dimenticata: un link via email (Brevo, vedi mailer.py) valido 1 ora e usabile una volta sola.
+La risposta è sempre la stessa, così nessuno può scoprire quali email sono registrate.
+Dopo il cambio, gli accessi aperti prima smettono di valere.
 """
 import asyncio
 import base64
 import hashlib
 import hmac
+import logging
 import os
 import re
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, List, Literal, Optional
 
@@ -26,6 +32,7 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 from analysis import THEMES
+from mailer import EmailError, send_email
 from retention import delete_psychologist
 from story import Session, is_priority, request_status
 
@@ -102,6 +109,23 @@ class ProfileUpdate(BaseModel):
     fee_eur: Optional[int] = Field(default=None, ge=0, le=1000)
     bio: Optional[str] = Field(default=None, max_length=600)
     active: Optional[bool] = None
+
+
+class ForgotIn(BaseModel):
+    email: str = Field(max_length=120)
+
+
+class ResetIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    new: str = Field(min_length=MIN_PASSWORD, max_length=200)
+
+
+RESET_MINUTES = 60
+RESET_COOLDOWN_SECONDS = 120
+
+
+def token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 class DeclineIn(BaseModel):
@@ -182,6 +206,9 @@ def psy_auth(db, jwt_secret: str, jwt_alg: str):
             if payload.get("role") != "psy":
                 raise ValueError
             doc = await db.psychologists.find_one({"_id": ObjectId(payload["sub"]), "demo": False})
+            # Dopo "Password dimenticata" valgono solo gli accessi fatti dopo il cambio
+            if doc and payload.get("pv", 0) != doc.get("password_version", 0):
+                doc = None
         except Exception:
             doc = None
         if not doc:
@@ -194,10 +221,10 @@ def psy_auth(db, jwt_secret: str, jwt_alg: str):
 def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
     router = APIRouter(prefix="/psy")
 
-    def token_for(psy_id: str) -> str:
+    def token_for(psy_id: str, version: int = 0) -> str:
         now = datetime.now(timezone.utc)
         return jwt.encode(
-            {"sub": psy_id, "role": "psy", "iat": now, "exp": now + timedelta(days=PSY_TOKEN_DAYS)},
+            {"sub": psy_id, "role": "psy", "pv": version, "iat": now, "exp": now + timedelta(days=PSY_TOKEN_DAYS)},
             jwt_secret,
             algorithm=jwt_alg,
         )
@@ -255,7 +282,57 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
             await db.psychologists.update_one({"_id": doc["_id"]}, {"$set": update})
             raise wrong
         await db.psychologists.update_one({"_id": doc["_id"]}, {"$set": {"failed_logins": 0, "locked_until": None}})
-        return {"token": token_for(str(doc["_id"])), "psychologist": psy_public(doc)}
+        return {"token": token_for(str(doc["_id"]), doc.get("password_version", 0)), "psychologist": psy_public(doc)}
+
+    @router.post("/password/forgot")
+    async def forgot(data: ForgotIn):
+        ok = {"ok": True, "message": "Se l'email è registrata, ti abbiamo inviato un link per scegliere una nuova password."}
+        doc = await db.psychologists.find_one({"email": norm_email(data.email), "demo": False})
+        if not doc:
+            return ok
+        now = datetime.now(timezone.utc)
+        last = (doc.get("reset") or {}).get("requested_at")
+        if last and (now - datetime.fromisoformat(last)).total_seconds() < RESET_COOLDOWN_SECONDS:
+            return ok  # niente raffiche di email
+        token = secrets.token_urlsafe(32)
+        await db.psychologists.update_one(
+            {"_id": doc["_id"]},
+            {"$set": {"reset": {
+                "hash": token_hash(token),
+                "requested_at": now.isoformat(),
+                "expires_at": (now + timedelta(minutes=RESET_MINUTES)).isoformat(),
+            }}},
+        )
+        link = f"{os.environ.get('APP_URL', 'http://localhost:8081').rstrip('/')}/psy/reset?token={token}"
+        text = (
+            f"Ciao {doc['name']},\n\n"
+            "hai chiesto di scegliere una nuova password per Primo Ascolto. Apri questo link entro un'ora:\n\n"
+            f"{link}\n\n"
+            "Se non hai chiesto tu il cambio, ignora questa email: la tua password resta quella di prima.\n\nPrimo Ascolto"
+        )
+        try:
+            await send_email(db, doc["email"], "Primo Ascolto: nuova password", text)
+        except EmailError as exc:
+            logging.getLogger(__name__).error("Email di recupero non inviata: %s", exc)
+            raise HTTPException(503, "Non siamo riusciti a inviare l'email. Riprova tra qualche minuto.")
+        return ok
+
+    @router.post("/password/reset")
+    async def reset(data: ResetIn):
+        now = datetime.now(timezone.utc)
+        doc = await db.psychologists.find_one({"reset.hash": token_hash(data.token), "demo": False})
+        if not doc or datetime.fromisoformat(doc["reset"]["expires_at"]) <= now:
+            raise HTTPException(400, "Il link non è valido o è scaduto. Chiedine uno nuovo.")
+        new_hash = await asyncio.to_thread(hash_password, data.new)
+        res = await db.psychologists.update_one(
+            {"_id": doc["_id"], "reset.hash": doc["reset"]["hash"]},
+            {"$set": {"password_hash": new_hash, "reset": None, "failed_logins": 0, "locked_until": None,
+                      "password_reset_at": now.isoformat()},
+             "$inc": {"password_version": 1}},
+        )
+        if res.modified_count != 1:
+            raise HTTPException(400, "Il link non è valido o è scaduto. Chiedine uno nuovo.")
+        return {"ok": True}
 
     @router.get("/me")
     async def me(psy: Annotated[dict, Depends(current_psy)]):
