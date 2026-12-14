@@ -18,6 +18,7 @@ from starlette.middleware.cors import CORSMiddleware
 from consent_text import CONSENT_TEXT, CONSENT_VERSION
 from matching import seed_demo, seed_demo_enabled
 from models import Consent, Person, Signature
+from admin import build_router as build_admin_router
 from chat import build_router as build_chat_router
 from psy import build_router as build_psy_router, psy_auth
 from story import build_router as build_story_router
@@ -33,6 +34,7 @@ PERSON_TOKEN_DAYS = 30
 
 INDEXES: dict[str, list[IndexModel]] = {
     "persons": [IndexModel([("created_at", ASCENDING)], name="created_at")],
+    "admins": [IndexModel([("email", ASCENDING)], name="email_unique", unique=True)],
     "messages": [IndexModel([("session_id", ASCENDING), ("created_at", ASCENDING)], name="session_created")],
     "psychologists": [
         IndexModel([("email", ASCENDING)], name="email_unique", unique=True,
@@ -195,6 +197,7 @@ async def sign_consent(data: ConsentIn, person: Annotated[Person, Depends(curren
 
 api.include_router(build_story_router(db, current_person))
 api.include_router(build_psy_router(db, JWT_SECRET, JWT_ALG))
+api.include_router(build_admin_router(db, JWT_SECRET, JWT_ALG))
 api.include_router(build_chat_router(db, current_person, psy_auth(db, JWT_SECRET, JWT_ALG)))
 app.include_router(api)
 

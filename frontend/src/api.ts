@@ -25,6 +25,18 @@ export async function setPsyToken(token: string | null) {
   else await storage.secureSet(PSY_TOKEN_KEY, token);
 }
 
+// Step 11: accesso al pannello di Stefano
+export const ADMIN_TOKEN_KEY = "admin_token";
+
+export async function getAdminToken(): Promise<string | null> {
+  return storage.secureGet(ADMIN_TOKEN_KEY, null);
+}
+
+export async function setAdminToken(token: string | null) {
+  if (token === null) await storage.secureRemove(ADMIN_TOKEN_KEY);
+  else await storage.secureSet(ADMIN_TOKEN_KEY, token);
+}
+
 export class ApiError extends Error {
   constructor(message: string, public status: number) {
     super(message);
@@ -33,11 +45,12 @@ export class ApiError extends Error {
 
 export async function api<T = any>(
   path: string,
-  options: { method?: string; body?: unknown; auth?: boolean | "psy" } = {},
+  options: { method?: string; body?: unknown; auth?: boolean | "psy" | "admin" } = {},
 ): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (options.auth) {
-    const token = options.auth === "psy" ? await getPsyToken() : await getPersonToken();
+    const token =
+      options.auth === "psy" ? await getPsyToken() : options.auth === "admin" ? await getAdminToken() : await getPersonToken();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
   const res = await fetch(`${BASE}${path}`, {

@@ -4,9 +4,11 @@ Uso (dalla cartella backend):
   .venv/bin/python admin_psy.py lista              # profili in verifica
   .venv/bin/python admin_psy.py approva EMAIL      # dopo aver controllato l'Albo
   .venv/bin/python admin_psy.py revoca EMAIL       # toglie la verifica: non viene più proposto
+  .venv/bin/python admin_psy.py crea-admin EMAIL   # crea (o reimposta) l'accesso al pannello: chiede la password
 
 Prima di approvare: cerca nome e numero sull'Albo dell'Ordine regionale indicato.
 """
+import getpass
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,6 +41,25 @@ def main(argv):
             print(f"Nessuno psicologo con email {email}")
             return 1
         print(("Approvato: " if verified else "Verifica revocata: ") + email)
+        return 0
+    if cmd == "crea-admin" and len(argv) == 3:
+        from psy import hash_password, norm_email  # noqa: E402
+
+        email = norm_email(argv[2])
+        password = os.environ.get("ADMIN_PASSWORD") or getpass.getpass("Password (almeno 12 caratteri): ")
+        if len(password) < 12:
+            print("Password troppo corta: almeno 12 caratteri.")
+            return 1
+        if not os.environ.get("ADMIN_PASSWORD") and getpass.getpass("Ripeti la password: ") != password:
+            print("Le password non coincidono.")
+            return 1
+        db.admins.update_one(
+            {"email": email},
+            {"$set": {"email": email, "password_hash": hash_password(password), "failed_logins": 0, "locked_until": None},
+             "$setOnInsert": {"created_at": datetime.now(timezone.utc).isoformat()}},
+            upsert=True,
+        )
+        print(f"Accesso al pannello pronto per {email}")
         return 0
     print(__doc__)
     return 2
