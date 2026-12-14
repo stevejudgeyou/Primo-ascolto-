@@ -25,7 +25,8 @@ propone lo psicologo. Specifica di prodotto e PRD: vedi `docs/`.
 | 8 | Area psicologi: registrazione, accesso, profilo in verifica fino al controllo dell'Albo (`backend/admin_psy.py`) | fatto |
 | 9 | Invio del racconto allo psicologo: richieste con priorità, lettura del racconto riletto e della sintesi, accetta/rifiuta, 48 ore, nuova scelta | fatto |
 | 10 | Chat persona-psicologo: "I miei dati" cifrati e condivisi con il primo messaggio, controllo del pericolo sui messaggi | fatto |
-| 11-12 | Admin, cancellazione | da fare |
+| 11 | Pannello admin: accesso creato solo da comando, approva/revoca psicologi, numeri e avvisi senza contenuti | fatto |
+| 12 | Conservazione e cancellazione dei dati | da fare |
 
 ## Provarla sul computer
 

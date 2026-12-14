@@ -1,0 +1,110 @@
+# Step 11: il pannello di Stefano
+import os
+from datetime import datetime, timedelta, timezone
+
+import requests
+from bson import ObjectId
+from pymongo import MongoClient
+
+import admin_psy
+from conftest import API
+from test_chat import IDENTITY, accepted_pair
+from test_psy import auth, register
+from test_requests import pause, story_to, verified_psy
+from test_story_api import new_person
+
+ADMIN_EMAIL, ADMIN_PW = "test_admin@example.com", "password-admin-di-prova"
+db = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
+
+
+def admin():
+    os.environ["ADMIN_PASSWORD"] = ADMIN_PW
+    try:
+        assert admin_psy.main(["x", "crea-admin", ADMIN_EMAIL]) == 0
+    finally:
+        del os.environ["ADMIN_PASSWORD"]
+    r = requests.post(f"{API}/admin/login", json={"email": ADMIN_EMAIL.upper(), "password": ADMIN_PW})
+    assert r.status_code == 200, r.text
+    return auth(r.json()["token"])
+
+
+def hours_ago(h):
+    return (datetime.now(timezone.utc) - timedelta(hours=h)).isoformat()
+
+
+class TestAdminAccess:
+    def test_login_and_other_tokens_refused(self):
+        a = admin()
+        assert requests.get(f"{API}/admin/stats", headers=a).status_code == 200
+        assert requests.post(f"{API}/admin/login", json={"email": ADMIN_EMAIL, "password": "sbagliata!!"}).status_code == 401
+        assert requests.get(f"{API}/admin/stats").status_code == 401
+        assert requests.get(f"{API}/admin/stats", headers=new_person("TEST_NotAdmin")).status_code == 401
+        r, _ = register()
+        assert requests.get(f"{API}/admin/stats", headers=auth(r.json()["token"])).status_code == 401
+        # l'admin non è uno psicologo né una persona
+        assert requests.get(f"{API}/psy/me", headers=a).status_code == 401
+        assert requests.get(f"{API}/persons/me", headers=a).status_code == 401
+        # nessuna registrazione admin dall'app
+        assert requests.post(f"{API}/admin/register", json={"email": "x@example.com", "password": "x" * 12}).status_code in (404, 405)
+
+
+class TestAdminPsychologists:
+    def test_pending_verify_revoke(self):
+        a = admin()
+        r, email = register()
+        pid = r.json()["psychologist"]["id"]
+        lst = requests.get(f"{API}/admin/psychologists", headers=a).json()
+        mine = [p for p in lst["psychologists"] if p["id"] == pid]
+        assert mine and mine[0]["albo_number"] == "12345" and mine[0]["albo_region"] == "Emilia-Romagna" and lst["albo_url"]
+        assert "password_hash" not in mine[0]
+        d = requests.post(f"{API}/admin/psychologists/{pid}/verify", headers=a).json()
+        assert d["albo_verified"] is True and d["verified_at"]
+        assert any(p["id"] == pid for p in requests.get(f"{API}/admin/psychologists?status=verified", headers=a).json()["psychologists"])
+        assert requests.get(f"{API}/psy/me", headers=auth(r.json()["token"])).json()["albo_verified"] is True
+        d = requests.post(f"{API}/admin/psychologists/{pid}/revoke", headers=a).json()
+        assert d["albo_verified"] is False
+        assert requests.post(f"{API}/admin/psychologists/demo-01/verify", headers=a).status_code == 404
+        requests.patch(f"{API}/psy/me", json={"active": False}, headers=auth(r.json()["token"]))
+
+
+class TestAdminStats:
+    def test_counts_and_no_personal_data(self):
+        a = admin()
+        s = requests.get(f"{API}/admin/stats", headers=a).json()
+        for k in ("persons", "stories", "requests", "psychologists", "alerts"):
+            assert k in s
+        assert set(s["requests"]) == {"pending", "accepted", "declined", "expired"}
+        text = str(s)
+        assert "TEST_" not in text and "Rossi" not in text  # niente alias né dati delle persone
+
+    def test_alert_priority_request_without_answer(self):
+        a = admin()
+        ph, pid = verified_psy()
+        try:
+            _, sid, _ = story_to(pid, parts=("Mi sento confuso su chi sono.", "A volte penso di farla finita."), exclude=None)
+            name = requests.get(f"{API}/psy/me", headers=ph).json()["name"]
+            db.sessions.update_one({"_id": ObjectId(sid)}, {"$set": {"match.chosen_at": hours_ago(13)}})
+            alerts = requests.get(f"{API}/admin/stats", headers=a).json()["alerts"]
+            mine = [x for x in alerts if x["kind"] == "priority_request" and x["hours"] == 13 and x["psychologist"] == name]
+            assert mine
+            requests.post(f"{API}/psy/requests/{sid}/accept", headers=ph)
+            alerts = requests.get(f"{API}/admin/stats", headers=a).json()["alerts"]
+            assert not [x for x in alerts if x["kind"] == "priority_request" and x["since"] == mine[0]["since"]]
+        finally:
+            pause(ph)
+
+    def test_alert_urgent_message_unread(self):
+        a = admin()
+        ph, h, sid = accepted_pair()
+        try:
+            requests.put(f"{API}/persons/me/identity", json=IDENTITY, headers=h)
+            requests.post(f"{API}/sessions/{sid}/chat", json={"text": "Penso di farla finita.", "share_identity": True}, headers=h)
+            old = hours_ago(14)
+            db.messages.update_one({"session_id": sid, "sender": "person"}, {"$set": {"created_at": old}})
+            alerts = requests.get(f"{API}/admin/stats", headers=a).json()["alerts"]
+            assert any(x["kind"] == "urgent_message" and x["since"] == old for x in alerts)
+            requests.get(f"{API}/psy/requests/{sid}/chat", headers=ph)  # lo psicologo legge
+            alerts = requests.get(f"{API}/admin/stats", headers=a).json()["alerts"]
+            assert not any(x["kind"] == "urgent_message" and x["since"] == old for x in alerts)
+        finally:
+            pause(ph)
