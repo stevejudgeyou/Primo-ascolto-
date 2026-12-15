@@ -18,6 +18,7 @@ import {
 } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { forgetPush } from "@/src/notifications";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 type Me = { email: string; albo_verified: boolean; active: boolean; name: string };
@@ -40,6 +41,7 @@ export default function PsyProfileScreen() {
   const [deleteError, setDeleteError] = useState("");
 
   async function logout() {
+    await forgetPush("psy"); // questo telefono non riceve più gli avvisi dell'account
     await setPsyToken(null);
     router.replace("/psy/login");
   }

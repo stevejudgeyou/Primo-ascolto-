@@ -20,7 +20,9 @@
         "backgroundColor": "#F9F8F6"
       },
       "package": "it.primoascolto.app",
-      "permissions": ["android.permission.RECORD_AUDIO"]
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -47,6 +49,12 @@
         "expo-audio",
         {
           "microphonePermission": "Registra il tuo racconto per lo psicologo"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#4A5D4E"
         }
       ]
     ],

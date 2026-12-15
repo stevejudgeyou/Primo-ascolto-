@@ -1,0 +1,33 @@
+# Notifiche sul telefono
+
+## Cosa fanno
+
+| Chi riceve | Quando | Testo (sempre lo stesso) |
+|---|---|---|
+| Psicologo | arriva una nuova richiesta | "Hai una nuova richiesta. Apri l'app per leggerla." |
+| Psicologo | la persona scrive in chat | "Hai un nuovo messaggio. Apri l'app per leggerlo." |
+| Psicologo | il messaggio fa scattare il controllo del pericolo | "Hai un messaggio segnato come urgente. Aprilo appena puoi." |
+| Persona | lo psicologo accetta o rifiuta la richiesta | "Hai un aggiornamento. Apri l'app per vederlo." |
+| Persona | lo psicologo scrive in chat | "Hai un nuovo messaggio. Apri l'app per leggerlo." |
+
+Regole di riservatezza:
+- Mai il testo del racconto o dei messaggi, mai nomi. I testi sono fissi in `backend/push.py`.
+- Per la persona non si nomina nemmeno lo psicologo: lo schermo bloccato può vederlo chiunque.
+  Anche il rifiuto ha lo stesso testo neutro dell'accettazione.
+- Su Android lo schermo bloccato mostra solo il nome dell'app, non il testo dell'avviso.
+- Il permesso si chiede solo quando la persona tocca "Attiva gli avvisi", mai all'improvviso.
+- Toccando l'avviso si apre la schermata giusta; l'avviso non contiene codici della persona o della richiesta.
+- Il telefono si scollega all'uscita dall'account e quando l'account viene cancellato.
+  Se sullo stesso telefono si entra con un altro account, il vecchio account non gli manda più avvisi.
+
+Il servizio di Expo (azienda statunitense) riceve solo il codice del telefono e il testo generico:
+va citato nell'informativa privacy tra i fornitori.
+
+## Cosa serve per farle funzionare davvero
+
+1. **Account Expo** (gratis): su expo.dev, poi nella cartella `frontend` `npx eas-cli init`.
+   Questo aggiunge il codice del progetto in `app.json` (`extra.eas.projectId`). Senza, l'app non mostra l'invito.
+2. **Android**: un progetto Firebase (gratis) e la sua chiave caricata su expo.dev (guida "FCM credentials").
+3. **iPhone**: serve l'account Apple Developer, **99 $ l'anno**. È una spesa: chiedere a Stefano prima.
+4. Nel server: `PUSH_PROVIDER=expo` (in prova resta `fake`, che salva gli avvisi nella collezione `fake_push`).
+5. Le notifiche non funzionano in Expo Go né sul web: serve una "development build" (`eas build`, piano gratuito).
