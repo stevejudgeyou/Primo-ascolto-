@@ -56,7 +56,7 @@ async def delete_psychologist(db, psy_id: str) -> int:
     """Cancella l'account dello psicologo.
 
     Le richieste in attesa o accettate si chiudono ("ended"): la persona può scegliere un altro
-    professionista. I messaggi della chat con questo psicologo si cancellano.
+    professionista. I messaggi della chat e il consenso informato con questo psicologo si cancellano.
     """
     ts = now().isoformat()
     closed = 0
@@ -65,7 +65,11 @@ async def delete_psychologist(db, psy_id: str) -> int:
         if request_status(s.match) in ("pending", "accepted"):
             await db.sessions.update_one(
                 {"_id": doc["_id"], "match.chosen_id": psy_id},
-                {"$set": {"match.status": "ended", "match.ended_at": ts}, "$addToSet": {"tried_ids": psy_id}},
+                {
+                    "$set": {"match.status": "ended", "match.ended_at": ts},
+                    "$addToSet": {"tried_ids": psy_id},
+                    "$unset": {"clinical_consent": ""},
+                },
             )
             closed += 1
     await db.messages.delete_many({"psy_id": psy_id})
