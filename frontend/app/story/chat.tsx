@@ -8,6 +8,7 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
 import { api } from "@/src/api";
 import { Bubbles, CHAT_POLL_MS, ChatMessage, Composer } from "@/src/components/chat";
+import { ClinicalConsentStatus } from "@/src/components/clinical-consent";
 import { EmergencyScreen } from "@/src/components/emergency";
 import { EmergencyNote, ErrorText, Footer, TopBar } from "@/src/components/ui";
 import { StorySession } from "@/src/story";
@@ -25,6 +26,7 @@ export default function PersonChat() {
   const [busy, setBusy] = useState(false);
   const [emergency, setEmergency] = useState(false);
   const [error, setError] = useState("");
+  const [ccStatus, setCcStatus] = useState<ClinicalConsentStatus>("none");
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const load = useCallback(async () => {
@@ -35,6 +37,7 @@ export default function PersonChat() {
     }
     setSid(s.id);
     setChat(await api<Chat>(`/sessions/${s.id}/chat`, { auth: true }));
+    setCcStatus((await api<{ status: ClinicalConsentStatus }>(`/sessions/${s.id}/clinical-consent`, { auth: true })).status);
   }, []);
 
   // Si ricarica tornando qui (anche dopo "I miei dati") e ogni 10 secondi
@@ -86,6 +89,17 @@ export default function PersonChat() {
       <View style={styles.head}>
         <Text style={styles.title}>{chat.psychologist_name}</Text>
         <EmergencyNote testID="chat-emergency-112" />
+        {ccStatus !== "none" ? (
+          <Pressable testID="chat-cc-banner" onPress={() => router.push("/story/clinical-consent")} style={[styles.cc, ccStatus === "to_sign" && styles.ccTodo]}>
+            <Feather name="file-text" size={18} color={colors.onSurface} />
+            <Text style={styles.ccText}>
+              {ccStatus === "to_sign"
+                ? `${chat.psychologist_name} ti ha mandato il consenso informato: leggilo e firmalo`
+                : "Consenso informato firmato: rileggilo o scarica la copia"}
+            </Text>
+            <Feather name="chevron-right" size={18} color={colors.brandPrimary} />
+          </Pressable>
+        ) : null}
       </View>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -143,6 +157,9 @@ const useStyles = makeStyles((c) => ({
   center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
   head: { paddingHorizontal: spacing.xl, gap: spacing.sm, paddingBottom: spacing.sm },
   title: { fontFamily: fonts.display, fontSize: 24, lineHeight: 32, color: c.onSurface },
+  cc: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border },
+  ccTodo: { backgroundColor: c.brandTertiary, borderColor: c.brandTertiary },
+  ccText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
   content: { paddingHorizontal: spacing.xl, paddingVertical: spacing.lg, flexGrow: 1, justifyContent: "flex-end" },
   box: { padding: spacing.lg, borderRadius: radius.md, backgroundColor: c.surfaceTertiary, gap: spacing.sm },
   boxText: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },

@@ -148,6 +148,9 @@ export default function PsyProfileScreen() {
           </Text>
         ) : null}
         <ErrorText testID="psy-profile-error" message={error} />
+        <Pressable testID="psy-profile-studio-link" onPress={() => router.push("/psy/studio")} style={styles.link}>
+          <Text style={styles.linkText}>Dati dello studio per il consenso informato</Text>
+        </Pressable>
         <Pressable testID="psy-profile-requests-link" onPress={() => (router.canGoBack() ? router.back() : router.replace("/psy/requests"))} style={styles.link}>
           <Text style={styles.linkText}>Vai alle richieste</Text>
         </Pressable>
