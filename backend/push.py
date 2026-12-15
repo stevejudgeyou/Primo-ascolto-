@@ -86,8 +86,9 @@ async def remove_token(db, kind: str, user_id: str, token: str) -> None:
 
 
 async def _drop_dead(db, tokens: Iterable[str]) -> None:
+    tokens = list(tokens)
     for coll in COLLECTION.values():
-        await db[coll].update_many({}, {"$pull": {"push_tokens": {"$in": list(tokens)}}})
+        await db[coll].update_many({"push_tokens": {"$in": tokens}}, {"$pull": {"push_tokens": {"$in": tokens}}})
 
 
 async def _send(db, tokens: List[str], notice: str) -> None:
