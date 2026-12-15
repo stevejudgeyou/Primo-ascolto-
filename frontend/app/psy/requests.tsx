@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
 import { ApiError, api, setPsyToken } from "@/src/api";
+import { NotifyCard } from "@/src/components/notify-card";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { ErrorText, TopBar } from "@/src/components/ui";
 import { fmtDate } from "@/src/story";
@@ -78,6 +79,7 @@ export default function PsyRequests() {
           <Feather name="users" size={18} color={colors.brandPrimary} />
           <Text style={own.profileText}>Supervisione tra colleghi</Text>
         </Pressable>
+        {!pendingProfile ? <NotifyCard kind="psy" testID="psy-requests-notify" /> : null}
 
         {!items ? (
           error ? <ErrorText testID="psy-requests-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />

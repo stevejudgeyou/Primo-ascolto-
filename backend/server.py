@@ -24,7 +24,9 @@ from matching import seed_demo, seed_demo_enabled
 from models import Consent, Person, Signature
 from admin import build_router as build_admin_router
 from chat import build_router as build_chat_router
+from clinical_consent import build_router as build_clinical_consent_router
 from psy import build_router as build_psy_router, psy_auth
+from push import remove_token, save_token, valid_token
 from retention import delete_person, job_enabled, nightly
 from story import build_router as build_story_router
 from supervision import build_router as build_supervision_router
@@ -84,6 +86,10 @@ class PersonCreate(BaseModel):
 
 class DeleteIn(BaseModel):
     confirm: bool
+
+
+class PushTokenIn(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
 
 
 class ConsentIn(BaseModel):
@@ -210,6 +216,21 @@ async def delete_me(data: DeleteIn, person: Annotated[Person, Depends(current_pe
     return {"ok": True}
 
 
+@api.put("/persons/me/push-token")
+async def put_push_token(data: PushTokenIn, person: Annotated[Person, Depends(current_person)]):
+    """Notifiche sul telefono: l'app manda il codice del telefono dopo che la persona ha detto sì."""
+    if not valid_token(data.token):
+        raise HTTPException(400, "Codice notifiche non valido")
+    await save_token(db, "person", person.id, data.token)
+    return {"ok": True}
+
+
+@api.post("/persons/me/push-token/remove")
+async def remove_push_token(data: PushTokenIn, person: Annotated[Person, Depends(current_person)]):
+    await remove_token(db, "person", person.id, data.token)
+    return {"ok": True}
+
+
 @api.post("/persons/me/consent")
 async def sign_consent(data: ConsentIn, person: Annotated[Person, Depends(current_person)]):
     if data.version != CONSENT_VERSION:
@@ -241,6 +262,7 @@ api.include_router(build_psy_router(db, JWT_SECRET, JWT_ALG))
 api.include_router(build_admin_router(db, JWT_SECRET, JWT_ALG))
 api.include_router(build_chat_router(db, current_person, psy_auth(db, JWT_SECRET, JWT_ALG)))
 api.include_router(build_supervision_router(db, psy_auth(db, JWT_SECRET, JWT_ALG)))
+api.include_router(build_clinical_consent_router(db, current_person, psy_auth(db, JWT_SECRET, JWT_ALG), JWT_SECRET, JWT_ALG))
 app.include_router(api)
 
 # Versione di prova online: l'app web viene servita dallo stesso server (un solo servizio gratuito)

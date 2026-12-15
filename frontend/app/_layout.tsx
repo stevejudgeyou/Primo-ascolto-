@@ -8,6 +8,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { DemoBanner } from "@/src/components/demo-banner";
 import { ErrorBoundary } from "@/src/components/error-boundary";
+import { useNotificationTaps } from "@/src/notifications";
 import { queryClient } from "@/src/query-client";
 import { useTheme } from "@/src/theme";
 
@@ -29,7 +30,10 @@ export default function RootLayout() {
             <StatusBar style="dark" />
             <DemoBanner />
             {loaded ? (
-              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }} />
+              <>
+                <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }} />
+                <NotificationTaps />
+              </>
             ) : (
               <View style={[styles.root, styles.center, { backgroundColor: colors.surface }]}>
                 <ActivityIndicator color={colors.brandPrimary} />
@@ -40,6 +44,12 @@ export default function RootLayout() {
       </ErrorBoundary>
     </GestureHandlerRootView>
   );
+}
+
+// Toccando una notifica si apre la schermata giusta
+function NotificationTaps() {
+  useNotificationTaps();
+  return null;
 }
 
 const styles = StyleSheet.create({
