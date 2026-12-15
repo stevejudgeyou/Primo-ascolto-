@@ -7,6 +7,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
 import { api } from "@/src/api";
+import { NotifyCard } from "@/src/components/notify-card";
 import { AccountLink, DeleteNotice } from "@/src/components/retention";
 import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { MatchProposal, StorySession, fmtDate } from "@/src/story";
@@ -114,7 +115,10 @@ export default function MatchScreen() {
           <Text style={styles.title}>{chosen.psychologist.name}</Text>
           <Card p={chosen} testID="match-chosen-card" />
           {pending ? (
-            <Text style={styles.small}>Se non risponde in tempo, potrai scegliere un&apos;altra delle opzioni proposte.</Text>
+            <>
+              <Text style={styles.small}>Se non risponde in tempo, potrai scegliere un&apos;altra delle opzioni proposte.</Text>
+              <NotifyCard kind="person" testID="match-notify" />
+            </>
           ) : (
             <PrimaryButton
               testID="match-open-chat-button"

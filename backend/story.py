@@ -23,6 +23,7 @@ from pymongo.errors import DuplicateKeyError
 from models import BaseDocument, Person
 from matching import Proposal, Psychologist, psychologist_public, rank
 from analysis import MODES, THEMES, Analysis, call_model, provider_name as analysis_provider, verify
+from push import notify_later
 from risk import detect as detect_risk
 from transcription import Transcript, TranscriptionError, now_iso as t_now, provider_name, split_into_parts, transcribe
 
@@ -712,6 +713,7 @@ def build_router(db, current_person) -> APIRouter:
         )
         if res.matched_count == 0:
             raise HTTPException(409, "La proposta è cambiata o hai già scelto: ricarica")
+        notify_later(db, "psy", pid, "psy_new_request")
         return session_public(await own_session(session_id, person))
 
     return router

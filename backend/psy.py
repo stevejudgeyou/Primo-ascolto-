@@ -33,6 +33,7 @@ from pymongo.errors import DuplicateKeyError
 
 from analysis import THEMES
 from mailer import EmailError, send_email
+from push import notify_later, remove_token, save_token, valid_token
 from retention import delete_psychologist
 from story import Session, is_priority, request_status
 
@@ -122,6 +123,10 @@ class ResetIn(BaseModel):
 
 RESET_MINUTES = 60
 RESET_COOLDOWN_SECONDS = 120
+
+
+class PushTokenIn(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
 
 
 def token_hash(token: str) -> str:
@@ -365,6 +370,19 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
         await db.psychologists.update_one({"_id": psy["_id"]}, {"$set": {"password_hash": new_hash}})
         return {"ok": True}
 
+    # Notifiche sul telefono: l'app manda il codice del telefono dopo il permesso
+    @router.put("/me/push-token")
+    async def put_push_token(data: PushTokenIn, psy: Annotated[dict, Depends(current_psy)]):
+        if not valid_token(data.token):
+            raise HTTPException(400, "Codice notifiche non valido")
+        await save_token(db, "psy", str(psy["_id"]), data.token)
+        return {"ok": True}
+
+    @router.post("/me/push-token/remove")
+    async def remove_push_token(data: PushTokenIn, psy: Annotated[dict, Depends(current_psy)]):
+        await remove_token(db, "psy", str(psy["_id"]), data.token)
+        return {"ok": True}
+
     @router.post("/me/delete")
     async def delete_me(data: DeletePsyIn, psy: Annotated[dict, Depends(current_psy)]):
         """Step 12: cancella l'account. Serve la password, per sicurezza."""
@@ -475,6 +493,8 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
         )
         if res.matched_count == 0:
             raise HTTPException(409, "La richiesta non è più in attesa")
+        # Avviso generico: non dice se è stata accettata o no (lo si vede solo aprendo l'app)
+        notify_later(db, "person", s.person_id, "person_update")
         return {"status": status}
 
     @router.post("/requests/{session_id}/accept")

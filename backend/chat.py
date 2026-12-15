@@ -6,7 +6,7 @@ lo psicologo scelto insieme al primo messaggio, dopo che la richiesta è stata a
 
 La chat è solo testo, cifrata nel database. I messaggi della persona passano dal controllo del pericolo:
 se scatta, la persona vede i numeri di emergenza e lo psicologo vede il messaggio segnato.
-Niente notifiche per ora: i non letti si vedono aprendo l'app.
+Ogni messaggio manda una notifica generica sul telefono (push.py), mai il testo.
 """
 import json
 import os
@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from models import Person
+from push import notify_later
 from risk import detect as detect_risk
 from story import Session, request_status
 
@@ -191,6 +192,7 @@ def build_router(db, current_person, current_psy) -> APIRouter:
         risk = detect_risk(text)
         msg = await add_message(s, "person", text, risk)
         await db.sessions.update_one({"_id": ObjectId(s.id)}, {"$set": {"match.person_read_at": msg["created_at"]}})
+        notify_later(db, "psy", s.match.chosen_id, "psy_urgent_message" if risk else "psy_new_message")
         return {"message": msg, "risk": bool(risk)}
 
     # psicologo
@@ -219,6 +221,7 @@ def build_router(db, current_person, current_psy) -> APIRouter:
             raise HTTPException(400, "Il messaggio è vuoto")
         msg = await add_message(s, "psy", text, [])
         await db.sessions.update_one({"_id": ObjectId(s.id)}, {"$set": {"match.psy_read_at": msg["created_at"]}})
+        notify_later(db, "person", s.person_id, "person_new_message")
         return {"message": msg}
 
     return router
