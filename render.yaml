@@ -1,0 +1,41 @@
+# Versione di prova online su Render (piano gratuito, server a Francoforte).
+# Il database è MongoDB Atlas gratuito (M0) a Francoforte: l'indirizzo va incollato in MONGO_URL.
+# Guida passo passo: docs/prova-online.md
+services:
+  - type: web
+    name: primo-ascolto-prova
+    runtime: docker
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: MONGO_URL
+        sync: false # da incollare: indirizzo di MongoDB Atlas
+      - key: DB_NAME
+        value: primo_ascolto_prova
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AUDIO_ENC_KEY
+        generateValue: true
+      - key: DATA_ENC_KEY
+        generateValue: true
+      - key: DEMO_MODE
+        value: "true"
+      - key: DEMO_ADMIN_EMAIL
+        sync: false # la tua email, per entrare nel pannello admin
+      - key: DEMO_ADMIN_PASSWORD
+        sync: false # almeno 12 caratteri
+      - key: SEED_DEMO_PSYCHOLOGISTS
+        value: "true"
+      - key: RETENTION_JOB
+        value: "true"
+      - key: TRANSCRIBE_PROVIDER
+        value: fake
+      - key: ANALYSIS_PROVIDER
+        value: fake
+      - key: EMAIL_PROVIDER
+        value: fake
+      - key: PUSH_PROVIDER
+        value: fake

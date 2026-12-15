@@ -1,6 +1,7 @@
 import { storage } from "@/src/utils/storage";
 
-const BASE = `${process.env.EXPO_PUBLIC_BACKEND_URL}/api`;
+// Vuoto = stesso indirizzo dell'app web (versione di prova online, servita dal server stesso)
+const BASE = `${process.env.EXPO_PUBLIC_BACKEND_URL ?? ""}/api`;
 export const API_BASE = BASE;
 export const PERSON_TOKEN_KEY = "person_token";
 
