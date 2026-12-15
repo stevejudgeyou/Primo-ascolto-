@@ -11,13 +11,15 @@ from typing import Annotated, List, Optional
 import jwt
 from bson import ObjectId
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from pymongo import ASCENDING, DESCENDING, AsyncMongoClient, IndexModel
 from starlette.middleware.cors import CORSMiddleware
 
 from consent_text import CONSENT_TEXT, CONSENT_VERSION
+from demo import demo_mode, prepare_env, seed_admin, web_dir
 from matching import seed_demo, seed_demo_enabled
 from models import Consent, Person, Signature
 from admin import build_router as build_admin_router
@@ -31,6 +33,7 @@ from supervision import build_router as build_supervision_router
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
+prepare_env()  # versione di prova online: controlli e chiavi (vedi demo.py)
 
 client = AsyncMongoClient(os.environ["MONGO_URL"], tz_aware=True)
 db = client[os.environ["DB_NAME"]]
@@ -147,6 +150,7 @@ async def lifespan(app: FastAPI):
     await ensure_indexes()
     if seed_demo_enabled():
         await seed_demo(db)  # psicologi finti per provare l'app (Step 7)
+    await seed_admin(db)  # solo nella versione di prova online
     # Step 12: controllo della conservazione dei dati, all'avvio e ogni notte
     job = asyncio.create_task(nightly(db)) if job_enabled() else None
     yield
@@ -260,6 +264,29 @@ api.include_router(build_chat_router(db, current_person, psy_auth(db, JWT_SECRET
 api.include_router(build_supervision_router(db, psy_auth(db, JWT_SECRET, JWT_ALG)))
 api.include_router(build_clinical_consent_router(db, current_person, psy_auth(db, JWT_SECRET, JWT_ALG), JWT_SECRET, JWT_ALG))
 app.include_router(api)
+
+# Versione di prova online: l'app web viene servita dallo stesso server (un solo servizio gratuito)
+WEB = web_dir()
+if WEB:
+    WEB_ROOT = WEB.resolve()
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def web_app(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, "Not Found")
+        f = (WEB_ROOT / path).resolve()
+        if path and f.is_file() and WEB_ROOT in f.parents:
+            return FileResponse(f)
+        return FileResponse(WEB_ROOT / "index.html")
+
+
+if demo_mode():
+    @app.middleware("http")
+    async def no_index(request: Request, call_next):
+        # Sito di prova: i motori di ricerca non devono mostrarlo
+        response = await call_next(request)
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return response
 
 app.add_middleware(
     CORSMiddleware,
