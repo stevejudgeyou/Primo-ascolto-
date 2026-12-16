@@ -14,10 +14,13 @@ import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } fr
 
 import { api, API_BASE, getPersonToken } from "@/src/api";
 import { PromptTicker } from "@/src/components/prompt-ticker";
+import { Tree } from "@/src/components/tree";
 import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fmt, MAX_STORY_S, routeForSession, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 import { uploadForm } from "@/src/utils/upload";
+
+const RECORD_GROWN_S = 5 * 60; // dopo 5 minuti di racconto l'albero è cresciuto del tutto
 
 type Phase = "checking" | "permission" | "blocked" | "ready" | "recording" | "paused" | "confirm" | "uploading" | "upload-error";
 
@@ -148,13 +151,16 @@ export default function RecordStory() {
     <View style={styles.root} testID="record-screen">
       <TopBar testID="record-topbar" />
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
+        {/* Revisione grafica (dicembre 2026): l'albero cresce mentre la persona parla; niente conto alla
+            rovescia, il limite dei 15 minuti compare solo negli ultimi 3 */}
         <View style={styles.timerWrap}>
-          <Text style={styles.timerLabel}>{phase === "paused" || phase === "confirm" ? "In pausa" : "Tempo rimasto"}</Text>
+          <Tree width={150} lights={false} growth={elapsedS / RECORD_GROWN_S} testID="record-tree" />
+          <Text style={styles.timerLabel}>{phase === "paused" || phase === "confirm" ? "In pausa" : phase === "recording" ? "Ti ascoltiamo" : "Il tuo racconto"}</Text>
           <Text style={styles.timer} testID="record-timer">
-            {fmt(remainingS)}
+            {fmt(elapsedS)}
           </Text>
           <Text style={styles.elapsed} testID="record-elapsed">
-            Registrato: {fmt(elapsedS)}
+            {remainingS <= 3 * 60 ? `Restano ${fmt(remainingS)}` : "Fino a 15 minuti, con calma. Puoi fare una pausa quando vuoi."}
           </Text>
         </View>
 
@@ -267,8 +273,8 @@ const useStyles = makeStyles((c) => ({
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing["2xl"], gap: spacing.xl },
   timerWrap: { alignItems: "center", gap: spacing.xs },
   timerLabel: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted, letterSpacing: 1, textTransform: "uppercase" },
-  timer: { fontFamily: fonts.text, fontSize: 64, fontWeight: "300", color: c.onSurface, fontVariant: ["tabular-nums"] },
-  elapsed: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.muted, fontVariant: ["tabular-nums"] },
+  timer: { fontFamily: fonts.text, fontSize: 44, fontWeight: "300", color: c.onSurface, fontVariant: ["tabular-nums"] },
+  elapsed: { textAlign: "center", fontFamily: fonts.text, fontSize: fontSize.base, color: c.muted, fontVariant: ["tabular-nums"] },
   recWrap: { alignItems: "center", justifyContent: "center", height: 170, gap: spacing.md },
   recRing: { position: "absolute", top: 13, width: 112, height: 112, borderRadius: radius.pill, backgroundColor: c.brandTertiary },
   recRingOn: { backgroundColor: c.brandTertiary },

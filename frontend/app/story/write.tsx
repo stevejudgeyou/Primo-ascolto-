@@ -1,3 +1,7 @@
+// Racconto scritto. Revisione grafica (dicembre 2026): niente conto alla rovescia, che mette fretta.
+// Il tempo (massimo 15 minuti) conta solo mentre la persona scrive davvero: dopo 20 secondi senza
+// toccare la tastiera si ferma da solo. Il limite compare solo negli ultimi 3 minuti.
+// In cima l'albero cresce a ogni parte inviata.
 import Feather from "@react-native-vector-icons/feather";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -8,8 +12,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/src/api";
 import { EmergencyScreen } from "@/src/components/emergency";
 import { PromptTicker } from "@/src/components/prompt-ticker";
+import { Tree } from "@/src/components/tree";
 import { EmergencyNote, ErrorText, PrimaryButton, TopBar } from "@/src/components/ui";
-import { fmt, MAX_STORY_S, routeForSession, StorySession, TextPart } from "@/src/story";
+import { MAX_STORY_S, routeForSession, StorySession, TextPart } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export default function WriteStory() {
@@ -28,7 +33,9 @@ export default function WriteStory() {
   const [error, setError] = useState("");
   const [emergencyAt, setEmergencyAt] = useState<number | null>(null);
   const partStart = useRef<number | null>(null);
+  const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timeUp = elapsed >= MAX_STORY_S;
+  const leftMin = Math.ceil((MAX_STORY_S - elapsed) / 60);
 
   useEffect(() => {
     api<StorySession>("/sessions/current", { auth: true })
@@ -51,11 +58,17 @@ export default function WriteStory() {
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => s !== "active" && setRunning(false));
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      if (idle.current) clearTimeout(idle.current);
+    };
   }, []);
 
   function onChange(v: string) {
     if (!running && !timeUp) setRunning(true);
+    // Chi si ferma a pensare non consuma tempo
+    if (idle.current) clearTimeout(idle.current);
+    idle.current = setTimeout(() => setRunning(false), IDLE_MS);
     if (v.trim() && partStart.current === null) partStart.current = elapsed;
     if (!v.trim()) partStart.current = null;
     setText(v);
@@ -119,32 +132,27 @@ export default function WriteStory() {
     <View style={styles.root} testID="write-screen">
       <EmergencyScreen visible={emergencyAt !== null} onContinue={() => emergencyChoice("continue")} onStop={() => emergencyChoice("stop")} />
       <TopBar testID="write-topbar" />
-      <View style={styles.timerRow}>
-        <View>
-          <Text style={styles.timerLabel}>{timeUp ? "Tempo terminato" : running ? "Tempo rimasto" : "In pausa"}</Text>
-          <Text style={styles.timer} testID="write-timer">
-            {fmt(MAX_STORY_S - elapsed)}
+      <View style={styles.header}>
+        <Tree width={112} lights={false} growth={treeGrowth(parts.length)} testID={`write-tree-${Math.min(parts.length, GROWN_AT)}`} />
+        <View style={styles.headerText}>
+          <Text style={styles.headerTitle}>Il tuo racconto</Text>
+          <Text style={styles.headerSub} testID="write-time-note">
+            {timeUp
+              ? "Hai usato tutto il tempo: invia l'ultima parte o premi Ho finito."
+              : leftMin <= 3
+                ? `Restano circa ${leftMin} ${leftMin === 1 ? "minuto" : "minuti"} di scrittura.`
+                : "Prenditi il tempo che ti serve. Mentre pensi, il tempo si ferma."}
           </Text>
         </View>
-        <Pressable
-          testID="write-pause-button"
-          disabled={timeUp}
-          onPress={() => setRunning((r) => !r)}
-          style={[styles.pauseBtn, timeUp && { opacity: 0.4 }]}
-          accessibilityLabel={running ? "Pausa" : "Riprendi"}
-        >
-          <Feather name={running ? "pause" : "play"} size={18} color={colors.onSurface} />
-          <Text style={styles.pauseText}>{running ? "Pausa" : "Riprendi"}</Text>
-        </Pressable>
       </View>
       <KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={120}>
         <PromptTicker elapsedS={elapsed} testID="write-prompts" />
         {parts.length === 0 ? (
-          <Text style={styles.hint}>Scrivi una parte alla volta e inviala. Ogni parte viene salvata con il minuto in cui hai iniziato a scriverla.</Text>
+          <Text style={styles.hint}>Scrivi una parte alla volta e inviala con la freccia. A ogni parte l&apos;albero cresce un po&apos;.</Text>
         ) : (
           parts.map((p) => (
             <View key={p.idx} style={styles.part} testID={`write-part-${p.idx}`}>
-              <Text style={styles.partTime}>{fmt(p.start_s)}</Text>
+              <View style={styles.partMark} />
               <Text style={styles.partText}>{p.text}</Text>
             </View>
           ))
@@ -202,46 +210,33 @@ export default function WriteStory() {
   );
 }
 
+const IDLE_MS = 20_000;
+const GROWN_AT = 6; // dopo 6 parti l'albero è cresciuto del tutto
+
+function treeGrowth(parts: number) {
+  return Math.min(1, parts / GROWN_AT);
+}
+
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
-  timerRow: {
+  header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: spacing.lg,
     paddingHorizontal: spacing.xl,
     paddingBottom: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: c.divider,
   },
-  timerLabel: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted, letterSpacing: 1, textTransform: "uppercase" },
-  timer: { fontFamily: fonts.text, fontSize: 36, fontWeight: "300", color: c.onSurface, fontVariant: ["tabular-nums"] },
-  pauseBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    minHeight: 44,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: c.borderStrong,
-  },
-  pauseText: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.onSurface, fontWeight: "600" },
+  headerText: { flex: 1, gap: spacing.xs },
+  headerTitle: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
+  headerSub: { fontFamily: fonts.text, fontSize: fontSize.sm, lineHeight: 19, color: c.muted },
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   hint: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 21, color: c.muted },
   part: { flexDirection: "row", gap: spacing.md, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: c.divider },
-  partTime: {
-    fontFamily: fonts.text,
-    fontSize: fontSize.sm,
-    color: c.onBrandTertiary,
-    backgroundColor: c.brandTertiary,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    alignSelf: "flex-start",
-    overflow: "hidden",
-    fontVariant: ["tabular-nums"],
-  },
+  // una piccola foglia al posto del minuto, che per chi scrive non significa nulla
+  partMark: { width: 10, height: 10, marginTop: 8, borderTopLeftRadius: 10, borderBottomRightRadius: 10, backgroundColor: c.brandTertiary },
   partText: { flex: 1, fontFamily: fonts.display, fontSize: fontSize.lg, lineHeight: 24, color: c.onSurface },
   confirm: { backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, padding: spacing.lg, gap: spacing.md },
   confirmTitle: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },

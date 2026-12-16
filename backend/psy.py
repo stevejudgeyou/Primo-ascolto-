@@ -34,6 +34,7 @@ from pymongo.errors import DuplicateKeyError
 from analysis import THEMES
 from mailer import EmailError, send_email
 from push import notify_later, remove_token, save_token, valid_token
+from ratelimit import per_ip
 from retention import delete_psychologist
 from story import Session, is_priority, request_status
 
@@ -240,7 +241,7 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
     async def options():
         return {"themes": THEMES, "regions": ALBO_REGIONS, "min_password": MIN_PASSWORD}
 
-    @router.post("/register", status_code=201)
+    @router.post("/register", status_code=201, dependencies=[Depends(per_ip("psy-register"))])
     async def register(data: RegisterIn):
         email = norm_email(data.email)
         if not EMAIL_RE.match(email):
@@ -268,7 +269,7 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
         doc["_id"] = res.inserted_id
         return {"token": token_for(str(res.inserted_id)), "psychologist": psy_public(doc)}
 
-    @router.post("/login")
+    @router.post("/login", dependencies=[Depends(per_ip("psy-login"))])
     async def login(data: LoginIn):
         email = norm_email(data.email)
         doc = await db.psychologists.find_one({"email": email, "demo": False})
@@ -289,7 +290,7 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
         await db.psychologists.update_one({"_id": doc["_id"]}, {"$set": {"failed_logins": 0, "locked_until": None}})
         return {"token": token_for(str(doc["_id"]), doc.get("password_version", 0)), "psychologist": psy_public(doc)}
 
-    @router.post("/password/forgot")
+    @router.post("/password/forgot", dependencies=[Depends(per_ip("psy-forgot"))])
     async def forgot(data: ForgotIn):
         ok = {"ok": True, "message": "Se l'email è registrata, ti abbiamo inviato un link per scegliere una nuova password."}
         doc = await db.psychologists.find_one({"email": norm_email(data.email), "demo": False})
@@ -322,7 +323,7 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
             raise HTTPException(503, "Non siamo riusciti a inviare l'email. Riprova tra qualche minuto.")
         return ok
 
-    @router.post("/password/reset")
+    @router.post("/password/reset", dependencies=[Depends(per_ip("psy-reset"))])
     async def reset(data: ResetIn):
         now = datetime.now(timezone.utc)
         doc = await db.psychologists.find_one({"reset.hash": token_hash(data.token), "demo": False})

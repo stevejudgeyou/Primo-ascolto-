@@ -85,7 +85,7 @@ export default function PersonChat() {
   const needsIdentity = first && !chat.has_identity;
   return (
     <View style={styles.root} testID="chat-screen">
-      <TopBar testID="chat-topbar" />
+      <TopBar testID="chat-topbar" bloom />
       <View style={styles.head}>
         <Text style={styles.title}>{chat.psychologist_name}</Text>
         <EmergencyNote testID="chat-emergency-112" />

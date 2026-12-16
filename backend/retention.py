@@ -22,6 +22,8 @@ from zoneinfo import ZoneInfo
 
 from bson import ObjectId
 
+from datacrypt import seal_legacy_sessions
+
 from supervision import delete_for_psychologist
 from story import STORY_DAYS, Session, delete_audio_file, drop_audio, request_status, story_delete_at
 
@@ -81,7 +83,10 @@ async def delete_psychologist(db, psy_id: str) -> int:
 async def sweep(db, at: Optional[datetime] = None) -> dict:
     """Il controllo notturno. Restituisce quante cose ha cancellato (solo numeri, niente contenuti)."""
     at = at or now()
-    out = {"audio": 0, "stories": 0, "persons": 0}
+    out = {"audio": 0, "stories": 0, "persons": 0, "sealed": 0}
+
+    # 0. Racconti salvati in chiaro prima della cifratura (datacrypt.py): si cifrano
+    out["sealed"] = await seal_legacy_sessions(db)
 
     # 1. Audio rimasti dopo la conferma del testo (rete di sicurezza)
     async for doc in db.sessions.find({"audio.file_id": {"$ne": None}, "review.confirmed_at": {"$ne": None}}):

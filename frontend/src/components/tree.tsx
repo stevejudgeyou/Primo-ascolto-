@@ -1,4 +1,6 @@
 // Albero stilizzato in alto nell'app (disegno approvato da Stefano, dicembre 2026).
+// È il simbolo di Primo Ascolto: cresce mentre la persona racconta (`growth`, da 0 a 1)
+// e fiorisce quando lo psicologo accetta la richiesta (`bloom`).
 // A dicembre ha palline e, nella versione grande, lucine colorate che si
 // accendono e spengono piano (ciclo di 4 secondi, mai lampeggi). Con
 // "riduci movimento" attivo sul telefono le lucine restano accese e ferme.
@@ -24,6 +26,16 @@ const LEAF_LIGHT = "#c5d6c9";
 const LEAF_DARK = "#5f8a6e";
 const RED = "#d0705e";
 const GOLD = "#e0b04a";
+const BLOSSOM = "#f1c9cf";
+const BLOSSOM_CORE = "#d98f9c";
+
+// Fiori sulla chioma quando lo psicologo ha accettato
+const BLOSSOMS: [number, number][] = [
+  [40, 30], [62, 34], [88, 26], [104, 36], [126, 26], [150, 32], [164, 24], [170, 60], [76, 40],
+];
+// Punto da cui cresce la chioma (dove il ramo principale la tocca)
+const CROWN_X = 120;
+const CROWN_Y = 46;
 
 const BALLS: [number, number, number, string][] = [
   [52, 44, 9, RED],
@@ -48,30 +60,49 @@ export function Tree({
   width,
   festive = isChristmas(),
   lights = true,
+  growth = 1,
+  bloom = false,
   testID,
 }: {
   width: number;
   festive?: boolean;
   /** Le lucine si vedono solo nell'albero grande: in quello piccolo sarebbero puntini. */
   lights?: boolean;
+  /** Quanto è cresciuto: 0 = germoglio, 1 = albero intero. */
+  growth?: number;
+  /** Fiori sulla chioma. */
+  bloom?: boolean;
   testID?: string;
 }) {
   const height = (width * VB_H) / VB_W;
   const scale = width / VB_W;
+  const g = Math.max(0, Math.min(1, growth));
+  const crown = 0.45 + 0.55 * g; // la chioma parte piccola e si allarga
+  const grown = g >= 1;
   return (
     <View style={{ width, height }} testID={testID} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Svg width={width} height={height} viewBox={`0 0 ${VB_W} ${VB_H}`}>
-        <Path d="M22 36 C22 20 48 12 70 16 C86 4 116 4 132 14 C152 10 174 18 172 32 C172 44 150 48 132 44 L48 44 C30 46 22 42 22 36Z" fill={LEAF} />
-        <Path d="M60 22 C74 14 96 14 106 20 C92 26 72 26 60 22Z" fill={LEAF_LIGHT} />
+        <G transform={`translate(${CROWN_X * (1 - crown)} ${CROWN_Y * (1 - crown)}) scale(${crown})`}>
+          <Path d="M22 36 C22 20 48 12 70 16 C86 4 116 4 132 14 C152 10 174 18 172 32 C172 44 150 48 132 44 L48 44 C30 46 22 42 22 36Z" fill={LEAF} />
+          {g >= 0.6 ? <Path d="M60 22 C74 14 96 14 106 20 C92 26 72 26 60 22Z" fill={LEAF_LIGHT} /> : null}
+        </G>
         <G fill="none" stroke={TRUNK} strokeLinecap="round" strokeLinejoin="round">
           <Path d="M176 106 C170 92 156 88 150 78 C144 68 150 60 138 52 C128 46 116 48 106 44" strokeWidth={8.5} />
-          <Path d="M142 56 C132 50 128 44 130 40" strokeWidth={3.2} />
-          <Path d="M118 47 C100 46 80 46 60 42" strokeWidth={3} />
-          <Path d="M152 80 C160 74 166 66 166 58" strokeWidth={3} />
+          {g >= 0.3 ? <Path d="M142 56 C132 50 128 44 130 40" strokeWidth={3.2} /> : null}
+          {grown ? <Path d="M118 47 C100 46 80 46 60 42" strokeWidth={3} /> : null}
+          {g >= 0.45 ? <Path d="M152 80 C160 74 166 66 166 58" strokeWidth={3} /> : null}
         </G>
-        <Path d="M148 64 C156 54 176 52 184 58 C178 66 160 68 148 64Z" fill={LEAF_DARK} />
+        {g >= 0.45 ? <Path d="M148 64 C156 54 176 52 184 58 C178 66 160 68 148 64Z" fill={LEAF_DARK} /> : null}
         <Path d="M150 106 L200 106" stroke={LEAF_LIGHT} strokeWidth={2.4} strokeLinecap="round" />
-        {festive
+        {bloom
+          ? BLOSSOMS.map(([x, y]) => (
+              <G key={`b-${x}-${y}`}>
+                <Circle cx={x} cy={y} r={3.6} fill={BLOSSOM} />
+                <Circle cx={x} cy={y} r={1.3} fill={BLOSSOM_CORE} />
+              </G>
+            ))
+          : null}
+        {festive && grown && !bloom
           ? BALLS.map(([x, y, l, c]) => (
               <G key={`${x}-${y}`}>
                 <Line x1={x} y1={y} x2={x} y2={y + l} stroke={TRUNK} strokeWidth={0.7} />
@@ -80,7 +111,7 @@ export function Tree({
             ))
           : null}
       </Svg>
-      {festive && lights
+      {festive && lights && grown && !bloom
         ? LEDS.map(([x, y, delay], i) => (
             <Led key={i} x={x * scale} y={y * scale} size={Math.max(3, 3.4 * scale)} color={LED_COLORS[i % LED_COLORS.length]} delay={delay * 1000} />
           ))

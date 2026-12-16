@@ -9,6 +9,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { api } from "@/src/api";
 import { NotifyCard } from "@/src/components/notify-card";
 import { AccountLink, DeleteNotice } from "@/src/components/retention";
+import { Tree } from "@/src/components/tree";
 import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { MatchProposal, StorySession, fmtDate } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -99,8 +100,12 @@ export default function MatchScreen() {
     const pending = status === "pending";
     return (
       <View style={styles.root} testID="match-chosen">
-        <TopBar testID="match-topbar" />
+        <TopBar testID="match-topbar" bloom={!pending} />
         <ScrollView contentContainerStyle={styles.content}>
+          {/* L'albero fiorisce quando lo psicologo accetta */}
+          <View style={styles.treeWrap}>
+            <Tree width={200} lights={false} bloom={!pending} testID={pending ? "match-tree" : "match-tree-bloom"} />
+          </View>
           <View style={[styles.state, pending ? styles.statePending : styles.stateOk]} testID={`match-status-${status}`}>
             <Feather name={pending ? "clock" : "check-circle"} size={22} color={colors.onBrandTertiary} />
             <View style={{ flex: 1, gap: 2 }}>
@@ -172,7 +177,7 @@ export default function MatchScreen() {
       <TopBar testID="match-topbar" />
       <ScrollView contentContainerStyle={styles.content}>
         {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} /> : null}
-        <Text style={styles.kicker}>{isAiChoice ? "LA SCELTA DELL'AI" : "UN'ALTRA OPZIONE"}</Text>
+        <Text style={styles.kicker}>{isAiChoice ? "TI PROPONIAMO" : "UN'ALTRA OPZIONE"}</Text>
         <Text style={styles.title}>{retry ? "Scegli un'altra opzione" : "Lo psicologo più adatto a te"}</Text>
         <Text style={styles.body}>L&apos;abbiamo scelto in base ai temi e alle preferenze che hai confermato.</Text>
         <Card p={first} selected={selected === first.psychologist.id} onPress={() => setSelected(first.psychologist.id)} testID="match-first" />
@@ -305,6 +310,7 @@ function Card({ p, selected, onPress, testID }: { p: MatchProposal; selected?: b
 }
 
 const useStyles = makeStyles((c) => ({
+  treeWrap: { alignItems: "center", paddingVertical: spacing.sm },
   root: { flex: 1, backgroundColor: c.surface },
   center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },

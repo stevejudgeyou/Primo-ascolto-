@@ -154,7 +154,8 @@ export default function Review() {
           return (
             <View key={p.idx} style={[styles.part, p.excluded && styles.partExcluded]} testID={`review-part-${p.idx}`}>
               <View style={styles.partHead}>
-                <Text style={styles.partTime}>{fmt(p.start_s)}</Text>
+                {/* il minuto serve solo per l'audio: nel racconto scritto non significa nulla */}
+                {audioMode ? <Text style={styles.partTime}>{fmt(p.start_s)}</Text> : null}
                 {p.excluded ? <Text style={styles.tag}>Tolta</Text> : changed ? <Text style={styles.tag}>Corretta</Text> : null}
               </View>
               {isEditing ? (

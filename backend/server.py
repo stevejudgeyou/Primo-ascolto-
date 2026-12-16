@@ -288,10 +288,14 @@ if demo_mode():
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
         return response
 
+# Siti che possono chiamare il server dal browser. Vuoto = tutti (va bene sul computer per sviluppare).
+# In prova e in produzione: l'indirizzo dell'app, es. ALLOWED_ORIGINS=https://primoascolto.it
+ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS or ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )

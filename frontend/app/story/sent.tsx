@@ -106,7 +106,7 @@ export default function StorySent() {
             <Text style={styles.small}>Con &quot;Rileggi&quot; puoi correggere parole e togliere le parti che non vuoi condividere.</Text>
             {parts.map((p) => (
               <View key={p.idx} style={styles.part} testID={`story-transcript-part-${p.idx}`}>
-                <Text style={styles.partTime}>{fmt(p.start_s)}</Text>
+                {s?.mode === "audio" ? <Text style={styles.partTime}>{fmt(p.start_s)}</Text> : null}
                 <Text style={styles.partText}>{p.text}</Text>
               </View>
             ))}
