@@ -51,7 +51,18 @@ export function PrimaryButton({
   );
 }
 
-export function TopBar({ step, total, testID }: { step?: number; total?: number; testID: string }) {
+export function TopBar({
+  step,
+  total,
+  bloom,
+  testID,
+}: {
+  step?: number;
+  total?: number;
+  /** L'albero fiorito: lo psicologo ha accettato la richiesta. */
+  bloom?: boolean;
+  testID: string;
+}) {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -62,7 +73,7 @@ export function TopBar({ step, total, testID }: { step?: number; total?: number;
       </Pressable>
       {step && total ? <Text style={styles.stepText}>Passo {step} di {total}</Text> : null}
       <View style={styles.treeMark}>
-        <Tree width={64} lights={false} testID={`${testID}-tree`} />
+        <Tree width={64} lights={false} bloom={bloom} testID={`${testID}-tree${bloom ? "-bloom" : ""}`} />
       </View>
     </View>
   );
