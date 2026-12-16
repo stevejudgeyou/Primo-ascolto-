@@ -20,6 +20,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from psy import LOCK_MINUTES, MAX_FAILED_LOGINS, _DUMMY_HASH, check_password, norm_email
+from ratelimit import per_ip
 from story import Session, is_priority, request_status
 from supervision import SPONSOR_EUR_MONTH
 
@@ -80,7 +81,7 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
             raise HTTPException(401, "Accesso non valido: entra di nuovo")
         return doc
 
-    @router.post("/login")
+    @router.post("/login", dependencies=[Depends(per_ip("admin-login"))])
     async def login(data: LoginIn):
         doc = await db.admins.find_one({"email": norm_email(data.email)})
         wrong = HTTPException(401, "Email o password non corretti")

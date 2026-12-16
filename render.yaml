@@ -29,6 +29,10 @@ services:
         sync: false # almeno 12 caratteri
       - key: SEED_DEMO_PSYCHOLOGISTS
         value: "true"
+      - key: TRUST_PROXY # Render sta davanti al server: IP vero da X-Forwarded-For
+        value: "true"
+      - key: RATE_LIMIT_PER_IP
+        value: "30"
       - key: RETENTION_JOB
         value: "true"
       - key: TRANSCRIBE_PROVIDER

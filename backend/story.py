@@ -20,6 +20,7 @@ from gridfs.errors import NoFile
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
+from datacrypt import open_session_doc, seal, seal_obj, seal_session_doc, unseal
 from models import BaseDocument, Person
 from matching import Proposal, Psychologist, psychologist_public, rank
 from analysis import MODES, THEMES, Analysis, call_model, provider_name as analysis_provider, verify
@@ -67,6 +68,14 @@ class Session(BaseDocument):
     match: Optional["Match"] = None
     tried_ids: List[str] = []  # Step 9: psicologi che hanno rifiutato o non hanno risposto in tempo
 
+    @classmethod
+    def from_mongo(cls, doc: dict) -> "Session":
+        # Il testo del racconto è cifrato nel database (datacrypt.py): qui torna leggibile, solo in memoria
+        return cls.model_validate(open_session_doc(doc))
+
+    def to_mongo(self) -> dict:
+        return seal_session_doc(super().to_mongo())
+
 
 class RiskFlag(BaseModel):
     source: Literal["text", "transcript"]
@@ -94,6 +103,13 @@ class Review(BaseModel):
     parts: List[ReviewPart]
     created_at: str
     confirmed_at: Optional[str] = None
+
+
+def sealed_review(review: "Review") -> dict:
+    d = review.model_dump()
+    for p in d["parts"]:
+        p["original"], p["text"] = seal(p["original"]), seal(p["text"])
+    return d
 
 
 
@@ -349,7 +365,7 @@ def build_router(db, current_person) -> APIRouter:
         part = TextPart(idx=len(s.text_parts), start_s=max(data.start_s, last), text=text, created_at=now_iso())
         res = await db.sessions.update_one(
             {"_id": ObjectId(s.id), "status": "draft", "text_parts": {"$size": len(s.text_parts)}},
-            {"$push": {"text_parts": part.model_dump()}},
+            {"$push": {"text_parts": {**part.model_dump(), "text": seal(part.text)}}},
         )
         if res.modified_count != 1:
             raise HTTPException(409, "Parte non salvata, riprova")
@@ -427,7 +443,7 @@ def build_router(db, current_person) -> APIRouter:
             update = {
                 "transcript.status": "done",
                 "transcript.model": model,
-                "transcript.parts": [p.model_dump() for p in parts],
+                "transcript.parts": [{**p.model_dump(), "text": seal(p.text)} for p in parts],
                 "transcript.error": None,
                 "transcript.finished_at": t_now(),
             }
@@ -505,7 +521,7 @@ def build_router(db, current_person) -> APIRouter:
             parts=[ReviewPart(idx=p.idx, start_s=p.start_s, original=p.text, text=p.text) for p in parts],
             created_at=now_iso(),
         )
-        await db.sessions.update_one({"_id": ObjectId(s.id), "review": None}, {"$set": {"review": review.model_dump()}})
+        await db.sessions.update_one({"_id": ObjectId(s.id), "review": None}, {"$set": {"review": sealed_review(review)}})
         doc = await db.sessions.find_one({"_id": ObjectId(s.id)})
         return session_public(Session.from_mongo(doc))
 
@@ -522,7 +538,7 @@ def build_router(db, current_person) -> APIRouter:
             text = " ".join(data.text.split())
             if not text:
                 raise HTTPException(400, "Il testo non può essere vuoto: per toglierla usa \"Togli\"")
-            update[f"review.parts.{pos}.text"] = text
+            update[f"review.parts.{pos}.text"] = seal(text)
         if data.excluded is not None:
             update[f"review.parts.{pos}.excluded"] = data.excluded
         if not update:
@@ -531,7 +547,8 @@ def build_router(db, current_person) -> APIRouter:
         if res.modified_count != 1 and res.matched_count != 1:
             raise HTTPException(409, "Hai già confermato il racconto")
         doc = await db.sessions.find_one({"_id": ObjectId(s.id)}, {"review.parts": 1})
-        return doc["review"]["parts"][pos]
+        part = doc["review"]["parts"][pos]
+        return {**part, "original": unseal(part["original"]), "text": unseal(part["text"])}
 
     @router.post("/sessions/{session_id}/review/confirm")
     async def confirm_review(
@@ -567,7 +584,7 @@ def build_router(db, current_person) -> APIRouter:
             update = {
                 "analysis.status": "done",
                 "analysis.model": model,
-                "analysis.result": result.model_dump(),
+                "analysis.result": seal_obj(result.model_dump()),
                 "analysis.error": None,
                 "analysis.finished_at": now_iso(),
             }
