@@ -76,9 +76,12 @@ const PLAIN = [
   require("@/assets/tree/g19.png"),
   require("@/assets/tree/g20.png"),
 ];
-// A dicembre: le palline compaiono quando la chioma è aperta (dalla tappa 3).
-const FESTIVE_FROM = 3;
+// A dicembre: le palline compaiono quando la chioma è aperta (dalla tappa 0).
+const FESTIVE_FROM = 0;
 const FESTIVE = [
+  require("@/assets/tree/x00.png"),
+  require("@/assets/tree/x01.png"),
+  require("@/assets/tree/x02.png"),
   require("@/assets/tree/x03.png"),
   require("@/assets/tree/x04.png"),
   require("@/assets/tree/x05.png"),
@@ -106,8 +109,8 @@ const ASPECT = 565 / 480;
 // Dove inizia il disegno a ogni tappa (quota dall'alto, 0-1): serve per non
 // lasciare spazio vuoto sopra l'albero quando è piccolo.
 const TOPS = [
-  0.678, 0.644, 0.612, 0.579, 0.547, 0.513, 0.48, 0.446, 0.414, 0.381, 0.347,
-  0.313, 0.28, 0.246, 0.212, 0.181, 0.145, 0.103, 0.073, 0.035, 0.009,
+  0.678, 0.644, 0.612, 0.579, 0.547, 0.513, 0.48, 0.446, 0.412, 0.379, 0.347,
+  0.313, 0.28, 0.246, 0.212, 0.179, 0.138, 0.103, 0.073, 0.035, 0.009,
 ];
 // Colori del prato (cel-shading: ombra, tono medio, luce, contorno).
 const LAWN_SHADOW = "#86a98a";
