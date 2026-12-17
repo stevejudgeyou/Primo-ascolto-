@@ -1,6 +1,7 @@
 // Step 4: "Rileggi". La persona corregge parole o toglie parti prima di confermare.
 // L'originale resta salvato sul server; le parti tolte non verranno mai mostrate allo psicologo.
 import Feather from "@react-native-vector-icons/feather";
+import { JOURNEY } from "@/src/components/tree";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
@@ -114,7 +115,7 @@ export default function Review() {
 
   return (
     <View style={styles.root} testID="review-screen">
-      <TopBar testID="review-topbar" />
+      <TopBar growth={JOURNEY.review} testID="review-topbar" />
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>{locked ? "Racconto confermato" : "Rileggi il tuo racconto"}</Text>
         <Text style={styles.body}>

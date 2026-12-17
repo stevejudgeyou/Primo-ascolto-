@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/src/api";
 import { EmergencyScreen } from "@/src/components/emergency";
 import { PromptTicker } from "@/src/components/prompt-ticker";
-import { Tree } from "@/src/components/tree";
+import { storyGrowth, Tree } from "@/src/components/tree";
 import { EmergencyNote, ErrorText, PrimaryButton, TopBar } from "@/src/components/ui";
 import { MAX_STORY_S, routeForSession, StorySession, TextPart } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -131,9 +131,9 @@ export default function WriteStory() {
   return (
     <View style={styles.root} testID="write-screen">
       <EmergencyScreen visible={emergencyAt !== null} onContinue={() => emergencyChoice("continue")} onStop={() => emergencyChoice("stop")} />
-      <TopBar testID="write-topbar" />
+      <TopBar hideTree testID="write-topbar" />
       <View style={styles.header}>
-        <Tree width={112} lights={false} growth={treeGrowth(parts.length)} testID={`write-tree-${Math.min(parts.length, GROWN_AT)}`} />
+        <Tree width={112} lights={false} growth={storyGrowth(parts.length / GROWN_AT)} testID={`write-tree-${Math.min(parts.length, GROWN_AT)}`} />
         <View style={styles.headerText}>
           <Text style={styles.headerTitle}>Il tuo racconto</Text>
           <Text style={styles.headerSub} testID="write-time-note">
@@ -213,9 +213,6 @@ export default function WriteStory() {
 const IDLE_MS = 20_000;
 const GROWN_AT = 6; // dopo 6 parti l'albero è cresciuto del tutto
 
-function treeGrowth(parts: number) {
-  return Math.min(1, parts / GROWN_AT);
-}
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },

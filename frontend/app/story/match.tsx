@@ -9,7 +9,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { api } from "@/src/api";
 import { NotifyCard } from "@/src/components/notify-card";
 import { AccountLink, DeleteNotice } from "@/src/components/retention";
-import { Tree } from "@/src/components/tree";
+import { JOURNEY, Tree } from "@/src/components/tree";
 import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { MatchProposal, StorySession, fmtDate } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -100,11 +100,11 @@ export default function MatchScreen() {
     const pending = status === "pending";
     return (
       <View style={styles.root} testID="match-chosen">
-        <TopBar testID="match-topbar" bloom={!pending} />
+        <TopBar hideTree testID="match-topbar" bloom={!pending} />
         <ScrollView contentContainerStyle={styles.content}>
           {/* L'albero fiorisce quando lo psicologo accetta */}
           <View style={styles.treeWrap}>
-            <Tree width={200} lights={false} bloom={!pending} testID={pending ? "match-tree" : "match-tree-bloom"} />
+            <Tree width={220} lights={false} growth={pending ? JOURNEY.proposal : JOURNEY.accepted} bloom={!pending} leaves testID={pending ? "match-tree" : "match-tree-bloom"} />
           </View>
           <View style={[styles.state, pending ? styles.statePending : styles.stateOk]} testID={`match-status-${status}`}>
             <Feather name={pending ? "clock" : "check-circle"} size={22} color={colors.onBrandTertiary} />
@@ -151,7 +151,7 @@ export default function MatchScreen() {
   if (!first) {
     return (
       <View style={styles.root} testID="match-empty">
-        <TopBar testID="match-topbar" />
+        <TopBar testID="match-topbar" growth={JOURNEY.proposal} />
         <ScrollView contentContainerStyle={styles.content}>
           {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} /> : null}
           <Text style={styles.title}>Per ora non abbiamo trovato lo psicologo giusto.</Text>
@@ -174,7 +174,7 @@ export default function MatchScreen() {
   const isAiChoice = first.psychologist.id === match.proposals[0]?.psychologist.id;
   return (
     <View style={styles.root} testID="match-screen">
-      <TopBar testID="match-topbar" />
+      <TopBar testID="match-topbar" growth={JOURNEY.proposal} />
       <ScrollView contentContainerStyle={styles.content}>
         {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} /> : null}
         <Text style={styles.kicker}>{isAiChoice ? "TI PROPONIAMO" : "UN'ALTRA OPZIONE"}</Text>

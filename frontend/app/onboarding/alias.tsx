@@ -1,3 +1,4 @@
+import { JOURNEY } from "@/src/components/tree";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Text, TextInput, View } from "react-native";
@@ -47,7 +48,7 @@ export default function Alias() {
 
   return (
     <View style={styles.root} testID="alias-screen">
-      <TopBar testID="alias-topbar" step={2} total={3} />
+      <TopBar growth={JOURNEY.onboarding} testID="alias-topbar" step={2} total={3} />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
         <Text style={styles.title}>Come vuoi che ti chiamiamo?</Text>
         <Text style={styles.body}>Puoi usare un nome inventato. Lo vedrà solo lo psicologo a cui verrà assegnata la tua richiesta.</Text>

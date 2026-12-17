@@ -1,4 +1,5 @@
 import Feather from "@react-native-vector-icons/feather";
+import { JOURNEY } from "@/src/components/tree";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
@@ -41,7 +42,7 @@ export default function ChooseMode() {
 
   return (
     <View style={styles.root} testID="story-mode-screen">
-      <TopBar testID="story-mode-topbar" />
+      <TopBar growth={JOURNEY.storyStart} testID="story-mode-topbar" />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>Come preferisci raccontare?</Text>
         <Text style={styles.body}>
