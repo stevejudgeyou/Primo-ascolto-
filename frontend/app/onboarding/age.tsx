@@ -1,4 +1,5 @@
 import Feather from "@react-native-vector-icons/feather";
+import { JOURNEY } from "@/src/components/tree";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
@@ -20,7 +21,7 @@ export default function AgeGate() {
 
   return (
     <View style={styles.root} testID="age-screen">
-      <TopBar testID="age-topbar" step={1} total={3} />
+      <TopBar growth={JOURNEY.onboarding} testID="age-topbar" step={1} total={3} />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>Hai almeno 18 anni?</Text>
         <Text style={styles.body}>

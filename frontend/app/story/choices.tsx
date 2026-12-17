@@ -1,6 +1,7 @@
 // Step 6: la persona conferma i temi proposti dall'IA e indica le sue preferenze.
 // Le sue scelte valgono più di quelle dell'IA e servono allo Step 7 (match.tsx) per scegliere lo psicologo.
 import Feather from "@react-native-vector-icons/feather";
+import { JOURNEY } from "@/src/components/tree";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
@@ -108,7 +109,7 @@ export default function ChoicesScreen() {
 
   return (
     <View style={styles.root} testID="choices-screen">
-      <TopBar testID="choices-topbar" />
+      <TopBar growth={JOURNEY.choices} testID="choices-topbar" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
         <Text style={styles.title}>Di cosa vuoi parlare?</Text>
         <Text style={styles.body}>

@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, getPersonToken, setPersonToken } from "@/src/api";
 import { LogoMark } from "@/src/components/logo";
-import { Tree } from "@/src/components/tree";
+import { JOURNEY, Tree } from "@/src/components/tree";
 import { EmergencyNote, Footer, PrimaryButton } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -66,7 +66,7 @@ export default function Welcome() {
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
         <View style={[styles.hero, { paddingTop: insets.top + spacing.xl }]}>
           <View style={styles.tree}>
-            <Tree width={treeWidth} testID="welcome-tree" />
+            <Tree width={treeWidth} growth={JOURNEY.welcome} leaves testID="welcome-tree" />
           </View>
           <View style={styles.brand} testID="welcome-brand">
             <LogoMark size={28} />

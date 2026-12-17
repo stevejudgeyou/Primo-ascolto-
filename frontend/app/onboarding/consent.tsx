@@ -1,3 +1,4 @@
+import { JOURNEY } from "@/src/components/tree";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
@@ -55,7 +56,7 @@ export default function ConsentScreen() {
 
   return (
     <View style={styles.root} testID="consent-screen">
-      <TopBar testID="consent-topbar" step={3} total={3} />
+      <TopBar growth={JOURNEY.onboarding} testID="consent-topbar" step={3} total={3} />
       {!doc ? (
         <View style={styles.center}>
           {loadError ? (

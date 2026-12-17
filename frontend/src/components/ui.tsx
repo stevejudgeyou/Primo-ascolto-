@@ -55,12 +55,18 @@ export function TopBar({
   step,
   total,
   bloom,
+  growth = 1,
+  hideTree,
   testID,
 }: {
   step?: number;
   total?: number;
   /** L'albero fiorito: lo psicologo ha accettato la richiesta. */
   bloom?: boolean;
+  /** Quanto è cresciuto l'albero in questa tappa del percorso (vedi JOURNEY). */
+  growth?: number;
+  /** Niente albero in alto: la schermata ne ha già uno grande. */
+  hideTree?: boolean;
   testID: string;
 }) {
   const styles = useStyles();
@@ -72,9 +78,11 @@ export function TopBar({
         <Feather name="arrow-left" size={22} color={colors.onSurface} />
       </Pressable>
       {step && total ? <Text style={styles.stepText}>Passo {step} di {total}</Text> : null}
-      <View style={styles.treeMark}>
-        <Tree width={64} lights={false} bloom={bloom} testID={`${testID}-tree${bloom ? "-bloom" : ""}`} />
-      </View>
+      {hideTree ? null : (
+        <View style={styles.treeMark}>
+          <Tree width={84} lights={false} bloom={bloom} growth={growth} memory="bar" testID={`${testID}-tree${bloom ? "-bloom" : ""}`} />
+        </View>
+      )}
     </View>
   );
 }
