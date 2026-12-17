@@ -1,5 +1,5 @@
 import Feather from "@react-native-vector-icons/feather";
-import { router } from "expo-router";
+import { Href, router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -24,6 +24,9 @@ export default function Welcome() {
   const { width } = useWindowDimensions();
   const treeWidth = Math.min(width - spacing.xl * 2, 300);
   const [checking, setChecking] = useState(true);
+  // La home si apre sempre (anche con la freccia indietro o scrivendo l'indirizzo):
+  // chi ha già iniziato trova "Riprendi da dove eri" invece di "Inizia".
+  const [resume, setResume] = useState<Href | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -33,7 +36,7 @@ export default function Welcome() {
           const me = await api("/persons/me", { auth: true });
           if (me.token) await setPersonToken(me.token); // resta collegato finché usa l'app
           const cs = me.current_session;
-          router.replace(
+          const next: Href =
             !me.consent
               ? "/onboarding/consent"
               : cs?.status === "recorded"
@@ -42,9 +45,8 @@ export default function Welcome() {
                   ? cs.mode === "audio"
                     ? "/story/record"
                     : "/story/write"
-                  : "/onboarding/done",
-          );
-          return;
+                  : "/onboarding/done";
+          setResume(next);
         } catch {
           await setPersonToken(null);
         }
@@ -93,7 +95,11 @@ export default function Welcome() {
         </View>
       </ScrollView>
       <Footer>
-        <PrimaryButton testID="welcome-start-button" label="Inizia" onPress={() => router.push("/onboarding/age")} />
+        {resume ? (
+          <PrimaryButton testID="welcome-resume-button" label="Riprendi da dove eri" onPress={() => router.push(resume)} />
+        ) : (
+          <PrimaryButton testID="welcome-start-button" label="Inizia" onPress={() => router.push("/onboarding/age")} />
+        )}
         <PrimaryButton testID="welcome-psy-button" label="Sei psicologa o psicologo? Entra qui" variant="ghost" onPress={() => router.push("/psy/login")} />
       </Footer>
     </View>
