@@ -72,20 +72,164 @@ const VB_W = 360;
 const GROUND_Y = 206;
 const VB_BOTTOM = 214;
 
-// Tronco: una curva a "serpente" che sale. Il primo tratto parte sotto la linea
-// del terreno ed è nascosto da un ritaglio, così il tronco non va mai sotto terra.
-const ROOT = 14;
-const TRUNK_LEN = 208.9; // lunghezza della curva sopra il terreno (misurata)
-const TRUNK_TOTAL = ROOT + TRUNK_LEN;
-const TRUNK =
-  "M210 220 L210 206 C192 188 230 172 212 150 C196 130 230 114 210 92 C194 74 224 58 206 36 C200 26 204 18 208 12";
-// Strati del tronco: più spesso in basso, più sottile in alto (larghezza, fin dove arriva).
-const LAYERS: [number, number][] = [
-  [20, 0.34],
-  [15, 0.62],
-  [11, 0.84],
-  [7, 1],
+// Tronco: una curva a "serpente" che sale (segmenti di Bézier sopra il terreno).
+const TRUNK_CURVES: [number, number][][] = [
+  [
+    [210, 206],
+    [192, 188],
+    [230, 172],
+    [212, 150],
+  ],
+  [
+    [212, 150],
+    [196, 130],
+    [230, 114],
+    [210, 92],
+  ],
+  [
+    [210, 92],
+    [194, 74],
+    [224, 58],
+    [206, 36],
+  ],
+  [
+    [206, 36],
+    [200, 26],
+    [204, 18],
+    [208, 12],
+  ],
 ];
+const BARK_DARK = "#5a4031";
+
+/** Punti della linea centrale del tronco, a passi regolari di lunghezza. */
+const SPINE: { x: number; y: number; nx: number; ny: number; s: number }[] =
+  (() => {
+    const raw: [number, number][] = [];
+    for (const [p0, p1, p2, p3] of TRUNK_CURVES) {
+      for (let i = raw.length ? 1 : 0; i <= 40; i++) {
+        const t = i / 40;
+        const u = 1 - t;
+        raw.push([
+          u * u * u * p0[0] +
+            3 * u * u * t * p1[0] +
+            3 * u * t * t * p2[0] +
+            t * t * t * p3[0],
+          u * u * u * p0[1] +
+            3 * u * u * t * p1[1] +
+            3 * u * t * t * p2[1] +
+            t * t * t * p3[1],
+        ]);
+      }
+    }
+    const len = [0];
+    for (let i = 1; i < raw.length; i++)
+      len.push(
+        len[i - 1] +
+          Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]),
+      );
+    const total = len[len.length - 1];
+    return raw.map(([x, y], i) => {
+      const a = raw[Math.max(0, i - 1)];
+      const b = raw[Math.min(raw.length - 1, i + 1)];
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      // Normale verso sinistra (lato della luce).
+      const s = len[i] / total;
+      // Vicino a terra la base si apre in orizzontale, come le radici.
+      const k = Math.min(1, s / 0.14);
+      const nx = -(1 - k) + k * ((b[1] - a[1]) / d);
+      const ny = k * (-(b[0] - a[0]) / d);
+      const m = Math.hypot(nx, ny) || 1;
+      return { x, y, nx: nx / m, ny: ny / m, s };
+    });
+  })();
+
+/**
+ * Larghezza di metà tronco a sinistra e a destra: largo e svasato alla base
+ * (come le radici), si assottiglia verso l'alto con qualche rigonfiamento dove
+ * il tronco curva, e i due lati non sono mai uguali.
+ */
+function halfWidth(s: number, side: 1 | -1) {
+  const taper = 14 - 11.5 * Math.pow(s, 0.6);
+  const flare = 8 * Math.exp(-s / 0.09) * (side === 1 ? 1.1 : 0.9);
+  const knots = 1.3 * Math.sin(s * Math.PI * 6 + (side === 1 ? 0.6 : 2.1));
+  return Math.max(1.6, taper + flare + knots * (1 - s));
+}
+
+// Solchi della corteccia: [inizio, fine, posizione fra i bordi].
+const GROOVES: [number, number, number][] = [
+  [0.06, 0.2, -0.55],
+  [0.24, 0.34, -0.4],
+  [0.4, 0.5, -0.6],
+  [0.12, 0.2, 0.15],
+  [0.52, 0.6, -0.35],
+  [0.66, 0.74, -0.5],
+];
+
+/**
+ * Contorno di una fascia del tronco fra i lati `from` e `to` (da −1, bordo destro,
+ * a 1, bordo sinistro), cresciuto fino a `f`. `thick` ingrossa il tronco col tempo.
+ */
+function trunkBand(
+  f: number,
+  from: number,
+  to: number,
+  thick: number,
+  s0 = 0,
+  s1 = 1,
+) {
+  const pts = SPINE.filter((p) => p.s >= s0 && p.s <= Math.min(f, s1));
+  if (pts.length < 2) return "";
+  const at = (p: (typeof pts)[number], k: number, dy = 0) => {
+    // Verso la punta il tronco si stringe come un ramo giovane.
+    const tip = Math.min(1, (f - p.s) / 0.12 + 0.25);
+    const d = halfWidth(p.s, k >= 0 ? 1 : -1) * thick * tip * k;
+    return `${(p.x + p.nx * d).toFixed(1)} ${(p.y + p.ny * d + dy).toFixed(1)}`;
+  };
+  // Il primo punto scende sotto terra: il ritaglio lo nasconde, così non resta un buco.
+  const root = s0 === 0;
+  const up = [
+    ...(root ? [at(pts[0], to, 12)] : []),
+    ...pts.map((p) => at(p, to)),
+  ];
+  const down = [
+    ...pts.map((p) => at(p, from)).reverse(),
+    ...(root ? [at(pts[0], from, 12)] : []),
+  ];
+  return `M${up.join(" L")} L${down.join(" L")} Z`;
+}
+
+/** Ramo che si assottiglia (più largo dove esce dal tronco), cresciuto fino a `k`. */
+function branchShape(
+  sx: number,
+  sy: number,
+  cx: number,
+  cy: number,
+  ex: number,
+  ey: number,
+  k: number,
+) {
+  const left: string[] = [];
+  const right: string[] = [];
+  const n = 14;
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n) * k;
+    const u = 1 - t;
+    const x = u * u * sx + 2 * u * t * cx + t * t * ex;
+    const y = u * u * sy + 2 * u * t * cy + t * t * ey;
+    const dx = 2 * u * (cx - sx) + 2 * t * (ex - cx);
+    const dy = 2 * u * (cy - sy) + 2 * t * (ey - cy);
+    const d = Math.hypot(dx, dy) || 1;
+    const w = 3.6 - 2.4 * (i / n) + (i === 0 ? 1.2 : 0);
+    left.push(
+      `${(x - (dy / d) * w).toFixed(1)} ${(y + (dx / d) * w).toFixed(1)}`,
+    );
+    right.push(
+      `${(x + (dy / d) * w).toFixed(1)} ${(y - (dx / d) * w).toFixed(1)}`,
+    );
+  }
+  return `M${left.join(" L")} L${right.reverse().join(" L")} Z`;
+}
+
 // Punti della curva ogni 5% della lunghezza (misurati), per seguire la punta.
 const TIP: [number, number][] = [
   [210, 206],
@@ -333,6 +477,8 @@ export function Tree({
   const f = trunkFraction(g);
   const [tx, ty] = tipAt(f);
   const crownK = 0.55 + 0.45 * g;
+  // Il tronco si ingrossa mentre cresce, come un albero vero.
+  const thick = 0.55 + 0.45 * g;
   const shown = PADS.map((p) => ({ p, ...padProgress(p[0], g) }));
 
   // Si mostra solo la parte alta che serve: l'albero piccolo non lascia spazio vuoto sopra.
@@ -408,57 +554,48 @@ export function Tree({
           {shown.map(({ p, branch }, i) => {
             if (branch <= 0) return null;
             const [, [sx, sy], ex, ey, , h] = p;
-            const d = `M${sx} ${sy} Q${(sx + ex) / 2} ${Math.min(sy, ey) - 14} ${ex} ${ey + h * 0.2}`;
-            const len = Math.hypot(ex - sx, ey - sy) * 1.15;
-            const dash = `${len * branch} ${len * 2}`;
+            const d = branchShape(
+              sx,
+              sy,
+              (sx + ex) / 2,
+              Math.min(sy, ey) - 14,
+              ex,
+              ey + h * 0.2,
+              branch,
+            );
             return (
               <G key={`br${i}`}>
                 <Path
                   d={d}
-                  fill="none"
+                  fill={BARK}
                   stroke={BARK_OUT}
-                  strokeWidth={8}
-                  strokeLinecap="round"
-                  strokeDasharray={dash}
-                />
-                <Path
-                  d={d}
-                  fill="none"
-                  stroke={BARK}
-                  strokeWidth={4.5}
-                  strokeLinecap="round"
-                  strokeDasharray={dash}
+                  strokeWidth={2.4}
+                  strokeLinejoin="round"
                 />
               </G>
             );
           })}
           {/* Tronco */}
           <G clipPath="url(#above-ground)">
-            {[0, 1, 2].map((tone) =>
-              LAYERS.map(([w, upTo]) => {
-                const v = ROOT + Math.min(f, upTo) * TRUNK_LEN;
-                const props =
-                  tone === 0
-                    ? { stroke: BARK_OUT, strokeWidth: w + 4.5 }
-                    : tone === 1
-                      ? { stroke: BARK, strokeWidth: w }
-                      : {
-                          stroke: BARK_LIGHT,
-                          strokeWidth: w * 0.38,
-                          transform: `translate(${-w * 0.22} 0)`,
-                        };
-                return (
-                  <Path
-                    key={`t${tone}-${w}`}
-                    d={TRUNK}
-                    fill="none"
-                    strokeLinecap="round"
-                    strokeDasharray={`${v} ${TRUNK_TOTAL}`}
-                    {...props}
-                  />
-                );
-              }),
-            )}
+            {/* Cel-shading: base, ombra a destra, luce a sinistra, contorno sopra */}
+            <Path d={trunkBand(f, -1, 1, thick)} fill={BARK} />
+            <Path d={trunkBand(f, -1, -0.15, thick)} fill={BARK_DARK} />
+            <Path d={trunkBand(f, 0.35, 0.75, thick)} fill={BARK_LIGHT} />
+            {GROOVES.map(([a, b, k], i) => (
+              <Path
+                key={`g${i}`}
+                d={trunkBand(f, k - 0.07, k + 0.07, thick, a, b)}
+                fill={BARK_OUT}
+                opacity={0.55}
+              />
+            ))}
+            <Path
+              d={trunkBand(f, -1, 1, thick)}
+              fill="none"
+              stroke={BARK_OUT}
+              strokeWidth={3}
+              strokeLinejoin="round"
+            />
           </G>
           <Path
             d={`M150 ${GROUND_Y} L270 ${GROUND_Y}`}
