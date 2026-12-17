@@ -6,6 +6,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, getPersonToken, setPersonToken } from "@/src/api";
+import { LogoMark } from "@/src/components/logo";
 import { Tree } from "@/src/components/tree";
 import { EmergencyNote, Footer, PrimaryButton } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -67,7 +68,10 @@ export default function Welcome() {
           <View style={styles.tree}>
             <Tree width={treeWidth} testID="welcome-tree" />
           </View>
-          <Text style={styles.kicker}>PRIMO ASCOLTO</Text>
+          <View style={styles.brand} testID="welcome-brand">
+            <LogoMark size={28} />
+            <Text style={styles.kicker}>RADURA · IL PRIMO ASCOLTO</Text>
+          </View>
           <Text style={styles.title}>Un primo passo, al tuo ritmo.</Text>
         </View>
         <View style={styles.body}>
@@ -104,7 +108,8 @@ const useStyles = makeStyles((c) => ({
     paddingBottom: spacing.md,
   },
   tree: { alignItems: "center", marginBottom: spacing.xl },
-  kicker: { fontFamily: fonts.text, fontSize: fontSize.sm, letterSpacing: 2, color: c.onBrandTertiary, marginBottom: spacing.sm },
+  brand: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.sm },
+  kicker: { fontFamily: fonts.text, fontSize: fontSize.sm, letterSpacing: 2, color: c.onBrandTertiary },
   title: { fontFamily: fonts.display, fontSize: 34, lineHeight: 42, color: c.onSurface, fontWeight: "500" },
   body: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl, gap: spacing.lg },
   lead: { fontFamily: fonts.display, fontSize: fontSize.xl, lineHeight: 30, color: c.onSurface },

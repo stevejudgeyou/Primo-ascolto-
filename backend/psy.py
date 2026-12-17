@@ -312,12 +312,12 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
         link = f"{os.environ.get('APP_URL', 'http://localhost:8081').rstrip('/')}/psy/reset?token={token}"
         text = (
             f"Ciao {doc['name']},\n\n"
-            "hai chiesto di scegliere una nuova password per Primo Ascolto. Apri questo link entro un'ora:\n\n"
+            "hai chiesto di scegliere una nuova password per Radura. Apri questo link entro un'ora:\n\n"
             f"{link}\n\n"
-            "Se non hai chiesto tu il cambio, ignora questa email: la tua password resta quella di prima.\n\nPrimo Ascolto"
+            "Se non hai chiesto tu il cambio, ignora questa email: la tua password resta quella di prima.\n\nRadura"
         )
         try:
-            await send_email(db, doc["email"], "Primo Ascolto: nuova password", text)
+            await send_email(db, doc["email"], "Radura: nuova password", text)
         except EmailError as exc:
             logging.getLogger(__name__).error("Email di recupero non inviata: %s", exc)
             raise HTTPException(503, "Non siamo riusciti a inviare l'email. Riprova tra qualche minuto.")

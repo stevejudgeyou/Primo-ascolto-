@@ -1,5 +1,5 @@
 // Albero stilizzato in alto nell'app (disegno approvato da Stefano, dicembre 2026).
-// È il simbolo di Primo Ascolto: cresce mentre la persona racconta (`growth`, da 0 a 1)
+// È il simbolo di Radura: cresce mentre la persona racconta (`growth`, da 0 a 1)
 // e fiorisce quando lo psicologo accetta la richiesta (`bloom`).
 // A dicembre ha palline e, nella versione grande, lucine colorate che si
 // accendono e spengono piano (ciclo di 4 secondi, mai lampeggi). Con
@@ -87,7 +87,7 @@ export function Tree({
           {g >= 0.6 ? <Path d="M60 22 C74 14 96 14 106 20 C92 26 72 26 60 22Z" fill={LEAF_LIGHT} /> : null}
         </G>
         <G fill="none" stroke={TRUNK} strokeLinecap="round" strokeLinejoin="round">
-          <Path d="M176 106 C170 92 156 88 150 78 C144 68 150 60 138 52 C128 46 116 48 106 44" strokeWidth={8.5} />
+          <Path d="M176 102 C170 90 156 88 150 78 C144 68 150 60 138 52 C128 46 116 48 106 44" strokeWidth={8.5} />
           {g >= 0.3 ? <Path d="M142 56 C132 50 128 44 130 40" strokeWidth={3.2} /> : null}
           {grown ? <Path d="M118 47 C100 46 80 46 60 42" strokeWidth={3} /> : null}
           {g >= 0.45 ? <Path d="M152 80 C160 74 166 66 166 58" strokeWidth={3} /> : null}

@@ -29,28 +29,28 @@ MAX_TOKENS = 5  # telefoni per account
 # Testi fissi. "url" è la schermata da aprire toccando la notifica (nessun dato della persona).
 NOTICES = {
     "psy_new_request": {
-        "title": "Primo Ascolto",
+        "title": "Radura",
         "body": "Hai una nuova richiesta. Apri l'app per leggerla.",
         "url": "/psy/requests",
     },
     "psy_new_message": {
-        "title": "Primo Ascolto",
+        "title": "Radura",
         "body": "Hai un nuovo messaggio. Apri l'app per leggerlo.",
         "url": "/psy/requests",
     },
     # Il messaggio ha fatto scattare il controllo del pericolo: avviso più forte, mai il contenuto
     "psy_urgent_message": {
-        "title": "Primo Ascolto",
+        "title": "Radura",
         "body": "Hai un messaggio segnato come urgente. Aprilo appena puoi.",
         "url": "/psy/requests",
     },
     "person_update": {
-        "title": "Primo Ascolto",
+        "title": "Radura",
         "body": "Hai un aggiornamento. Apri l'app per vederlo.",
         "url": "/story/match",
     },
     "person_new_message": {
-        "title": "Primo Ascolto",
+        "title": "Radura",
         "body": "Hai un nuovo messaggio. Apri l'app per leggerlo.",
         "url": "/story/match",
     },

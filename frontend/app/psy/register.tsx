@@ -111,7 +111,7 @@ export default function PsyRegister() {
           </View>
           <Text style={[form.small, { flex: 1, color: colors.onSurface }]}>
             Acconsento al trattamento dei miei dati professionali per verificare l&apos;iscrizione all&apos;Albo e per essere
-            proposto alle persone che usano Primo Ascolto.
+            proposto alle persone che usano Radura.
           </Text>
         </Pressable>
         <ErrorText testID="psy-register-error" message={error} />
