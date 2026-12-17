@@ -125,7 +125,7 @@ export default function AdminHome() {
     <View style={styles.root} testID="admin-screen">
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: spacing["3xl"] }]}>
         <Text style={styles.kicker}>PANNELLO</Text>
-        <Text style={styles.title}>Primo Ascolto</Text>
+        <Text style={styles.title}>Radura</Text>
 
         {stats.alerts.length ? (
           <View style={own.alert} testID="admin-alerts">
