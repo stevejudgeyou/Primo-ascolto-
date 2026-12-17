@@ -18,7 +18,8 @@
 //   si posano sul prato (circa 3 secondi). Con "riduci movimento" non succede nulla.
 // - Se la persona torna indietro o esce, l'albero resta com'era: non "perde" mai nulla.
 import { useEffect, useRef, useState } from "react";
-import { Image, Pressable } from "react-native";
+import { Image, Pressable, useWindowDimensions } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -50,9 +51,8 @@ export function storyGrowth(done: number) {
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
-// Albero a 21 tappe di crescita (ogni 0,05), sfondo trasparente. Il prato è un
-// livello a parte, uguale per tutte, così le immagini pesano meno.
-const ISLAND = require("@/assets/tree/island.png");
+// Albero a 21 tappe di crescita (ogni 0,05), visto di fronte, sfondo trasparente.
+// Il prato sotto è disegnato a parte (piatto, in 2D).
 const PLAIN = [
   require("@/assets/tree/g00.png"),
   require("@/assets/tree/g01.png"),
@@ -76,9 +76,12 @@ const PLAIN = [
   require("@/assets/tree/g19.png"),
   require("@/assets/tree/g20.png"),
 ];
-// A dicembre: le palline compaiono quando la chioma è aperta (dalla tappa 3).
-const FESTIVE_FROM = 3;
+// A dicembre: le palline compaiono quando la chioma è aperta (dalla tappa 0).
+const FESTIVE_FROM = 0;
 const FESTIVE = [
+  require("@/assets/tree/x00.png"),
+  require("@/assets/tree/x01.png"),
+  require("@/assets/tree/x02.png"),
   require("@/assets/tree/x03.png"),
   require("@/assets/tree/x04.png"),
   require("@/assets/tree/x05.png"),
@@ -101,16 +104,19 @@ const FESTIVE = [
 const BLOOM = require("@/assets/tree/g20-bloom.png");
 const BLOOM_FESTIVE = require("@/assets/tree/x20-bloom.png");
 
-// Proporzioni delle immagini (larghezza 480, altezza 680).
-const ASPECT = 680 / 480;
+// Proporzioni delle immagini (larghezza 480, altezza 565).
+const ASPECT = 565 / 480;
 // Dove inizia il disegno a ogni tappa (quota dall'alto, 0-1): serve per non
 // lasciare spazio vuoto sopra l'albero quando è piccolo.
 const TOPS = [
-  0.522, 0.499, 0.472, 0.449, 0.422, 0.397, 0.372, 0.346, 0.321, 0.296, 0.269,
-  0.244, 0.218, 0.191, 0.166, 0.141, 0.115, 0.082, 0.056, 0.028, 0.003,
+  0.678, 0.644, 0.612, 0.579, 0.547, 0.513, 0.48, 0.446, 0.412, 0.379, 0.347,
+  0.313, 0.28, 0.246, 0.212, 0.179, 0.138, 0.103, 0.073, 0.035, 0.009,
 ];
-// Quota del prato nell'immagine, dove si posano le foglioline.
-const LAWN = 0.8;
+// Colori del prato (cel-shading: ombra, tono medio, luce, contorno).
+const LAWN_SHADOW = "#86a98a";
+const LAWN_MID = "#a7c79a";
+const LAWN_LIGHT = "#c9e0b9";
+const LAWN_OUTLINE = "#34503f";
 // Lucine sulla chioma piena: [x, y] in proporzione all'immagine.
 const LED_SPOTS: [number, number][] = [
   [0.2, 0.3],
@@ -161,7 +167,7 @@ function useGrowth(target: number, memory: string) {
 }
 
 export function Tree({
-  width,
+  width: baseWidth,
   festive = isChristmas(),
   lights = true,
   growth = 1,
@@ -179,6 +185,9 @@ export function Tree({
   leaves?: boolean;
   testID?: string;
 }) {
+  // Su schermi larghi (computer) l'albero è più grande, così non si perde.
+  const { width: screenW } = useWindowDimensions();
+  const width = screenW >= 900 ? Math.round(baseWidth * 1.45) : baseWidth;
   const reduceMotion = useReducedMotion();
   const g = useGrowth(growth, memory);
   const [drops, setDrops] = useState<Drop[]>([]);
@@ -193,7 +202,11 @@ export function Tree({
   const step = Math.round(clamp(g) * 20);
   const top = TOPS[step];
   const fullH = width * ASPECT;
-  const height = fullH * (1 - top);
+  const treeH = fullH * (1 - top);
+  // Prato piatto sotto l'albero: la base del tronco ci affonda un poco.
+  const groundH = width * 0.09;
+  const sink = groundH * 0.45;
+  const height = treeH + groundH;
   const source =
     step === 20 && bloom
       ? festive
@@ -216,7 +229,7 @@ export function Tree({
           withTiming(0, { duration: 160 }),
         );
         const crownTop = (top + 0.04) * fullH;
-        const crownH = Math.max(20, (0.42 - top) * fullH * 0.7);
+        const crownH = Math.max(20, treeH * 0.35);
         const fresh = Array.from({ length: 10 }, (_, i) => ({
           id: nextId.current++,
           x: width * (0.28 + ((i * 37) % 44) / 100),
@@ -232,25 +245,15 @@ export function Tree({
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Image
-        source={ISLAND}
-        style={{
-          position: "absolute",
-          left: 0,
-          bottom: 0,
-          width,
-          height: fullH,
-        }}
-      />
       <Animated.View
         style={[
           {
             position: "absolute",
             left: 0,
-            bottom: 0,
+            bottom: groundH - sink,
             width,
             height: fullH,
-            transformOrigin: "50% 90%",
+            transformOrigin: "55% 100%",
           },
           shakeStyle,
         ]}
@@ -272,16 +275,58 @@ export function Tree({
             ))
           : null}
       </Animated.View>
+      <Lawn width={width} height={groundH} />
       {drops.map((d) => (
         <FallingLeaf
           key={d.id}
           {...d}
           size={Math.max(6, width / 26)}
-          groundY={(LAWN - top) * fullH}
+          groundY={treeH + groundH * 0.2}
           onDone={() => setDrops((all) => all.filter((y) => y.id !== d.id))}
         />
       ))}
     </Pressable>
+  );
+}
+
+/** Prato piatto disegnato: una collinetta con luce a sinistra e ombra a destra. */
+function Lawn({ width: w, height: h }: { width: number; height: number }) {
+  const mound = `M${0.05 * w} ${h} C${0.24 * w} ${-0.25 * h} ${0.76 * w} ${-0.25 * h} ${0.95 * w} ${h} Z`;
+  const shade = `M${0.6 * w} ${0.12 * h} C${0.78 * w} ${0.2 * h} ${0.9 * w} ${0.6 * h} ${0.95 * w} ${h} L${0.55 * w} ${h} C${0.62 * w} ${0.7 * h} ${0.64 * w} ${0.4 * h} ${0.6 * w} ${0.12 * h} Z`;
+  const light = `M${0.14 * w} ${0.62 * h} C${0.26 * w} ${0.12 * h} ${0.42 * w} ${0.02 * h} ${0.52 * w} ${0.04 * h} C${0.4 * w} ${0.2 * h} ${0.28 * w} ${0.4 * h} ${0.14 * w} ${0.62 * h} Z`;
+  const tufts = [0.2, 0.31, 0.68, 0.8].map((x, i) => {
+    const y = h * (i % 3 === 0 ? 0.42 : 0.2);
+    const s = h * 0.22;
+    return `M${x * w - s * 0.5} ${y} L${x * w} ${y - s} L${x * w + s * 0.2} ${y} M${x * w + s * 0.2} ${y} L${x * w + s * 0.7} ${y - s * 0.7}`;
+  });
+  return (
+    <Svg
+      width={w}
+      height={h}
+      style={{ position: "absolute", left: 0, bottom: 0 }}
+    >
+      <Path d={mound} fill={LAWN_MID} />
+      <Path d={shade} fill={LAWN_SHADOW} />
+      <Path d={light} fill={LAWN_LIGHT} />
+      {tufts.map((d, i) => (
+        <Path
+          key={i}
+          d={d}
+          stroke={LAWN_OUTLINE}
+          strokeWidth={1.2}
+          strokeLinecap="round"
+          fill="none"
+          opacity={0.6}
+        />
+      ))}
+      <Path
+        d={mound}
+        fill="none"
+        stroke={LAWN_OUTLINE}
+        strokeWidth={2}
+        strokeLinejoin="round"
+      />
+    </Svg>
   );
 }
 
