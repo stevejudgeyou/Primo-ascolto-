@@ -87,10 +87,15 @@ export function TopBar({
   );
 }
 
-export function Footer({ children }: { children: ReactNode }) {
+/** `flat`: senza la riga sopra (al benvenuto la testa ci poggia come su un prato). */
+export function Footer({ children, flat }: { children: ReactNode; flat?: boolean }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  return <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>{children}</View>;
+  return (
+    <View style={[styles.footer, flat && { borderTopWidth: 0 }, { paddingBottom: insets.bottom + spacing.lg }]}>
+      {children}
+    </View>
+  );
 }
 
 export function EmergencyNote({ testID }: { testID: string }) {
