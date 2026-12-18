@@ -1,5 +1,5 @@
-// Logo di Radura (scelto da Stefano, dicembre 2026): un germoglio nel cerchio chiaro della radura.
-// Lo stesso disegno è nell'icona dell'app (assets/images/icon.png, generata da docs/logo/radura-logo.svg).
+// Logo di AscoltaMente (scelto da Stefano, dicembre 2026): un germoglio nel cerchio.
+// Lo stesso disegno è nell'icona dell'app (assets/images/icon.png, generata da docs/logo/ascoltamente-logo.svg).
 import { View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
@@ -7,7 +7,7 @@ export const LOGO_DARK = "#4b5d50";
 
 export function LogoMark({ size, testID }: { size: number; testID?: string }) {
   return (
-    <View style={{ width: size, height: size }} testID={testID} accessibilityRole="image" accessibilityLabel="Radura">
+    <View style={{ width: size, height: size }} testID={testID} accessibilityRole="image" accessibilityLabel="AscoltaMente">
       <Svg width={size} height={size} viewBox="0 0 170 170">
         <Circle cx={85} cy={85} r={80} fill={LOGO_DARK} />
         <Circle cx={85} cy={92} r={46} fill="#f9f8f6" />

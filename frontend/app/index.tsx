@@ -12,7 +12,7 @@ import { JOURNEY, PIVOT_X, Tree } from "@/src/components/tree";
 import { EmergencyNote, Footer, PrimaryButton } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
-// Verdi della "radura" da cui sale la testa (scelti da Stefano il 18/12).
+// Verdi dello sfondo da cui sale la testa (scelti da Stefano il 18/12).
 const PANEL = "#E6EDE3";
 const GROUND = "#D3E0CC";
 
@@ -83,7 +83,7 @@ export default function Welcome() {
     <>
       <View style={styles.brand} testID="welcome-brand">
         <LogoMark size={28} />
-        <Text style={styles.kicker}>RADURA · IL PRIMO ASCOLTO</Text>
+        <Text style={styles.kicker}>AscoltaMente · il primo ascolto</Text>
       </View>
       <Text style={[styles.title, wide && styles.titleWide]}>
         {wide ? "Un primo passo,\nal tuo ritmo." : "Un primo passo, al tuo ritmo."}
