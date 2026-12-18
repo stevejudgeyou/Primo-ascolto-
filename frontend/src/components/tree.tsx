@@ -122,7 +122,7 @@ const TOPS = [
 const FRAME_SCALE = 1.2;
 // Base del tronco sulla calotta (in proporzione all'immagine): è il perno su cui
 // l'albero si scuote.
-const PIVOT_X = 0.546;
+export const PIVOT_X = 0.546;
 const PIVOT_Y = 0.677;
 // Cima della calotta (in proporzione all'altezza): lì si posano le foglioline.
 const DOME_TOP = 0.672;
@@ -183,9 +183,12 @@ export function Tree({
   bloom = false,
   memory = "main",
   leaves: touchLeaves = false,
+  frameWidth,
   testID,
 }: {
   width: number;
+  /** Larghezza esatta del disegno (testa compresa), senza ingrandimenti automatici. */
+  frameWidth?: number;
   festive?: boolean;
   lights?: boolean;
   growth?: number;
@@ -196,9 +199,9 @@ export function Tree({
 }) {
   // Su schermi larghi (computer) l'albero è più grande, così non si perde.
   const { width: screenW } = useWindowDimensions();
-  const width = Math.round(
-    baseWidth * FRAME_SCALE * (screenW >= 900 ? 1.45 : 1),
-  );
+  const width =
+    frameWidth ??
+    Math.round(baseWidth * FRAME_SCALE * (screenW >= 900 ? 1.45 : 1));
   const reduceMotion = useReducedMotion();
   const g = useGrowth(growth, memory);
   const [drops, setDrops] = useState<Drop[]>([]);
