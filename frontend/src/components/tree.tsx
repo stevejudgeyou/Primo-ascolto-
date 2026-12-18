@@ -1,6 +1,8 @@
 // Albero di Radura (scelto da Stefano, 17 dicembre 2026): un albero con il tronco
-// a trecce che si attorcigliano, chioma a cupola fatta di tante foglioline e una
-// piccola isola di prato, in stile cel-shading (pochi toni netti e contorno scuro).
+// a trecce che si attorcigliano, chioma a cupola fatta di tante foglioline, in
+// stile cel-shading (pochi toni netti e contorno scuro). Dal 18 dicembre 2026
+// cresce su una testa "tagliata" vista di profilo (si vede solo la calotta):
+// ogni filo della treccia scende sulla calotta e diventa una radice.
 //
 // Le immagini in assets/tree sono ricavate dal modello 3D di prova
 // (https://claude.ai/artifact/Uh2znUD1gHxQaCKMPLB9TZ), sempre visto di fronte:
@@ -15,11 +17,12 @@
 // - A dicembre ha le palline e, quando è grande, lucine che si accendono e
 //   spengono piano (ciclo di 4 secondi, mai lampeggi).
 // - `leaves`: se si tocca l'albero si scuote e scendono foglioline verde vivo che
-//   si posano sul prato (circa 3 secondi). Con "riduci movimento" non succede nulla.
+//   si posano sulla testa (circa 3 secondi). Ogni tocco fa cadere foglie nuove in
+//   punti a caso, senza fermare quelle già in volo. Con "riduci movimento" non
+//   succede nulla.
 // - Se la persona torna indietro o esce, l'albero resta com'era: non "perde" mai nulla.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Image, Pressable, useWindowDimensions } from "react-native";
-import Svg, { Path } from "react-native-svg";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -51,8 +54,9 @@ export function storyGrowth(done: number) {
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
-// Albero a 21 tappe di crescita (ogni 0,05), visto di fronte, sfondo trasparente.
-// Il prato sotto è disegnato a parte (piatto, in 2D).
+// Albero a 21 tappe di crescita (ogni 0,05), visto di fronte, sfondo trasparente,
+// con le radici già appoggiate sulla calotta. La testa è un'immagine a parte
+// (HEAD), con la stessa inquadratura: resta ferma quando l'albero si scuote.
 const PLAIN = [
   require("@/assets/tree/g00.png"),
   require("@/assets/tree/g01.png"),
@@ -103,31 +107,36 @@ const FESTIVE = [
 ];
 const BLOOM = require("@/assets/tree/g20-bloom.png");
 const BLOOM_FESTIVE = require("@/assets/tree/x20-bloom.png");
+const HEAD = require("@/assets/tree/head.png");
 
-// Proporzioni delle immagini (larghezza 480, altezza 565).
-const ASPECT = 565 / 480;
+// Proporzioni delle immagini (larghezza 560, altezza 766).
+const ASPECT = 766 / 560;
 // Dove inizia il disegno a ogni tappa (quota dall'alto, 0-1): serve per non
 // lasciare spazio vuoto sopra l'albero quando è piccolo.
 const TOPS = [
-  0.678, 0.644, 0.612, 0.579, 0.547, 0.513, 0.48, 0.446, 0.412, 0.379, 0.347,
-  0.313, 0.28, 0.246, 0.212, 0.179, 0.138, 0.103, 0.073, 0.035, 0.009,
+  0.487, 0.463, 0.44, 0.416, 0.394, 0.37, 0.346, 0.322, 0.298, 0.274, 0.25,
+  0.226, 0.202, 0.179, 0.155, 0.131, 0.1, 0.077, 0.053, 0.028, 0.006,
 ];
-// Colori del prato (cel-shading: ombra, tono medio, luce, contorno).
-const LAWN_SHADOW = "#86a98a";
-const LAWN_MID = "#a7c79a";
-const LAWN_LIGHT = "#c9e0b9";
-const LAWN_OUTLINE = "#34503f";
+// L'immagine comprende anche la testa, più larga della chioma: a parità di
+// `width` chiesta, la disegniamo un po' più larga perché l'albero resti grande uguale.
+const FRAME_SCALE = 1.2;
+// Base del tronco sulla calotta (in proporzione all'immagine): è il perno su cui
+// l'albero si scuote.
+const PIVOT_X = 0.546;
+const PIVOT_Y = 0.677;
+// Cima della calotta (in proporzione all'altezza): lì si posano le foglioline.
+const DOME_TOP = 0.672;
 // Lucine sulla chioma piena: [x, y] in proporzione all'immagine.
 const LED_SPOTS: [number, number][] = [
-  [0.2, 0.3],
-  [0.32, 0.36],
-  [0.46, 0.33],
-  [0.6, 0.37],
-  [0.74, 0.31],
-  [0.28, 0.2],
-  [0.52, 0.17],
-  [0.7, 0.21],
-  [0.4, 0.26],
+  [0.216, 0.214],
+  [0.315, 0.257],
+  [0.431, 0.236],
+  [0.547, 0.264],
+  [0.664, 0.221],
+  [0.282, 0.143],
+  [0.481, 0.121],
+  [0.63, 0.15],
+  [0.382, 0.186],
 ];
 const LED_COLORS = ["#f2c14e", "#e07a66", "#7fb6e0", "#f6f1d0", "#b9a0e0"];
 /** Verdi vivi: le foglioline sono fresche, non secche. */
@@ -187,10 +196,17 @@ export function Tree({
 }) {
   // Su schermi larghi (computer) l'albero è più grande, così non si perde.
   const { width: screenW } = useWindowDimensions();
-  const width = screenW >= 900 ? Math.round(baseWidth * 1.45) : baseWidth;
+  const width = Math.round(
+    baseWidth * FRAME_SCALE * (screenW >= 900 ? 1.45 : 1),
+  );
   const reduceMotion = useReducedMotion();
   const g = useGrowth(growth, memory);
   const [drops, setDrops] = useState<Drop[]>([]);
+  // Sempre la stessa funzione: così un tocco nuovo non fa ripartire le foglie in volo.
+  const removeDrop = useCallback(
+    (id: number) => setDrops((all) => all.filter((d) => d.id !== id)),
+    [],
+  );
   const nextId = useRef(0);
   const shake = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({
@@ -202,11 +218,10 @@ export function Tree({
   const step = Math.round(clamp(g) * 20);
   const top = TOPS[step];
   const fullH = width * ASPECT;
-  const treeH = fullH * (1 - top);
-  // Prato piatto sotto l'albero: la base del tronco ci affonda un poco.
-  const groundH = width * 0.09;
-  const sink = groundH * 0.45;
-  const height = treeH + groundH;
+  // Si taglia lo spazio vuoto sopra la chioma quando l'albero è piccolo.
+  const height = fullH * (1 - top);
+  // Dove si posano le foglioline (la cima della testa), dall'alto del riquadro.
+  const groundY = (DOME_TOP - top) * fullH;
   const source =
     step === 20 && bloom
       ? festive
@@ -228,32 +243,40 @@ export function Tree({
           withTiming(-0.25, { duration: 140 }),
           withTiming(0, { duration: 160 }),
         );
-        const crownTop = (top + 0.04) * fullH;
-        const crownH = Math.max(20, treeH * 0.35);
-        const fresh = Array.from({ length: 10 }, (_, i) => ({
+        // Ogni tocco: foglie nuove in punti a caso della chioma, con tempi e
+        // direzioni a caso. Quelle già in volo continuano per conto loro.
+        const crownTop = (TOPS[step] + 0.03) * fullH - top * fullH;
+        const crownH = Math.max(16, (DOME_TOP - TOPS[step]) * fullH * 0.4);
+        const n = 7 + Math.floor(Math.random() * 5);
+        const fresh = Array.from({ length: n }, () => ({
           id: nextId.current++,
-          x: width * (0.28 + ((i * 37) % 44) / 100),
-          y: crownTop + crownH * (0.4 + ((i * 23) % 50) / 100) - top * fullH,
-          dx: (i % 2 ? 1 : -1) * (10 + ((i * 13) % 18)),
-          delay: 120 + i * 80,
-          color: LEAF_COLORS[i % LEAF_COLORS.length],
+          x: width * (0.3 + Math.random() * 0.48),
+          y: crownTop + crownH * (0.3 + Math.random() * 0.7),
+          dx: (Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 22),
+          delay: Math.random() * 700,
+          color: LEAF_COLORS[Math.floor(Math.random() * LEAF_COLORS.length)],
+          land: Math.random() * 0.06 * fullH,
         }));
-        setDrops((d) => [...d.slice(-20), ...fresh]);
+        setDrops((d) => [...d.slice(-30), ...fresh]);
       }}
       style={{ width, height, overflow: "hidden" }}
       testID={testID}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
+      <Image
+        source={HEAD}
+        style={{ position: "absolute", left: 0, bottom: 0, width, height: fullH }}
+      />
       <Animated.View
         style={[
           {
             position: "absolute",
             left: 0,
-            bottom: groundH - sink,
+            bottom: 0,
             width,
             height: fullH,
-            transformOrigin: "55% 100%",
+            transformOrigin: `${PIVOT_X * 100}% ${PIVOT_Y * 100}%`,
           },
           shakeStyle,
         ]}
@@ -275,58 +298,16 @@ export function Tree({
             ))
           : null}
       </Animated.View>
-      <Lawn width={width} height={groundH} />
       {drops.map((d) => (
         <FallingLeaf
           key={d.id}
           {...d}
           size={Math.max(6, width / 26)}
-          groundY={treeH + groundH * 0.2}
-          onDone={() => setDrops((all) => all.filter((y) => y.id !== d.id))}
+          groundY={groundY + d.land}
+          onDone={removeDrop}
         />
       ))}
     </Pressable>
-  );
-}
-
-/** Prato piatto disegnato: una collinetta con luce a sinistra e ombra a destra. */
-function Lawn({ width: w, height: h }: { width: number; height: number }) {
-  const mound = `M${0.05 * w} ${h} C${0.24 * w} ${-0.25 * h} ${0.76 * w} ${-0.25 * h} ${0.95 * w} ${h} Z`;
-  const shade = `M${0.6 * w} ${0.12 * h} C${0.78 * w} ${0.2 * h} ${0.9 * w} ${0.6 * h} ${0.95 * w} ${h} L${0.55 * w} ${h} C${0.62 * w} ${0.7 * h} ${0.64 * w} ${0.4 * h} ${0.6 * w} ${0.12 * h} Z`;
-  const light = `M${0.14 * w} ${0.62 * h} C${0.26 * w} ${0.12 * h} ${0.42 * w} ${0.02 * h} ${0.52 * w} ${0.04 * h} C${0.4 * w} ${0.2 * h} ${0.28 * w} ${0.4 * h} ${0.14 * w} ${0.62 * h} Z`;
-  const tufts = [0.2, 0.31, 0.68, 0.8].map((x, i) => {
-    const y = h * (i % 3 === 0 ? 0.42 : 0.2);
-    const s = h * 0.22;
-    return `M${x * w - s * 0.5} ${y} L${x * w} ${y - s} L${x * w + s * 0.2} ${y} M${x * w + s * 0.2} ${y} L${x * w + s * 0.7} ${y - s * 0.7}`;
-  });
-  return (
-    <Svg
-      width={w}
-      height={h}
-      style={{ position: "absolute", left: 0, bottom: 0 }}
-    >
-      <Path d={mound} fill={LAWN_MID} />
-      <Path d={shade} fill={LAWN_SHADOW} />
-      <Path d={light} fill={LAWN_LIGHT} />
-      {tufts.map((d, i) => (
-        <Path
-          key={i}
-          d={d}
-          stroke={LAWN_OUTLINE}
-          strokeWidth={1.2}
-          strokeLinecap="round"
-          fill="none"
-          opacity={0.6}
-        />
-      ))}
-      <Path
-        d={mound}
-        fill="none"
-        stroke={LAWN_OUTLINE}
-        strokeWidth={2}
-        strokeLinejoin="round"
-      />
-    </Svg>
   );
 }
 
@@ -337,10 +318,12 @@ type Drop = {
   dx: number;
   delay: number;
   color: string;
+  land: number;
 };
 
 /** Una fogliolina che volteggia piano e si posa sul prato, poi sparisce. */
 function FallingLeaf({
+  id,
   x,
   y,
   dx,
@@ -349,16 +332,20 @@ function FallingLeaf({
   size,
   groundY,
   onDone,
-}: Omit<Drop, "id"> & { size: number; groundY: number; onDone: () => void }) {
+}: Omit<Drop, "land"> & {
+  size: number;
+  groundY: number;
+  onDone: (id: number) => void;
+}) {
   const t = useSharedValue(0);
   useEffect(() => {
     t.value = withDelay(
       delay,
       withTiming(1, { duration: 2600, easing: Easing.out(Easing.quad) }),
     );
-    const timer = setTimeout(onDone, delay + 3200);
+    const timer = setTimeout(() => onDone(id), delay + 3200);
     return () => clearTimeout(timer);
-  }, [delay, onDone, t]);
+  }, [delay, id, onDone, t]);
   const style = useAnimatedStyle(() => {
     const v = t.value;
     const fall = Math.min(1, v * 1.15);

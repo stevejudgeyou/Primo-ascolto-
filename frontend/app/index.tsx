@@ -22,7 +22,7 @@ export default function Welcome() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const treeWidth = Math.min(width - spacing.xl * 2, 300);
+  const treeWidth = Math.min(width - spacing.xl * 2, 230);
   const [checking, setChecking] = useState(true);
   // La home si apre sempre (anche con la freccia indietro o scrivendo l'indirizzo):
   // chi ha già iniziato trova "Riprendi da dove eri" invece di "Inizia".
