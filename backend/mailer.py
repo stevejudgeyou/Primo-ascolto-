@@ -35,7 +35,7 @@ async def send_email(db, to: str, subject: str, text: str) -> None:
     if not key or not sender:
         raise EmailError("Mancano BREVO_API_KEY o EMAIL_FROM")
     body = {
-        "sender": {"name": "Radura", "email": sender},
+        "sender": {"name": "AscoltaMente", "email": sender},
         "to": [{"email": to}],
         "subject": subject,
         "textContent": text,

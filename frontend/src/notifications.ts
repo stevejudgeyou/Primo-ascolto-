@@ -53,7 +53,7 @@ async function register(kind: PushKind): Promise<boolean> {
     await Notifications.setNotificationChannelAsync("default", {
       name: "Avvisi",
       importance: AndroidImportance.HIGH,
-      // Sullo schermo bloccato si vede solo "Radura", non il testo dell'avviso
+      // Sullo schermo bloccato si vede solo "AscoltaMente", non il testo dell'avviso
       lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
     });
   }

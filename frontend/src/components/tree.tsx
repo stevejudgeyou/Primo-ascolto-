@@ -1,4 +1,4 @@
-// Albero di Radura (scelto da Stefano, 17 dicembre 2026): un albero con il tronco
+// Albero di AscoltaMente (scelto da Stefano, 17 dicembre 2026): un albero con il tronco
 // a trecce che si attorcigliano, chioma a cupola fatta di tante foglioline, in
 // stile cel-shading (pochi toni netti e contorno scuro). Dal 18 dicembre 2026
 // cresce su una testa "tagliata" vista di profilo (si vede solo la calotta):

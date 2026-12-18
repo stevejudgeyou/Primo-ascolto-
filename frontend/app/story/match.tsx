@@ -249,7 +249,7 @@ function RetryBanner({ name, status }: { name: string; status: string | null }) 
           {status === "expired"
             ? "Non ha risposto entro 48 ore. Il tuo racconto non è più visibile per questo professionista."
             : status === "ended"
-              ? "Ha lasciato Radura. La vostra chat è stata cancellata: puoi scegliere un altro professionista."
+              ? "Ha lasciato AscoltaMente. La vostra chat è stata cancellata: puoi scegliere un altro professionista."
               : "Non può seguirti in questo momento. Il tuo racconto non è più visibile per questo professionista."}
         </Text>
       </View>
