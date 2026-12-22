@@ -34,7 +34,7 @@ type Detail = {
     risk_notes: Cited[];
     citations_not_found: number;
   } | null;
-  risk: { keywords: string[]; emergency_screen: { choice: "continue" | "stop"; at_s: number }[] };
+  risk: { keywords: string[]; emergency_screen: { choice: "continue" | "stop"; at_s: number; moment: "story" | "review" | "analysis" }[] };
 };
 
 export default function PsyRequestDetail() {
@@ -132,8 +132,8 @@ export default function PsyRequestDetail() {
               ) : null}
               {emergency.map((e, i) => (
                 <Text key={i} style={own.alertText}>
-                  Al minuto {fmt(e.at_s)} è comparsa la schermata con i numeri di emergenza. La persona ha scelto di{" "}
-                  {e.choice === "continue" ? "continuare" : "interrompere"} il racconto.
+                  {e.moment === "review" ? "Mentre rileggeva" : e.moment === "analysis" ? "Dopo la sintesi" : `Al minuto ${fmt(e.at_s)}`} è comparsa
+                  la schermata con i numeri di emergenza. La persona ha scelto di {e.choice === "continue" ? "continuare" : "interrompere il racconto"}.
                 </Text>
               ))}
               {a && a.risk_level !== "nessuno" ? <Text style={own.alertText}>Rischio indicato dall&apos;IA: {a.risk_level}.</Text> : null}

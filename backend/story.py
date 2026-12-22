@@ -78,7 +78,7 @@ class Session(BaseDocument):
 
 
 class RiskFlag(BaseModel):
-    source: Literal["text", "transcript"]
+    source: Literal["text", "transcript", "review"]  # review = scritto correggendo il testo in "Rileggi"
     idx: int
     start_s: float
     categories: List[str]
@@ -88,6 +88,7 @@ class RiskFlag(BaseModel):
 class EmergencyEvent(BaseModel):
     choice: Literal["continue", "stop"]
     at_s: float  # minuto del racconto in cui è comparsa la schermata
+    moment: Literal["story", "review", "analysis"] = "story"  # il minuto conta solo per "story"
     at: str
 
 
@@ -174,6 +175,19 @@ def is_priority(s: "Session") -> bool:
     return bool(r and r.risk_level != "nessuno")
 
 
+def emergency_due(s: "Session") -> bool:
+    """La persona deve ancora vedere i numeri di emergenza?
+
+    Sì se c'è un pericolo (parole chiave, oppure notato solo dall'IA) e nessuna schermata è stata chiusa
+    dopo l'ultima frase di pericolo. Così i numeri tornano anche se l'app si è chiusa prima di vederli.
+    Alla persona non diciamo mai che cosa ha notato l'IA: mostriamo solo i numeri.
+    """
+    seen = max((e.at for e in s.emergency_events), default="")
+    if s.risk_flags:
+        return max(f.detected_at for f in s.risk_flags) > seen
+    return is_priority(s) and not seen
+
+
 class ChooseIn(BaseModel):
     psychologist_id: str = Field(min_length=1, max_length=64)
 
@@ -184,6 +198,7 @@ Session.model_rebuild()  # risolve i riferimenti in avanti (RiskFlag, Review, Ch
 class EmergencyIn(BaseModel):
     choice: Literal["continue", "stop"]
     at_s: float = Field(ge=0, le=MAX_STORY_S + 5)
+    moment: Literal["story", "review", "analysis"] = "story"
 
 
 class ReviewPartIn(BaseModel):
@@ -226,7 +241,7 @@ def session_public(s: Session) -> dict:
             if s.transcript
             else None
         ),
-        "risk": {"detected": bool(s.risk_flags)},
+        "risk": {"detected": bool(s.risk_flags), "emergency_due": emergency_due(s)},
         "analysis": analysis_public(s.analysis),
         "choices": s.choices.model_dump() if s.choices else None,
         "match": (
@@ -363,15 +378,16 @@ def build_router(db, current_person) -> APIRouter:
             raise HTTPException(400, "Hai raggiunto il numero massimo di parti")
         last = s.text_parts[-1].start_s if s.text_parts else 0
         part = TextPart(idx=len(s.text_parts), start_s=max(data.start_s, last), text=text, created_at=now_iso())
+        # Testo e segnale di pericolo in un'unica scrittura: il segnale non si può perdere a metà
+        flags = risk_flags_for("text", [part])
+        push: dict = {"text_parts": {**part.model_dump(), "text": seal(part.text)}}
+        if flags:
+            push["risk_flags"] = {"$each": flags}
         res = await db.sessions.update_one(
-            {"_id": ObjectId(s.id), "status": "draft", "text_parts": {"$size": len(s.text_parts)}},
-            {"$push": {"text_parts": {**part.model_dump(), "text": seal(part.text)}}},
+            {"_id": ObjectId(s.id), "status": "draft", "text_parts": {"$size": len(s.text_parts)}}, {"$push": push}
         )
         if res.modified_count != 1:
             raise HTTPException(409, "Parte non salvata, riprova")
-        flags = risk_flags_for("text", [part])
-        if flags:
-            await db.sessions.update_one({"_id": ObjectId(s.id)}, {"$push": {"risk_flags": {"$each": flags}}})
         return {**part.model_dump(), "risk": bool(flags)}
 
     @router.post("/sessions/{session_id}/finish")
@@ -495,7 +511,7 @@ def build_router(db, current_person) -> APIRouter:
     async def record_emergency(session_id: str, data: EmergencyIn, person: Annotated[Person, Depends(consenting_person)]):
         """Salva la scelta della persona sulla schermata di emergenza e il minuto in cui è comparsa."""
         s = await own_session(session_id, person)
-        event = EmergencyEvent(choice=data.choice, at_s=data.at_s, at=now_iso())
+        event = EmergencyEvent(choice=data.choice, at_s=data.at_s, moment=data.moment, at=now_iso())
         await db.sessions.update_one({"_id": ObjectId(s.id)}, {"$push": {"emergency_events": event.model_dump()}})
         return {"ok": True}
 
@@ -534,21 +550,30 @@ def build_router(db, current_person) -> APIRouter:
         if pos is None:
             raise HTTPException(404, "Parte non trovata")
         update = {}
+        flags: List[dict] = []
         if data.text is not None:
             text = " ".join(data.text.split())
             if not text:
                 raise HTTPException(400, "Il testo non può essere vuoto: per toglierla usa \"Togli\"")
             update[f"review.parts.{pos}.text"] = seal(text)
+            # Anche il testo corretto passa dal controllo; solo il pericolo nuovo riapre la schermata
+            old = s.review.parts[pos]
+            new = set(detect_risk(text)) - set(detect_risk(old.text)) - set(detect_risk(old.original))
+            if new:
+                flags = [RiskFlag(source="review", idx=idx, start_s=old.start_s, categories=sorted(new), detected_at=now_iso()).model_dump()]
         if data.excluded is not None:
             update[f"review.parts.{pos}.excluded"] = data.excluded
         if not update:
             raise HTTPException(400, "Niente da modificare")
-        res = await db.sessions.update_one({"_id": ObjectId(s.id), "review.confirmed_at": None}, {"$set": update})
+        ops: dict = {"$set": update}
+        if flags:
+            ops["$push"] = {"risk_flags": {"$each": flags}}
+        res = await db.sessions.update_one({"_id": ObjectId(s.id), "review.confirmed_at": None}, ops)
         if res.modified_count != 1 and res.matched_count != 1:
             raise HTTPException(409, "Hai già confermato il racconto")
         doc = await db.sessions.find_one({"_id": ObjectId(s.id)}, {"review.parts": 1})
         part = doc["review"]["parts"][pos]
-        return {**part, "original": unseal(part["original"]), "text": unseal(part["text"])}
+        return {**part, "original": unseal(part["original"]), "text": unseal(part["text"]), "risk": bool(flags)}
 
     @router.post("/sessions/{session_id}/review/confirm")
     async def confirm_review(
