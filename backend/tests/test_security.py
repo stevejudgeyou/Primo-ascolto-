@@ -10,6 +10,8 @@ from bson import ObjectId
 from pymongo import MongoClient
 
 from conftest import API
+from test_chat import IDENTITY
+from test_requests import THEME, pause, story_to, verified_psy
 from test_story_api import new_person
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -31,6 +33,21 @@ def wait_analysis(h, sid, tries=40):
             return s
         time.sleep(0.25)
     raise AssertionError("analisi non finita")
+
+
+def seal_all():
+    import asyncio
+
+    from pymongo import AsyncMongoClient
+
+    async def run():
+        c = AsyncMongoClient(os.environ["MONGO_URL"])
+        try:
+            return await datacrypt.seal_legacy_sessions(c[os.environ["DB_NAME"]])
+        finally:
+            await c.close()
+
+    return asyncio.run(run())
 
 
 class TestStoryEncrypted:
@@ -72,21 +89,51 @@ class TestStoryEncrypted:
         cur = requests.get(f"{API}/sessions/current", headers=h).json()
         assert cur["text_parts"][0]["text"] == "TEST_in chiaro"
 
-        import asyncio
-
-        from pymongo import AsyncMongoClient
-
-        async def run():
-            c = AsyncMongoClient(os.environ["MONGO_URL"])
-            try:
-                return await datacrypt.seal_legacy_sessions(c[os.environ["DB_NAME"]])
-            finally:
-                await c.close()
-
-        assert asyncio.run(run()) >= 1
+        assert seal_all() >= 1
         raw = mdb.sessions.find_one({"_id": ObjectId(sid)})
         assert raw["text_parts"][0]["text"].startswith("enc1:")
         assert requests.get(f"{API}/sessions/current", headers=h).json()["text_parts"][0]["text"] == "TEST_in chiaro"
+
+
+class TestThemesAndRiskEncrypted:
+    def test_themes_reasons_and_risk_kind_sealed(self, mdb):
+        """Nel database non si legge di cosa vuole parlare la persona, né che tipo di pericolo è stato trovato."""
+        ph, pid = verified_psy()
+        try:
+            h, sid, _ = story_to(pid, parts=("Voglio morire.", "Dormo male."))
+            requests.post(f"{API}/psy/requests/{sid}/accept", headers=ph)
+            requests.put(f"{API}/persons/me/identity", json=IDENTITY, headers=h)
+            r = requests.post(f"{API}/sessions/{sid}/chat", json={"text": "Voglio farla finita", "share_identity": True}, headers=h)
+            assert r.json()["risk"] is True
+
+            raw = mdb.sessions.find_one({"_id": ObjectId(sid)})
+            assert datacrypt.is_sealed(raw["choices"]["themes"])
+            for p in raw["match"]["proposals"]:
+                assert datacrypt.is_sealed(p["shared_themes"]) and datacrypt.is_sealed(p["reasons"])
+            assert raw["risk_flags"] and all(datacrypt.is_sealed(c) for f in raw["risk_flags"] for c in f["categories"])
+            assert "suicidio" not in str(raw)
+            msg = mdb.messages.find_one({"session_id": sid})
+            assert msg["risk"] and all(datacrypt.is_sealed(x) for x in msg["risk"])
+
+            # chi deve leggerli li legge come prima
+            s = requests.get(f"{API}/sessions/current", headers=h).json()
+            assert s["choices"]["themes"] == [THEME] and s["match"]["proposals"][0]["shared_themes"] == [THEME]
+            d = requests.get(f"{API}/psy/requests/{sid}", headers=ph).json()
+            assert d["themes"] == [THEME] and d["risk"]["keywords"] == ["suicidio"]
+            mine = [x for x in requests.get(f"{API}/psy/requests", headers=ph).json()["requests"] if x["id"] == sid]
+            assert mine[0]["unread_risk"] is True and mine[0]["priority"] is True
+
+            # dati salvati prima di questa modifica: leggibili, e il controllo notturno li cifra
+            mdb.sessions.update_one({"_id": ObjectId(sid)}, {"$set": {"choices.themes": [THEME], "risk_flags.0.categories": ["suicidio"]}})
+            mdb.messages.update_one({"_id": msg["_id"]}, {"$set": {"risk": ["suicidio"]}})
+            assert requests.get(f"{API}/sessions/current", headers=h).json()["choices"]["themes"] == [THEME]
+            seal_all()
+            raw = mdb.sessions.find_one({"_id": ObjectId(sid)})
+            assert datacrypt.is_sealed(raw["choices"]["themes"]) and "suicidio" not in str(raw)
+            assert "suicidio" not in str(mdb.messages.find_one({"_id": msg["_id"]}))
+            assert requests.get(f"{API}/psy/requests/{sid}", headers=ph).json()["risk"]["keywords"] == ["suicidio"]
+        finally:
+            pause(ph)
 
 
 class TestDatacrypt:

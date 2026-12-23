@@ -374,8 +374,15 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
         if not await asyncio.to_thread(check_password, data.current, psy["password_hash"]):
             raise HTTPException(400, "La password attuale non è corretta")
         new_hash = await asyncio.to_thread(hash_password, data.new)
-        await db.psychologists.update_one({"_id": psy["_id"]}, {"$set": {"password_hash": new_hash}})
-        return {"ok": True}
+        # Gli accessi aperti sugli altri dispositivi smettono di valere; questo riceve un token nuovo
+        doc = await db.psychologists.find_one_and_update(
+            {"_id": psy["_id"], "password_hash": psy["password_hash"]},
+            {"$set": {"password_hash": new_hash, "reset": None}, "$inc": {"password_version": 1}},
+            return_document=True,
+        )
+        if not doc:
+            raise HTTPException(409, "La password è appena cambiata: entra di nuovo")
+        return {"ok": True, "token": token_for(str(doc["_id"]), doc["password_version"])}
 
     # Notifiche sul telefono: l'app manda il codice del telefono dopo il permesso
     @router.put("/me/push-token")
