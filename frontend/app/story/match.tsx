@@ -109,7 +109,7 @@ export default function MatchScreen() {
             <Tree width={220} lights={false} growth={pending ? JOURNEY.proposal : JOURNEY.accepted} bloom={!pending} leaves testID={pending ? "match-tree" : "match-tree-bloom"} />
           </View>
           <View style={[styles.state, pending ? styles.statePending : styles.stateOk]} testID={`match-status-${status}`}>
-            <Feather name={pending ? "clock" : "check-circle"} size={22} color={colors.onBrandTertiary} />
+            <Feather name={pending ? "clock" : "check-circle"} size={22} color={pending ? colors.onWarm : colors.onBrandTertiary} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={styles.stateTitle}>{pending ? "Richiesta inviata" : "Richiesta accettata"}</Text>
               <Text style={styles.small}>
@@ -180,9 +180,14 @@ export default function MatchScreen() {
       <TopBar progress={PROGRESS.match} testID="match-topbar" />
       <ScrollView contentContainerStyle={styles.content}>
         {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} /> : null}
-        <Text style={styles.kicker}>{isAiChoice ? "TI PROPONIAMO" : "UN'ALTRA OPZIONE"}</Text>
-        <Text style={styles.title}>{retry ? "Scegli un'altra opzione" : "Lo psicologo più adatto a te"}</Text>
-        <Text style={styles.body}>L&apos;abbiamo scelto in base ai temi e alle preferenze che hai confermato.</Text>
+        <Text style={styles.title}>
+          {retry || !isAiChoice
+            ? "Scegli un'altra opzione"
+            : first.psychologist.gender === "donna"
+              ? "Una psicologa adatta a te"
+              : "Uno psicologo adatto a te"}
+        </Text>
+        <Text style={styles.body}>In base ai temi e alle preferenze che hai confermato.</Text>
         <Card p={first} selected={selected === first.psychologist.id} onPress={() => setSelected(first.psychologist.id)} testID="match-first" />
 
         {others.length ? (
@@ -244,7 +249,7 @@ function RetryBanner({ name, status }: { name: string; status: string | null }) 
   const { colors } = useTheme();
   return (
     <View style={[styles.state, styles.statePending]} testID="match-retry-banner">
-      <Feather name="info" size={22} color={colors.onBrandTertiary} />
+      <Feather name="info" size={22} color={colors.onWarm} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.stateTitle}>{name} non è disponibile</Text>
         <Text style={styles.small}>
@@ -257,6 +262,20 @@ function RetryBanner({ name, status }: { name: string; status: string | null }) 
       </View>
     </View>
   );
+}
+
+/** Le iniziali del nome, senza il titolo: "Dott.ssa Giulia Prova" -> "GP". */
+function initials(name: string) {
+  const words = name.split(/\s+/).filter((w) => w && !w.endsWith(".") && !/^(dott|dr|prof)/i.test(w));
+  return words.slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+}
+
+/** Un'icona per ogni motivo. Quelli che non corrispondono a ciò che la persona ha chiesto devono notarsi. */
+function reasonIcon(r: string) {
+  if (/^Non fa|solo sedute online|, ma a |sopra il tuo budget/.test(r)) return "info";
+  if (r.startsWith("Si occupa")) return "heart";
+  if (r.startsWith("La tariffa")) return "tag";
+  return r.includes("online") ? "video" : "map-pin";
 }
 
 function Card({ p, selected, onPress, testID }: { p: MatchProposal; selected?: boolean; onPress?: () => void; testID: string }) {
@@ -277,36 +296,39 @@ function Card({ p, selected, onPress, testID }: { p: MatchProposal; selected?: b
     >
       <View style={styles.cardHead}>
         <View style={styles.avatar}>
-          <Feather name="user" size={22} color={colors.brandPrimary} />
+          <Text style={styles.avatarText}>{initials(ps.name)}</Text>
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, gap: 2 }}>
           <Text style={styles.name}>{ps.name}</Text>
-          <Text style={styles.small}>{where}</Text>
-          <Text style={styles.small}>{ps.fee_eur} € a seduta</Text>
+          {ps.albo_verified ? (
+            <View style={styles.verified}>
+              <Feather name="shield" size={14} color={colors.success} />
+              <Text style={styles.verifiedText}>{ps.gender === "donna" ? "Verificata" : "Verificato"} sull&apos;Albo</Text>
+            </View>
+          ) : null}
         </View>
         {onPress ? <Feather name={selected ? "check-circle" : "circle"} size={22} color={selected ? colors.brandPrimary : colors.borderStrong} /> : null}
       </View>
-      <View style={styles.badges}>
-        {ps.albo_verified ? (
-          <View style={styles.badge}>
-            <Feather name="shield" size={12} color={colors.onBrandTertiary} />
-            <Text style={styles.badgeText}>Verificato sull&apos;Albo</Text>
-          </View>
-        ) : null}
-        {ps.demo ? (
-          <View style={[styles.badge, styles.badgeDemo]} testID={`${testID}-demo`}>
-            <Text style={styles.badgeText}>Profilo di prova</Text>
-          </View>
-        ) : null}
-      </View>
-      <Text style={styles.why}>Perché te lo proponiamo</Text>
-      {p.reasons.map((r) => (
-        <View key={r} style={styles.reason}>
-          <Text style={styles.bullet}>•</Text>
-          <Text style={styles.reasonText}>{r}</Text>
+      <Text style={styles.small}>
+        {where} · {ps.fee_eur} € a seduta
+      </Text>
+      {ps.demo ? (
+        <View style={styles.badge} testID={`${testID}-demo`}>
+          <Text style={styles.badgeText}>Profilo di prova</Text>
         </View>
-      ))}
-      {ps.bio ? <Text style={styles.small}>{ps.bio}</Text> : null}
+      ) : null}
+      <View style={styles.reasons}>
+        {p.reasons.map((r) => {
+          const icon = reasonIcon(r);
+          return (
+            <View key={r} style={styles.reason}>
+              <Feather name={icon} size={18} color={icon === "info" ? colors.onWarm : colors.success} style={{ marginTop: 1 }} />
+              <Text style={styles.reasonText}>{r}</Text>
+            </View>
+          );
+        })}
+      </View>
+      {ps.bio ? <Text style={styles.bio}>«{ps.bio}»</Text> : null}
     </Pressable>
   );
 }
@@ -316,43 +338,50 @@ const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
-  kicker: { fontFamily: fonts.text, fontSize: fontSize.sm, letterSpacing: 2, color: c.muted },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
   body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.muted },
   small: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
   card: {
     padding: spacing.lg,
     gap: spacing.sm,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: c.borderStrong,
     backgroundColor: c.surfaceSecondary,
   },
   cardOn: { borderColor: c.brandPrimary, borderWidth: 2 },
   cardHead: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  avatar: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: c.brandTertiary },
+  avatar: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: c.warmStrong },
+  avatarText: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onWarm },
+  verified: { flexDirection: "row", alignItems: "center", gap: 6 },
+  verifiedText: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.success },
+  reasons: { gap: spacing.sm, marginTop: spacing.xs },
+  bio: {
+    fontFamily: fonts.displayItalic,
+    fontSize: fontSize.lg,
+    lineHeight: 24,
+    color: c.onSurface,
+    marginTop: spacing.xs,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: c.divider,
+  },
   name: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
   badge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
+    alignSelf: "flex-start",
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     borderRadius: radius.pill,
-    backgroundColor: c.brandTertiary,
+    backgroundColor: c.surfaceTertiary,
   },
-  badgeDemo: { backgroundColor: c.surfaceTertiary },
   badgeText: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.onBrandTertiary },
-  why: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "700", color: c.onSurface, marginTop: spacing.xs },
-  reason: { flexDirection: "row", gap: spacing.xs },
-  bullet: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.brandPrimary },
+  reason: { flexDirection: "row", gap: spacing.md },
   reasonText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
   othersToggle: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, minHeight: 48 },
   othersText: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.brandPrimary },
   link: { alignItems: "center", minHeight: 44, justifyContent: "center" },
   state: { flexDirection: "row", gap: spacing.md, padding: spacing.lg, borderRadius: radius.md },
-  statePending: { backgroundColor: c.surfaceTertiary },
+  statePending: { backgroundColor: c.warm },
   stateOk: { backgroundColor: c.brandTertiary },
   stateTitle: { fontFamily: fonts.text, fontSize: fontSize.lg, fontWeight: "700", color: c.onSurface },
   linkText: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.muted, textDecorationLine: "underline" },

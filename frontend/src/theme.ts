@@ -26,6 +26,11 @@ const light = {
   brandTertiary: "#E3E7E1",
   onBrandTertiary: "#2A362D",
 
+  // Colore caldo del tronco dell'albero: per ciò che è della persona o chiede attenzione con calma
+  warm: "#F6EBE1",
+  warmStrong: "#F1E2D6",
+  onWarm: "#7A5442",
+
   success: "#507A57",
   onSuccess: "#FFFFFF",
   warning: "#A67C6B",

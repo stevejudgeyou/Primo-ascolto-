@@ -23,7 +23,7 @@ from pymongo.errors import DuplicateKeyError
 from datacrypt import open_session_doc, seal, seal_obj, seal_session_doc, unseal
 from models import BaseDocument, Person
 from matching import Proposal, Psychologist, psychologist_public, rank
-from analysis import MODES, THEMES, Analysis, call_model, provider_name as analysis_provider, verify
+from analysis import MODES, THEME_GROUPS, THEMES, Analysis, call_model, provider_name as analysis_provider, verify
 from push import notify_later
 from risk import detect as detect_risk
 from transcription import Transcript, TranscriptionError, now_iso as t_now, provider_name, split_into_parts, transcribe
@@ -682,7 +682,7 @@ def build_router(db, current_person) -> APIRouter:
     # ---------- Step 6: conferma di temi e preferenze ----------
     @router.get("/themes")
     async def themes_list():
-        return {"themes": THEMES, "modes": MODES}
+        return {"themes": THEMES, "groups": THEME_GROUPS, "modes": MODES}
 
     @router.put("/sessions/{session_id}/choices")
     async def save_choices(session_id: str, data: ChoicesIn, person: Annotated[Person, Depends(consenting_person)]):

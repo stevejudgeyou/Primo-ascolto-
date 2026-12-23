@@ -22,6 +22,8 @@ class TestChoices:
     def test_theme_list(self):
         d = requests.get(f"{API}/themes").json()
         assert "sonno" in d["themes"] and d["modes"] == ["online", "di persona", "indifferente"]
+        # ogni tema sta in un gruppo, e in uno solo
+        assert sorted(t for g in d["groups"] for t in g["themes"]) == sorted(d["themes"])
 
     def test_save_and_read(self):
         h = new_person("TEST_Choices")

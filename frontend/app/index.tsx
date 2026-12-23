@@ -87,7 +87,7 @@ export default function Welcome() {
       {POINTS.map((p, i) => (
         <Animated.View key={p.icon} entering={FadeInDown.delay(120 * i).duration(400)} style={styles.point}>
           <View style={[styles.pointIcon, compact && styles.pointIconSmall]}>
-            <Feather name={p.icon} size={compact ? 15 : 18} color={colors.onBrandTertiary} />
+            <Feather name={p.icon} size={compact ? 15 : 18} color={colors.onWarm} />
           </View>
           <Text style={styles.pointText}>{p.text}</Text>
         </Animated.View>
@@ -160,7 +160,7 @@ const useStyles = makeStyles((c) => ({
     width: 40,
     height: 40,
     borderRadius: radius.pill,
-    backgroundColor: c.brandTertiary,
+    backgroundColor: c.warmStrong,
     alignItems: "center",
     justifyContent: "center",
   },

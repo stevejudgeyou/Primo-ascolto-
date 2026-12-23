@@ -12,6 +12,7 @@ import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/compon
 import { Choices, Gender, Mode, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
+type ThemeGroup = { title: string; themes: string[] };
 const MAX_THEMES = 5;
 const MODE_LABELS: { value: Mode; label: string }[] = [
   { value: "online", label: "Online" },
@@ -29,7 +30,7 @@ export default function ChoicesScreen() {
   const { colors } = useTheme();
   const [session, setSession] = useState<StorySession | null>(null);
   const sessionId = session?.id;
-  const [allThemes, setAllThemes] = useState<string[] | null>(null);
+  const [groups, setGroups] = useState<ThemeGroup[] | null>(null);
   const [suggested, setSuggested] = useState<string[]>([]);
   const [themes, setThemes] = useState<string[]>([]);
   const [mode, setMode] = useState<Mode | null>(null);
@@ -43,14 +44,14 @@ export default function ChoicesScreen() {
   useEffect(() => {
     (async () => {
       try {
-        const [{ themes: list }, s] = await Promise.all([
-          api<{ themes: string[] }>("/themes"),
+        const [{ groups: list }, s] = await Promise.all([
+          api<{ groups: ThemeGroup[] }>("/themes"),
           api<StorySession | null>("/sessions/current", { auth: true }),
         ]);
         if (!s?.review?.confirmed_at) return router.replace("/story/review");
         if (s.match?.status === "pending" || s.match?.status === "accepted") return router.replace("/story/match");
         setSession(s);
-        setAllThemes(list);
+        setGroups(list);
         const ai = s.analysis?.themes ?? [];
         setSuggested(ai);
         // Se ha già confermato, riparte dalle sue scelte; altrimenti dalle proposte dell'IA
@@ -100,7 +101,7 @@ export default function ChoicesScreen() {
     }
   }
 
-  if (!allThemes) {
+  if (!groups) {
     return (
       <View style={[styles.root, styles.center]}>
         {error ? <ErrorText testID="choices-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
@@ -108,34 +109,52 @@ export default function ChoicesScreen() {
     );
   }
 
+  const left = MAX_THEMES - themes.length;
+  const chip = (t: string) => {
+    const on = themes.includes(t);
+    return (
+      <Pressable
+        key={t}
+        testID={`choices-theme-${t.replace(/\s+/g, "-")}`}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: on }}
+        onPress={() => toggleTheme(t)}
+        style={[styles.chip, on && styles.chipOn, !on && left === 0 && { opacity: 0.4 }]}
+      >
+        {on ? <Feather name="check" size={14} color={colors.onBrandPrimary} /> : null}
+        <Text style={[styles.chipText, on && styles.chipTextOn]}>{t}</Text>
+      </Pressable>
+    );
+  };
+
   return (
     <View style={styles.root} testID="choices-screen">
       <SessionEmergency session={session} moment="analysis" />
       <TopBar progress={PROGRESS.choices} testID="choices-topbar" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
         <Text style={styles.title}>Di cosa vuoi parlare?</Text>
-        <Text style={styles.body}>
-          {suggested.length
-            ? "Abbiamo segnato i temi che emergono dal tuo racconto. Puoi toglierli o aggiungerne altri."
-            : "Scegli i temi di cui vorresti parlare con lo psicologo."}{" "}
-          Al massimo {MAX_THEMES}.
+        {suggested.length ? (
+          <View style={styles.fromStory} testID="choices-suggested">
+            <Text style={styles.fromStoryText}>Dal tuo racconto. Tocca per togliere o rimettere.</Text>
+            <View style={styles.chips}>{suggested.map(chip)}</View>
+          </View>
+        ) : null}
+        <Text style={styles.body} testID="choices-left">
+          {left === 0
+            ? `Hai scelto ${MAX_THEMES} temi, il massimo. Per cambiarne uno, prima toglilo.`
+            : themes.length === 0
+              ? `Scegli i temi di cui vorresti parlare con lo psicologo, al massimo ${MAX_THEMES}.`
+              : `Puoi aggiungerne ${left === 1 ? "ancora uno" : `altri ${left}`}.`}
         </Text>
-        <View style={styles.chips} testID="choices-themes">
-          {allThemes.map((t) => {
-            const on = themes.includes(t);
-            return (
-              <Pressable
-                key={t}
-                testID={`choices-theme-${t.replace(/\s+/g, "-")}`}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: on }}
-                onPress={() => toggleTheme(t)}
-                style={[styles.chip, on && styles.chipOn, !on && themes.length >= MAX_THEMES && { opacity: 0.4 }]}
-              >
-                {on ? <Feather name="check" size={14} color={colors.onBrandPrimary} /> : null}
-                <Text style={[styles.chipText, on && styles.chipTextOn]}>{t}</Text>
-              </Pressable>
-            );
+        <View style={{ gap: spacing.lg }} testID="choices-themes">
+          {groups.map((g) => {
+            const rest = g.themes.filter((t) => !suggested.includes(t));
+            return rest.length ? (
+              <View key={g.title} style={{ gap: spacing.sm }}>
+                <Text style={styles.group}>{g.title}</Text>
+                <View style={styles.chips}>{rest.map(chip)}</View>
+              </View>
+            ) : null;
           })}
         </View>
 
@@ -230,6 +249,9 @@ const useStyles = makeStyles((c) => ({
   body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.muted },
   section: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface, marginTop: spacing.lg },
   small: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
+  fromStory: { backgroundColor: c.warm, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md },
+  fromStoryText: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
+  group: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "700", color: c.onWarm },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   chip: {
     flexDirection: "row",
