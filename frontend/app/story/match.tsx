@@ -281,7 +281,7 @@ export default function MatchScreen() {
         {confirming ? (
           <View style={{ gap: spacing.sm }} testID="match-confirm-box">
             <Text style={styles.small}>
-              Confermi {selectedName}? Gli invieremo il tuo racconto riletto e le tue preferenze. Avrà 48 ore per rispondere.
+              Confermi {selectedName}? Gli invieremo {session.mode === "audio" ? "la trascrizione riletta del tuo audio" : "il tuo racconto riletto"} e le tue preferenze. Avrà 48 ore per rispondere.
             </Text>
             <PrimaryButton testID="match-confirm-choose-button" label="Sì, confermo" loading={busy} onPress={choose} />
             <PrimaryButton testID="match-cancel-choose-button" label="Torna indietro" variant="ghost" onPress={() => setConfirming(false)} />

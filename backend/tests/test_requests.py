@@ -11,7 +11,8 @@ from conftest import API
 from test_analysis import wait_analysis
 from test_psy import auth, register
 from test_review_risk import text_story
-from test_story_api import new_person
+from test_story_api import AUDIO_BYTES, new_person
+from test_transcription import wait_transcript
 
 THEME = "identità e orientamento"
 CHOICES = {"themes": [THEME], "mode": "online", "max_budget_eur": None}
@@ -42,6 +43,27 @@ def story_to(psy_id, parts=("Mi sento confuso su chi sono.", "Questa parte la to
     return h, sid, [i for i in ids if i != psy_id]
 
 
+def audio_story_to(psy_id):
+    """Racconto a voce: la persona corregge la prima parte della trascrizione, toglie l'ultima e sceglie."""
+    h = new_person("TEST_ReqAudio")
+    sid = requests.post(f"{API}/sessions", json={"mode": "audio"}, headers=h).json()["id"]
+    requests.post(f"{API}/sessions/{sid}/audio", files={"file": ("r.webm", AUDIO_BYTES, "audio/webm")},
+                  data={"duration_s": "60"}, headers=h)
+    wait_transcript(h)
+    parts = requests.post(f"{API}/sessions/{sid}/review", headers=h).json()["review"]["parts"]
+    assert len(parts) >= 2
+    url = f"{API}/sessions/{sid}/review/parts"
+    requests.patch(f"{url}/{parts[0]['idx']}", json={"text": "Parola corretta da me."}, headers=h)
+    requests.patch(f"{url}/{parts[-1]['idx']}", json={"excluded": True}, headers=h)
+    requests.post(f"{API}/sessions/{sid}/review/confirm", headers=h)
+    wait_analysis(h)
+    requests.put(f"{API}/sessions/{sid}/choices", json=CHOICES, headers=h)
+    requests.post(f"{API}/sessions/{sid}/match", headers=h)
+    r = requests.post(f"{API}/sessions/{sid}/match/choose", json={"psychologist_id": psy_id}, headers=h)
+    assert r.status_code == 200, r.text
+    return h, sid, parts
+
+
 def pause(h):
     requests.patch(f"{API}/psy/me", json={"active": False}, headers=h)
 
@@ -59,6 +81,20 @@ class TestRequests:
             d = requests.get(f"{API}/psy/requests/{sid}", headers=ph).json()
             assert [p["text"] for p in d["story"]] == ["Mi sento confuso su chi sono."]
             assert d["analysis"] is not None and d["risk"]["keywords"] == []
+        finally:
+            pause(ph)
+
+    def test_audio_transcript_visible_before_and_after_accept(self):
+        ph, pid = verified_psy()
+        try:
+            _, sid, parts = audio_story_to(pid)
+            expected = [(parts[0]["start_s"], "Parola corretta da me.")] + [(p["start_s"], p["text"]) for p in parts[1:-1]]
+            for accept in (False, True):
+                if accept:
+                    assert requests.post(f"{API}/psy/requests/{sid}/accept", headers=ph).status_code == 200
+                d = requests.get(f"{API}/psy/requests/{sid}", headers=ph).json()
+                assert d["mode_story"] == "audio"
+                assert [(p["start_s"], p["text"]) for p in d["story"]] == expected
         finally:
             pause(ph)
 
