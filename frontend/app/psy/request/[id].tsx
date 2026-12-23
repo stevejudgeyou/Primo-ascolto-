@@ -190,8 +190,12 @@ export default function PsyRequestDetail() {
   );
   const story = (
     <>
-        <Section title={d.mode_story === "audio" ? "Il racconto (trascritto e riletto)" : "Il racconto"}>
-          <Text style={own.note}>Come la persona l&apos;ha riletto: le parti che ha tolto non sono incluse.</Text>
+        <Section title={d.mode_story === "audio" ? "Trascrizione dell'audio" : "Il racconto"}>
+          <Text style={own.note}>
+            {d.mode_story === "audio"
+              ? "Le parole dette a voce, trascritte in automatico. La persona le ha rilette e può aver corretto o tolto delle parti. L'audio è stato cancellato."
+              : "Come la persona l'ha riletto: le parti che ha tolto non sono incluse."}
+          </Text>
           {d.story.map((p) => (
             <View key={p.idx} style={own.part} testID={`psy-story-part-${p.idx}`}>
               {d.mode_story === "audio" ? <Text style={own.time}>{fmt(p.start_s)}</Text> : null}

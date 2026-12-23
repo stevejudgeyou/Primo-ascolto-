@@ -111,7 +111,14 @@ class TestProfile:
         r, email = register()
         h = auth(r.json()["token"])
         assert requests.post(f"{API}/psy/me/password", json={"current": "sbagliata", "new": "nuova-password-lunga"}, headers=h).status_code == 400
-        assert requests.post(f"{API}/psy/me/password", json={"current": PASSWORD, "new": "nuova-password-lunga"}, headers=h).status_code == 200
+        other = auth(requests.post(f"{API}/psy/login", json={"email": email, "password": PASSWORD}).json()["token"])
+        r = requests.post(f"{API}/psy/me/password", json={"current": PASSWORD, "new": "nuova-password-lunga"}, headers=h)
+        assert r.status_code == 200
+        # gli accessi di prima non valgono più, neanche sugli altri dispositivi; chi ha cambiato resta dentro
+        assert requests.get(f"{API}/psy/me", headers=other).status_code == 401
+        assert requests.get(f"{API}/psy/me", headers=h).status_code == 401
+        assert requests.get(f"{API}/psy/me", headers=auth(r.json()["token"])).status_code == 200
+        assert requests.post(f"{API}/psy/login", json={"email": email, "password": PASSWORD}).status_code == 401
         assert requests.post(f"{API}/psy/login", json={"email": email, "password": "nuova-password-lunga"}).status_code == 200
 
 

@@ -35,6 +35,11 @@ export default function PsyProfileScreen() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [changingPw, setChangingPw] = useState(false);
+  const [currentPw, setCurrentPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [pwNotice, setPwNotice] = useState("");
+  const [pwError, setPwError] = useState("");
   // Step 12: cancellazione dell'account
   const [confirmVerify, setConfirmVerify] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -75,6 +80,29 @@ export default function PsyProfileScreen() {
     } catch (e: any) {
       if (e instanceof ApiError && e.status === 401) return logout();
       setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function closePassword() {
+    setChangingPw(false);
+    setCurrentPw("");
+    setNewPw("");
+    setPwError("");
+  }
+
+  async function changePassword() {
+    setBusy(true);
+    setPwError("");
+    try {
+      const r = await api<{ token: string }>("/psy/me/password", { method: "POST", auth: "psy", body: { current: currentPw, new: newPw } });
+      await setPsyToken(r.token); // il token di prima non vale più, nemmeno qui
+      closePassword();
+      setPwNotice("Password cambiata. Gli altri dispositivi sono stati scollegati.");
+    } catch (e: any) {
+      if (e instanceof ApiError && e.status === 401) return logout();
+      setPwError(e.message);
     } finally {
       setBusy(false);
     }
@@ -171,6 +199,52 @@ export default function PsyProfileScreen() {
           <Text style={styles.linkText}>Esci</Text>
         </Pressable>
 
+        <View style={own.box} testID="psy-password-box">
+          <Text style={own.statusTitle}>Cambia password</Text>
+          {changingPw ? (
+            <View style={{ gap: spacing.sm }}>
+              <Text style={own.statusText}>Verrai scollegato dagli altri dispositivi. Su questo resti dentro.</Text>
+              <Field label="Password attuale">
+                <TextInput
+                  testID="psy-password-current-input"
+                  value={currentPw}
+                  onChangeText={setCurrentPw}
+                  secureTextEntry
+                  autoComplete="current-password"
+                  style={form.input}
+                />
+              </Field>
+              <Field label={`Nuova password (almeno ${options.min_password} caratteri)`}>
+                <TextInput testID="psy-password-new-input" value={newPw} onChangeText={setNewPw} secureTextEntry autoComplete="new-password" style={form.input} />
+              </Field>
+              <PrimaryButton
+                testID="psy-password-save-button"
+                label="Salva la nuova password"
+                disabled={!currentPw || newPw.length < options.min_password}
+                loading={busy}
+                onPress={changePassword}
+              />
+              <PrimaryButton testID="psy-password-cancel-button" label="Annulla" variant="ghost" onPress={closePassword} />
+            </View>
+          ) : (
+            <PrimaryButton
+              testID="psy-password-button"
+              label="Cambia password"
+              variant="ghost"
+              onPress={() => {
+                setPwNotice("");
+                setChangingPw(true);
+              }}
+            />
+          )}
+          {pwNotice ? (
+            <Text style={own.notice} testID="psy-password-notice">
+              {pwNotice}
+            </Text>
+          ) : null}
+          <ErrorText testID="psy-password-error" message={pwError} />
+        </View>
+
         <View style={own.danger} testID="psy-delete-box">
           <Text style={own.statusTitle}>Cancella il mio account</Text>
           <Text style={own.statusText}>
@@ -229,6 +303,7 @@ const useStyles = makeStyles((c) => ({
   statusText: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
   pauseRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.sm },
   hint: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted },
+  box: { gap: spacing.sm, padding: spacing.lg, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, marginTop: spacing.md },
   danger: { gap: spacing.sm, padding: spacing.lg, borderRadius: radius.md, borderWidth: 1, borderColor: c.error, marginTop: spacing.md },
   notice: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.brandPrimary },
 }));

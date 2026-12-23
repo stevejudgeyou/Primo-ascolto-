@@ -19,6 +19,7 @@ from cryptography.fernet import Fernet
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from datacrypt import seal
 from models import Person
 from push import notify_later
 from risk import detect as detect_risk
@@ -149,7 +150,7 @@ def build_router(db, current_person, current_psy) -> APIRouter:
             "psy_id": s.match.chosen_id,
             "sender": sender,
             "text_enc": enc(text),
-            "risk": risk,
+            "risk": [seal(r) for r in risk],
             "created_at": now_iso(),
         }
         res = await db.messages.insert_one(doc)

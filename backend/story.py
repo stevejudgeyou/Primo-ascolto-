@@ -356,7 +356,7 @@ def risk_flags_for(source: str, parts) -> List[dict]:
     for p in parts:
         cats = detect_risk(p.text)
         if cats:
-            flags.append(RiskFlag(source=source, idx=p.idx, start_s=p.start_s, categories=cats, detected_at=now_iso()).model_dump())
+            flags.append(RiskFlag(source=source, idx=p.idx, start_s=p.start_s, categories=[seal(c) for c in cats], detected_at=now_iso()).model_dump())
     return flags
 
 
@@ -631,7 +631,7 @@ def build_router(db, current_person) -> APIRouter:
             old = s.review.parts[pos]
             new = set(detect_risk(text)) - set(detect_risk(old.text)) - set(detect_risk(old.original))
             if new:
-                flags = [RiskFlag(source="review", idx=idx, start_s=old.start_s, categories=sorted(new), detected_at=now_iso()).model_dump()]
+                flags = [RiskFlag(source="review", idx=idx, start_s=old.start_s, categories=[seal(c) for c in sorted(new)], detected_at=now_iso()).model_dump()]
         if data.excluded is not None:
             update[f"review.parts.{pos}.excluded"] = data.excluded
         if not update:
@@ -750,7 +750,7 @@ def build_router(db, current_person) -> APIRouter:
         )
         # Le scelte sono cambiate: la proposta vecchia non vale più.
         # Chi ha già rifiutato o non ha risposto non viene riproposto.
-        update: dict = {"$set": {"choices": choices.model_dump(), "match": None}}
+        update: dict = {"$set": {**seal_session_doc({"choices": choices.model_dump()}), "match": None}}
         if prev:
             update["$addToSet"] = {"tried_ids": prev}
         res = await db.sessions.update_one({"_id": ObjectId(s.id), "match.chosen_id": prev}, update)
@@ -782,7 +782,7 @@ def build_router(db, current_person) -> APIRouter:
         ]
         match = Match(proposals=proposals, created_at=now_iso())
         res = await db.sessions.update_one(
-            {"_id": ObjectId(s.id), "match.chosen_id": {"$in": [None]}}, {"$set": {"match": match.model_dump()}}
+            {"_id": ObjectId(s.id), "match.chosen_id": {"$in": [None]}}, {"$set": seal_session_doc({"match": match.model_dump()})}
         )
         if res.matched_count == 0:  # scelta fatta nel frattempo da un'altra richiesta
             return session_public(await own_session(session_id, person))

@@ -2,7 +2,8 @@
 
 Il testo scritto, la trascrizione, la rilettura e il risultato dell'analisi IA sono i dati più delicati
 dell'app: nel database si salvano cifrati con la stessa chiave dei dati della persona e della chat
-(DATA_ENC_KEY). Struttura e date restano leggibili, così le ricerche del server funzionano ancora;
+(DATA_ENC_KEY). Lo stesso vale per i temi scelti, i motivi delle proposte e il tipo di pericolo trovato
+(anche nei messaggi della chat): "violenza subita" o "suicidio" dicono già molto di una persona. Struttura e date restano leggibili, così le ricerche del server funzionano ancora;
 solo le parole della persona diventano illeggibili senza la chiave.
 
 Un valore cifrato inizia con "enc1:". I racconti salvati prima di questa modifica sono ancora in chiaro:
@@ -72,6 +73,14 @@ def _apply(doc: dict, text_fn, obj_fn) -> dict:
         _map_parts(out["review"].get("parts"), ("original", "text"), text_fn)
     if out.get("analysis") and out["analysis"].get("result") is not None:
         out["analysis"]["result"] = obj_fn(out["analysis"]["result"])
+    # Una lista resta una lista: così "c'è un pericolo?" si può ancora cercare nel database
+    for f in out.get("risk_flags") or []:
+        f["categories"] = [text_fn(c) for c in f["categories"]]
+    if out.get("choices"):
+        out["choices"]["themes"] = obj_fn(out["choices"]["themes"])
+    for p in (out.get("match") or {}).get("proposals") or []:
+        for k in ("shared_themes", "reasons"):
+            p[k] = obj_fn(p[k])
     if out.get("safety"):
         out["safety"]["answer"] = text_fn(out["safety"]["answer"])
     return out
@@ -101,7 +110,7 @@ def _has_plain(doc: dict) -> bool:
 async def seal_legacy_sessions(db) -> int:
     """Cifra i racconti salvati prima di questa modifica. Restituisce quanti ne ha cifrati."""
     n = 0
-    fields = {"text_parts": 1, "transcript": 1, "review": 1, "analysis": 1}
+    fields = {k: 1 for k in ("text_parts", "transcript", "review", "analysis", "safety", "risk_flags", "choices", "match")}
     async for doc in db.sessions.find({}, fields):
         if not _has_plain(doc):
             continue
@@ -110,4 +119,9 @@ async def seal_legacy_sessions(db) -> int:
         # Solo se nel frattempo nessuno ha cambiato il racconto
         await db.sessions.update_one({"_id": doc["_id"], **{k: doc[k] for k in update}}, {"$set": update})
         n += 1
+    # Anche il tipo di pericolo segnato sui messaggi della chat
+    async for m in db.messages.find({"risk.0": {"$exists": True}}, {"risk": 1}):
+        if not all(is_sealed(r) for r in m["risk"]):
+            await db.messages.update_one({"_id": m["_id"]}, {"$set": {"risk": [seal(r) for r in m["risk"]]}})
+            n += 1
     return n

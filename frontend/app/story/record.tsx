@@ -172,7 +172,7 @@ export default function RecordStory() {
             <Text style={styles.permText}>
               {phase === "blocked"
                 ? "L'accesso al microfono è stato negato. Puoi attivarlo nelle impostazioni del telefono, oppure scrivere il tuo racconto."
-                : "Usiamo il microfono solo mentre registri il tuo racconto. L'audio viene cifrato e potrà ascoltarlo solo lo psicologo a cui verrai indirizzato."}
+                : "Usiamo il microfono solo mentre registri il tuo racconto. L'audio viene cifrato e trascritto. Lo psicologo che scegli non ascolta la tua voce: legge la trascrizione, dopo che tu l'hai riletta. L'audio si cancella appena la confermi."}
             </Text>
             {phase === "blocked" ? (
               // Nel browser non esiste "apri impostazioni": la persona usa il lucchetto vicino all'indirizzo
