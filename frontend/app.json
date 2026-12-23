@@ -17,7 +17,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#F9F8F6"
+        "backgroundColor": "#E3ECDD"
       },
       "package": "it.primoascolto.app",
       "permissions": [
