@@ -62,6 +62,7 @@ class Session(BaseDocument):
     transcript: Optional[Transcript] = None
     risk_flags: List["RiskFlag"] = []
     emergency_events: List["EmergencyEvent"] = []
+    safety: Optional["SafetyAnswer"] = None
     review: Optional["Review"] = None
     analysis: Optional[Analysis] = None
     choices: Optional["Choices"] = None
@@ -88,7 +89,20 @@ class RiskFlag(BaseModel):
 class EmergencyEvent(BaseModel):
     choice: Literal["continue", "stop"]
     at_s: float  # minuto del racconto in cui è comparsa la schermata
-    moment: Literal["story", "review", "analysis"] = "story"  # il minuto conta solo per "story"
+    moment: Literal["story", "review", "analysis", "question"] = "story"  # il minuto conta solo per "story"
+    at: str
+
+
+class SafetyIn(BaseModel):
+    answer: Literal["no", "yes", "skip"]  # skip = "Preferisco non rispondere"
+
+
+class SafetyAnswer(SafetyIn):
+    """La domanda fatta a tutti dopo il racconto (parole approvate da Stefano, 23/12/2026).
+
+    Serve perché le frasi indirette sfuggono all'elenco di parole di risk.py. La risposta è cifrata nel
+    database e la vede solo lo psicologo scelto.
+    """
     at: str
 
 
@@ -168,8 +182,8 @@ def can_choose_again(m: Optional["Match"]) -> bool:
 
 
 def is_priority(s: "Session") -> bool:
-    """Priorità: è scattato il controllo del pericolo, oppure l'IA ha segnalato un rischio."""
-    if s.risk_flags:
+    """Priorità: è scattato il controllo del pericolo, la persona ha risposto "Sì" alla domanda per tutti, oppure l'IA ha segnalato un rischio."""
+    if s.risk_flags or (s.safety and s.safety.answer == "yes"):
         return True
     r = s.analysis.result if s.analysis and s.analysis.status == "done" else None
     return bool(r and r.risk_level != "nessuno")
@@ -178,14 +192,22 @@ def is_priority(s: "Session") -> bool:
 def emergency_due(s: "Session") -> bool:
     """La persona deve ancora vedere i numeri di emergenza?
 
-    Sì se c'è un pericolo (parole chiave, oppure notato solo dall'IA) e nessuna schermata è stata chiusa
-    dopo l'ultima frase di pericolo. Così i numeri tornano anche se l'app si è chiusa prima di vederli.
+    Sì se c'è un pericolo (parole chiave, risposta "Sì" o nessuna risposta alla domanda per tutti, oppure
+    notato solo dall'IA) e nessuna schermata è stata chiusa dopo. Così i numeri tornano anche se l'app si è chiusa prima di vederli.
     Alla persona non diciamo mai che cosa ha notato l'IA: mostriamo solo i numeri.
     """
     seen = max((e.at for e in s.emergency_events), default="")
-    if s.risk_flags:
-        return max(f.detected_at for f in s.risk_flags) > seen
+    triggers = [f.detected_at for f in s.risk_flags]
+    if s.safety and s.safety.answer != "no":
+        triggers.append(s.safety.at)
+    if triggers:
+        return max(triggers) > seen
     return is_priority(s) and not seen
+
+
+def safety_due(s: "Session") -> bool:
+    """La domanda per tutti: dopo il racconto e prima che arrivi a uno psicologo."""
+    return s.status == "recorded" and not s.safety and not (s.match and s.match.chosen_id)
 
 
 class ChooseIn(BaseModel):
@@ -198,7 +220,7 @@ Session.model_rebuild()  # risolve i riferimenti in avanti (RiskFlag, Review, Ch
 class EmergencyIn(BaseModel):
     choice: Literal["continue", "stop"]
     at_s: float = Field(ge=0, le=MAX_STORY_S + 5)
-    moment: Literal["story", "review", "analysis"] = "story"
+    moment: Literal["story", "review", "analysis", "question"] = "story"
 
 
 class ReviewPartIn(BaseModel):
@@ -241,7 +263,7 @@ def session_public(s: Session) -> dict:
             if s.transcript
             else None
         ),
-        "risk": {"detected": bool(s.risk_flags), "emergency_due": emergency_due(s)},
+        "risk": {"detected": bool(s.risk_flags), "emergency_due": emergency_due(s), "question_due": safety_due(s)},
         "analysis": analysis_public(s.analysis),
         "choices": s.choices.model_dump() if s.choices else None,
         "match": (
@@ -514,6 +536,17 @@ def build_router(db, current_person) -> APIRouter:
         event = EmergencyEvent(choice=data.choice, at_s=data.at_s, moment=data.moment, at=now_iso())
         await db.sessions.update_one({"_id": ObjectId(s.id)}, {"$push": {"emergency_events": event.model_dump()}})
         return {"ok": True}
+
+    @router.post("/sessions/{session_id}/safety")
+    async def answer_safety(session_id: str, data: SafetyIn, person: Annotated[Person, Depends(consenting_person)]):
+        """La risposta alla domanda per tutti. Vale la prima: un secondo invio non la cambia."""
+        s = await own_session(session_id, person)
+        if s.status != "recorded":
+            raise HTTPException(409, "Prima termina il racconto")
+        await db.sessions.update_one(
+            {"_id": ObjectId(s.id), "safety": None}, {"$set": {"safety": {"answer": seal(data.answer), "at": now_iso()}}}
+        )
+        return session_public(await own_session(session_id, person))
 
     # ---------- Step 4: Rileggi ----------
     async def reviewable(session_id: str, person: Person) -> Session:

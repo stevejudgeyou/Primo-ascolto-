@@ -2,12 +2,12 @@
 // I numeri sono quelli decisi nel PRD; ogni riga si può toccare per chiamare.
 // Orari controllati sul web il 22/12/2026: vanno confermati con le associazioni prima del lancio.
 import Feather from "@react-native-vector-icons/feather";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api";
-import { PrimaryButton } from "@/src/components/ui";
+import { Footer, PrimaryButton } from "@/src/components/ui";
 import { StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -18,81 +18,152 @@ export const EMERGENCY_NUMBERS = [
   { label: "Antiviolenza e stalking", detail: "Gratuito, 24 ore su 24", number: "1522" },
 ] as const;
 
-export function EmergencyScreen({
-  visible,
-  onContinue,
-  onStop,
-  continueLabel = "Continua il racconto",
-  stopLabel = "Interrompi il racconto",
-  note = "In questo momento nessuno sta leggendo quello che racconti. Lo psicologo che sceglierai può metterci fino a 48 ore a rispondere.",
-}: {
-  visible: boolean;
+// La domanda per tutti dopo il racconto (parole approvate da Stefano, 23/12/2026).
+export const SAFETY_QUESTION =
+  "In questo periodo ti capita di pensare di farti del male o di non voler più vivere, oppure hai paura di qualcuno?";
+export const SAFETY_ANSWERS = { no: "No", yes: "Sì", skip: "Preferisco non rispondere" } as const;
+
+type EmergencyProps = {
   onContinue: () => void;
   onStop?: () => void;
   continueLabel?: string;
   stopLabel?: string;
+  intro?: string;
   note?: string;
-}) {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+};
+
+export function EmergencyScreen({ visible, ...props }: EmergencyProps & { visible: boolean }) {
   return (
-    <Modal visible={visible} animationType="fade" onRequestClose={onContinue}>
-      <View style={[styles.root, { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.lg }]} testID="emergency-screen">
-        <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.icon}>
-            <Feather name="heart" size={26} color={colors.onError} />
-          </View>
-          <Text style={styles.title}>Qualcuno può aiutarti, adesso.</Text>
-          <Text style={styles.body}>
-            Da quello che racconti potresti essere in un momento molto difficile. Se ti senti in pericolo, chiama subito il 112 o
-            uno di questi numeri.
-          </Text>
-          {/* Prima dei numeri: sui telefoni piccoli in fondo non si vedrebbe */}
-          <Text style={styles.note}>{note}</Text>
-          {EMERGENCY_NUMBERS.map((n) => (
-            <Pressable
-              key={n.number}
-              testID={`emergency-call-${n.number.replace(/\s/g, "")}`}
-              accessibilityRole="button"
-              accessibilityLabel={`Chiama ${n.label}, ${n.number}`}
-              onPress={() => Linking.openURL(`tel:${n.number.replace(/\s/g, "")}`)}
-              style={({ pressed }) => [styles.row, pressed && { opacity: 0.8 }]}
-            >
-              <Feather name="phone" size={20} color={colors.error} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowLabel}>{n.label}</Text>
-                <Text style={styles.rowDetail}>{n.detail}</Text>
-              </View>
-              <Text style={styles.number}>{n.number}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-        <View style={styles.footer}>
-          <PrimaryButton testID="emergency-continue-button" label={continueLabel} onPress={onContinue} />
-          {onStop ? <PrimaryButton testID="emergency-stop-button" label={stopLabel} variant="ghost" onPress={onStop} /> : null}
-        </View>
-      </View>
+    <Modal visible={visible} animationType="fade" onRequestClose={props.onContinue}>
+      <Numbers {...props} />
     </Modal>
   );
 }
 
+function Numbers({
+  onContinue,
+  onStop,
+  continueLabel = "Continua il racconto",
+  stopLabel = "Interrompi il racconto",
+  intro = "Da quello che racconti potresti essere in un momento molto difficile.",
+  note = "In questo momento nessuno sta leggendo quello che racconti. Lo psicologo che sceglierai può metterci fino a 48 ore a rispondere.",
+}: EmergencyProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.root, { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.lg }]} testID="emergency-screen">
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.icon}>
+          <Feather name="heart" size={26} color={colors.onError} />
+        </View>
+        <Text style={styles.title}>Qualcuno può aiutarti, adesso.</Text>
+        <Text style={styles.body}>{intro} Se ti senti in pericolo, chiama subito il 112 o uno di questi numeri.</Text>
+        {/* Prima dei numeri: sui telefoni piccoli in fondo non si vedrebbe */}
+        <Text style={styles.note}>{note}</Text>
+        {EMERGENCY_NUMBERS.map((n) => (
+          <Pressable
+            key={n.number}
+            testID={`emergency-call-${n.number.replace(/\s/g, "")}`}
+            accessibilityRole="button"
+            accessibilityLabel={`Chiama ${n.label}, ${n.number}`}
+            onPress={() => Linking.openURL(`tel:${n.number.replace(/\s/g, "")}`)}
+            style={({ pressed }) => [styles.row, pressed && { opacity: 0.8 }]}
+          >
+            <Feather name="phone" size={20} color={colors.error} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>{n.label}</Text>
+              <Text style={styles.rowDetail}>{n.detail}</Text>
+            </View>
+            <Text style={styles.number}>{n.number}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <View style={styles.footer}>
+        <PrimaryButton testID="emergency-continue-button" label={continueLabel} onPress={onContinue} />
+        {onStop ? <PrimaryButton testID="emergency-stop-button" label={stopLabel} variant="ghost" onPress={onStop} /> : null}
+      </View>
+    </View>
+  );
+}
+
+type Answer = keyof typeof SAFETY_ANSWERS;
+
+function Question({ onAnswer }: { onAnswer: (a: Answer) => void }) {
+  const styles = useStyles();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.root, { paddingTop: insets.top + spacing.xl }]} testID="safety-question">
+      <ScrollView contentContainerStyle={[styles.content, styles.question]}>
+        {/* Nel browser il primo elemento attivabile prende il fuoco: deve essere la domanda, non il bottone "No",
+            che sembrerebbe già scelto e partirebbe premendo Invio */}
+        <View tabIndex={-1} style={{ gap: spacing.md, outlineStyle: "solid", outlineWidth: 0 }} testID="safety-question-text">
+          <Text style={styles.body}>È una domanda che facciamo a tutti.</Text>
+          <Text style={styles.title}>{SAFETY_QUESTION}</Text>
+        </View>
+        <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
+          {(["no", "yes", "skip"] as const).map((a) => (
+            <PrimaryButton key={a} testID={`safety-${a}-button`} label={SAFETY_ANSWERS[a]} variant="ghost" onPress={() => onAnswer(a)} />
+          ))}
+        </View>
+        <Text style={[styles.rowDetail, { fontSize: fontSize.base }]}>La risposta la vedrà solo lo psicologo che sceglierai.</Text>
+      </ScrollView>
+      <Footer emergencyID="safety-emergency-112" />
+    </View>
+  );
+}
+
 /**
- * I numeri di emergenza quando il server dice che vanno ancora mostrati (story.emergency_due): pericolo nella
- * trascrizione, notato solo dall'IA, oppure app chiusa prima di vederli. Da mettere in ogni schermata dopo il racconto.
+ * Da mettere in ogni schermata dopo il racconto. Mostra, una dopo l'altra:
+ * - i numeri di emergenza quando il server dice che vanno ancora mostrati (story.emergency_due): pericolo nella
+ *   trascrizione, notato solo dall'IA, oppure app chiusa prima di vederli;
+ * - la domanda per tutti, se manca la risposta; con "Sì" o "Preferisco non rispondere" tornano i numeri.
+ * Un solo Modal che cambia contenuto: su iPhone due Modal di seguito possono non aprirsi.
  */
 export function SessionEmergency({ session, moment }: { session: StorySession | null; moment: "story" | "analysis" }) {
   const [closed, setClosed] = useState(false);
-  function close() {
-    setClosed(true);
-    if (session)
-      api(`/sessions/${session.id}/emergency`, {
-        method: "POST",
-        auth: true,
-        body: { choice: "continue", at_s: moment === "story" ? (session.audio?.duration_s ?? 0) : 0, moment },
-      }).catch(() => {}); // non salvato: la schermata tornerà alla prossima apertura
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [answerSeen, setAnswerSeen] = useState(false);
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+
+  const fromAnswer = answer !== null && answer !== "no" && !answerSeen;
+  const numbers = fromAnswer || (!!session?.risk.emergency_due && !closed);
+  const question = !numbers && !!session?.risk.question_due && !answer;
+
+  function reply(a: Answer) {
+    setAnswer(a);
+    // non salvata (es. niente rete): i numeri si vedono lo stesso e la domanda tornerà alla prossima schermata
+    if (session) saving.current = api(`/sessions/${session.id}/safety`, { method: "POST", auth: true, body: { answer: a } }).catch(() => {});
   }
-  return <EmergencyScreen visible={!!session?.risk.emergency_due && !closed} onContinue={close} continueLabel="Ho capito, continua" />;
+
+  function close() {
+    const at = fromAnswer ? "question" : moment;
+    setClosed(true);
+    if (fromAnswer) setAnswerSeen(true);
+    if (session)
+      // dopo la risposta, altrimenti il server crederebbe che i numeri vadano ancora mostrati
+      saving.current.then(() =>
+        api(`/sessions/${session.id}/emergency`, {
+          method: "POST",
+          auth: true,
+          body: { choice: "continue", at_s: at === "story" ? (session.audio?.duration_s ?? 0) : 0, moment: at },
+        }).catch(() => {}), // non salvato: la schermata tornerà alla prossima apertura
+      );
+  }
+
+  return (
+    <Modal visible={numbers || question} animationType="fade" onRequestClose={numbers ? close : () => {}}>
+      {numbers ? (
+        <Numbers
+          onContinue={close}
+          continueLabel="Ho capito, continua"
+          intro={fromAnswer ? "Grazie per averci risposto. Questi numeri sono qui per te, se ti servono." : undefined}
+        />
+      ) : question ? (
+        <Question onAnswer={reply} />
+      ) : null}
+    </Modal>
+  );
 }
 
 const useStyles = makeStyles((c) => ({
@@ -117,5 +188,6 @@ const useStyles = makeStyles((c) => ({
   rowDetail: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted },
   number: { fontFamily: fonts.text, fontSize: fontSize.lg, fontWeight: "700", color: c.error, fontVariant: ["tabular-nums"] },
   note: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.onSurface, lineHeight: 20, marginBottom: spacing.sm },
+  question: { flexGrow: 1, justifyContent: "center" },
   footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, gap: spacing.sm },
 }));

@@ -7,6 +7,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { ApiError, api, setPsyToken } from "@/src/api";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
+import { SAFETY_ANSWERS, SAFETY_QUESTION } from "@/src/components/emergency";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fmt, fmtDate } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -34,7 +35,7 @@ type Detail = {
     risk_notes: Cited[];
     citations_not_found: number;
   } | null;
-  risk: { keywords: string[]; emergency_screen: { choice: "continue" | "stop"; at_s: number; moment: "story" | "review" | "analysis" }[] };
+  risk: { keywords: string[]; emergency_screen: { choice: "continue" | "stop"; at_s: number; moment: "story" | "review" | "analysis" | "question" }[]; safety_answer: "no" | "yes" | "skip" | null };
 };
 
 export default function PsyRequestDetail() {
@@ -127,12 +128,13 @@ export default function PsyRequestDetail() {
             <Feather name="alert-triangle" size={20} color={colors.onError} />
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={own.alertTitle}>Priorità</Text>
+              {d.risk.safety_answer === "yes" ? <Text style={own.alertText}>Ha risposto &quot;Sì&quot; alla domanda sulla sicurezza.</Text> : null}
               {d.risk.keywords.length ? (
                 <Text style={own.alertText}>Nel racconto ci sono parole legate a: {d.risk.keywords.join(", ")}.</Text>
               ) : null}
               {emergency.map((e, i) => (
                 <Text key={i} style={own.alertText}>
-                  {e.moment === "review" ? "Mentre rileggeva" : e.moment === "analysis" ? "Dopo la sintesi" : `Al minuto ${fmt(e.at_s)}`} è comparsa
+                  {e.moment === "review" ? "Mentre rileggeva" : e.moment === "analysis" ? "Dopo la sintesi" : e.moment === "question" ? "Dopo la domanda sulla sicurezza" : `Al minuto ${fmt(e.at_s)}`} è comparsa
                   la schermata con i numeri di emergenza. La persona ha scelto di {e.choice === "continue" ? "continuare" : "interrompere il racconto"}.
                 </Text>
               ))}
@@ -140,6 +142,16 @@ export default function PsyRequestDetail() {
               {a?.risk_notes.map((n, i) => <CitedLine key={i} c={n} light />)}
             </View>
           </View>
+        ) : null}
+
+        {d.risk.safety_answer ? (
+          <Section title="La domanda sulla sicurezza">
+            <Text style={own.note}>{SAFETY_QUESTION}</Text>
+            <Text style={own.sub} testID="psy-request-safety">
+              Ha risposto: {SAFETY_ANSWERS[d.risk.safety_answer]}
+            </Text>
+            <Text style={own.note}>La facciamo a tutti dopo il racconto. Anche un &quot;No&quot; non esclude un rischio.</Text>
+          </Section>
         ) : null}
 
         <Section title="Cosa cerca">
