@@ -7,11 +7,14 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { api } from "@/src/api";
 import { ClinicalConsent, ConsentParagraphs, formatDate, openPdf } from "@/src/components/clinical-consent";
 import { SignatureValue, useSignaturePad } from "@/src/components/signature-pad";
+import { usePanelTree } from "@/src/components/desktop";
+import { JOURNEY } from "@/src/components/tree";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export default function ClinicalConsentScreen() {
+  usePanelTree(JOURNEY.accepted, true);
   const styles = useStyles();
   const { colors } = useTheme();
   const [sid, setSid] = useState<string | null>(null);

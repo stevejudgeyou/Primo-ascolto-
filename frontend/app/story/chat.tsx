@@ -10,6 +10,8 @@ import { api } from "@/src/api";
 import { Bubbles, CHAT_POLL_MS, ChatMessage, Composer } from "@/src/components/chat";
 import { ClinicalConsentStatus } from "@/src/components/clinical-consent";
 import { EmergencyScreen } from "@/src/components/emergency";
+import { usePanelTree } from "@/src/components/desktop";
+import { JOURNEY } from "@/src/components/tree";
 import { ErrorText, Footer, TopBar } from "@/src/components/ui";
 import { StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -17,6 +19,7 @@ import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/th
 type Chat = { psychologist_name: string; identity_shared: boolean; has_identity: boolean; messages: ChatMessage[] };
 
 export default function PersonChat() {
+  usePanelTree(JOURNEY.accepted, true);
   const styles = useStyles();
   const { colors } = useTheme();
   const [sid, setSid] = useState<string | null>(null);

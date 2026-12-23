@@ -5,6 +5,8 @@ import { ReactNode } from "react";
 import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { usePanelTree, useWide } from "@/src/components/desktop";
+import { JOURNEY } from "@/src/components/tree";
 import { fontSize, fonts, GROUND, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export function PrimaryButton({
@@ -70,6 +72,16 @@ export const PROGRESS = {
   accepted: 6,
 } as const;
 
+/** Quanto è cresciuto l'albero a quel punto del percorso (su computer si vede sempre, nel riquadro a destra). */
+function treeAt(progress: number) {
+  if (progress < PROGRESS.consentSigned) return JOURNEY.onboarding;
+  if (progress < PROGRESS.storySent) return JOURNEY.storyStart;
+  if (progress < PROGRESS.review) return JOURNEY.storyEnd;
+  if (progress < PROGRESS.choices) return JOURNEY.review;
+  if (progress < PROGRESS.match) return JOURNEY.choices;
+  return progress < PROGRESS.accepted ? JOURNEY.proposal : JOURNEY.accepted;
+}
+
 function Progress({ value }: { value: number }) {
   const styles = useStyles();
   const stage = Math.min(STAGES.length, Math.ceil(value));
@@ -95,6 +107,7 @@ export function TopBar({ progress, back = true, testID }: { progress?: number; b
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  usePanelTree(progress === undefined ? undefined : treeAt(progress), progress === PROGRESS.accepted);
   return (
     <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]} testID={testID}>
       {back ? (
@@ -111,11 +124,12 @@ export function TopBar({ progress, back = true, testID }: { progress?: number; b
  * La barra ferma in fondo. `emergencyID`: nelle schermate della persona aggiunge sotto i bottoni la riga del 112,
  * sempre visibile. `ground`: continua il prato della testa (vedi HeadScene).
  */
-export function Footer({ children, ground, emergencyID, fullNote }: { children?: ReactNode; ground?: boolean; emergencyID?: string; fullNote?: boolean }) {
+export function Footer({ children, ground, plain, emergencyID, fullNote }: { children?: ReactNode; ground?: boolean; plain?: boolean; emergencyID?: string; fullNote?: boolean }) {
   const styles = useStyles();
+  const wide = useWide(); // su computer la testa è nel riquadro a destra: niente prato qui; `plain`: pagina corta, niente riga
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.footer, ground && styles.footerGround, { paddingBottom: insets.bottom + (emergencyID ? spacing.sm : spacing.lg) }]}>
+    <View style={[styles.footer, ground && !wide && styles.footerGround, wide && (ground || plain) && styles.footerPlain, { paddingBottom: insets.bottom + (emergencyID ? spacing.sm : spacing.lg) }]}>
       {children}
       {emergencyID ? <EmergencyLine testID={emergencyID} full={fullNote} /> : null}
     </View>
@@ -190,6 +204,7 @@ const useStyles = makeStyles((c) => ({
     borderTopColor: c.divider,
     gap: spacing.sm,
   },
+  footerPlain: { borderTopWidth: 0, paddingTop: spacing.lg },
   footerGround: { backgroundColor: GROUND, borderTopWidth: 0 },
   line: { minHeight: 44, alignItems: "center", justifyContent: "center" },
   lineRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },

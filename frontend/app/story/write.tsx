@@ -12,7 +12,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/src/api";
 import { EmergencyScreen } from "@/src/components/emergency";
 import { PromptTicker } from "@/src/components/prompt-ticker";
-import { storyGrowth, Tree } from "@/src/components/tree";
+import { SceneTree } from "@/src/components/desktop";
+import { storyGrowth } from "@/src/components/tree";
 import { EmergencyLine, ErrorText, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { MAX_STORY_S, routeForSession, StorySession, TextPart } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -141,7 +142,7 @@ export default function WriteStory() {
       <EmergencyScreen visible={emergencyAt !== null} onContinue={() => emergencyChoice("continue")} onStop={() => emergencyChoice("stop")} />
       <TopBar progress={PROGRESS.story} testID="write-topbar" />
       <View style={styles.header}>
-        <Tree width={112} lights={false} growth={storyGrowth(parts.length / GROWN_AT)} testID={`write-tree-${Math.min(parts.length, GROWN_AT)}`} />
+        <SceneTree width={112} lights={false} growth={storyGrowth(parts.length / GROWN_AT)} testID={`write-tree-${Math.min(parts.length, GROWN_AT)}`} />
         <View style={styles.headerText}>
           <Text style={styles.headerTitle}>Il tuo racconto</Text>
           <Text style={styles.headerSub} testID="write-time-note">

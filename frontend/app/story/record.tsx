@@ -14,7 +14,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } fr
 
 import { api, API_BASE, getPersonToken } from "@/src/api";
 import { PromptTicker } from "@/src/components/prompt-ticker";
-import { storyGrowth, Tree } from "@/src/components/tree";
+import { SceneTree } from "@/src/components/desktop";
+import { storyGrowth } from "@/src/components/tree";
 import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { fmt, MAX_STORY_S, routeForSession, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -154,7 +155,7 @@ export default function RecordStory() {
         {/* Revisione grafica (dicembre 2026): l'albero cresce mentre la persona parla; niente conto alla
             rovescia, il limite dei 15 minuti compare solo negli ultimi 3 */}
         <View style={styles.timerWrap}>
-          <Tree width={150} lights={false} growth={storyGrowth(elapsedS / RECORD_GROWN_S)} testID="record-tree" />
+          <SceneTree width={150} lights={false} growth={storyGrowth(elapsedS / RECORD_GROWN_S)} testID="record-tree" />
           <Text style={styles.timerLabel}>{phase === "paused" || phase === "confirm" ? "In pausa" : phase === "recording" ? "Ti ascoltiamo" : "Il tuo racconto"}</Text>
           <Text style={styles.timer} testID="record-timer">
             {fmt(elapsedS)}

@@ -7,6 +7,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { ApiError, api, setPsyToken } from "@/src/api";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
+import { useWide } from "@/src/components/desktop";
 import { SAFETY_ANSWERS, SAFETY_QUESTION } from "@/src/components/emergency";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fmt, fmtDate } from "@/src/story";
@@ -42,6 +43,7 @@ export default function PsyRequestDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const styles = useScreenStyles();
   const own = useStyles();
+  const wide = useWide();
   const { colors } = useTheme();
   const [d, setD] = useState<Detail | null>(null);
   const [declining, setDeclining] = useState(false);
@@ -115,14 +117,9 @@ export default function PsyRequestDetail() {
 
   const a = d.analysis;
   const emergency = d.risk.emergency_screen;
-  return (
-    <View style={styles.root} testID="psy-request-screen">
-      <TopBar testID="psy-request-topbar" />
-      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={120}>
-        <Text style={styles.kicker}>{d.status === "pending" ? "RICHIESTA IN ATTESA" : "RICHIESTA ACCETTATA"}</Text>
-        <Text style={styles.title}>{d.alias}</Text>
-        {d.status === "pending" ? <Text style={styles.body}>Rispondi entro {fmtDate(d.expires_at)}.</Text> : null}
-
+  // Le stesse parti, in un'unica colonna sul telefono e in due su computer (il racconto a sinistra, il resto accanto)
+  const priority = (
+    <>
         {d.priority ? (
           <View style={own.alert} testID="psy-request-priority">
             <Feather name="alert-triangle" size={20} color={colors.onError} />
@@ -139,11 +136,14 @@ export default function PsyRequestDetail() {
                 </Text>
               ))}
               {a && a.risk_level !== "nessuno" ? <Text style={own.alertText}>Rischio indicato dall&apos;IA: {a.risk_level}.</Text> : null}
-              {a?.risk_notes.map((n, i) => <CitedLine key={i} c={n} light />)}
+              {a?.risk_notes.map((n, i) => <CitedLine key={i} c={n} time={d.mode_story === "audio"} light />)}
             </View>
           </View>
         ) : null}
-
+    </>
+  );
+  const side = (
+    <>
         {d.risk.safety_answer ? (
           <Section title="La domanda sulla sicurezza">
             <Text style={own.note}>{SAFETY_QUESTION}</Text>
@@ -153,7 +153,6 @@ export default function PsyRequestDetail() {
             <Text style={own.note}>La facciamo a tutti dopo il racconto. Anche un &quot;No&quot; non esclude un rischio.</Text>
           </Section>
         ) : null}
-
         <Section title="Cosa cerca">
           <Line label="Temi" value={d.themes.join(", ")} />
           <Line label="Incontri" value={d.mode === "di persona" ? `Di persona a ${d.city}` : d.mode === "online" ? "Online" : "Indifferente"} />
@@ -162,22 +161,21 @@ export default function PsyRequestDetail() {
             <Line label="Preferenza" value={d.gender_preference === "donna" ? "una psicologa" : "uno psicologo"} />
           ) : null}
         </Section>
-
         {a ? (
           <Section title="Sintesi dell'IA">
             <Text style={own.note}>
               Generata dall&apos;IA: non è una diagnosi. Ogni punto indica il passaggio del racconto da cui viene: verificalo sempre.
             </Text>
             {a.summary.map((c, i) => (
-              <CitedLine key={i} c={c} />
+              <CitedLine key={i} c={c} time={d.mode_story === "audio"} />
             ))}
             {a.about_psychologist.length ? <Text style={own.sub}>Cosa chiede allo psicologo</Text> : null}
             {a.about_psychologist.map((c, i) => (
-              <CitedLine key={i} c={c} />
+              <CitedLine key={i} c={c} time={d.mode_story === "audio"} />
             ))}
             {a.questions.length ? <Text style={own.sub}>Domande che potresti fare</Text> : null}
             {a.questions.map((c, i) => (
-              <CitedLine key={i} c={c} />
+              <CitedLine key={i} c={c} time={d.mode_story === "audio"} />
             ))}
             {a.citations_not_found ? (
               <Text style={own.note}>{a.citations_not_found} citazioni dell&apos;IA non si trovano nel racconto e sono state segnate.</Text>
@@ -188,17 +186,23 @@ export default function PsyRequestDetail() {
             <Text style={own.note}>La sintesi non è disponibile: leggi direttamente il racconto.</Text>
           </Section>
         )}
-
+    </>
+  );
+  const story = (
+    <>
         <Section title={d.mode_story === "audio" ? "Il racconto (trascritto e riletto)" : "Il racconto"}>
           <Text style={own.note}>Come la persona l&apos;ha riletto: le parti che ha tolto non sono incluse.</Text>
           {d.story.map((p) => (
             <View key={p.idx} style={own.part} testID={`psy-story-part-${p.idx}`}>
-              <Text style={own.time}>{fmt(p.start_s)}</Text>
+              {d.mode_story === "audio" ? <Text style={own.time}>{fmt(p.start_s)}</Text> : null}
               <Text style={own.partText}>{p.text}</Text>
             </View>
           ))}
         </Section>
-
+    </>
+  );
+  const declineReason = (
+    <>
         {declining ? (
           <View style={{ gap: spacing.sm }}>
             <Text style={own.sub}>Vuoi dirci il motivo? (facoltativo, non lo vedrà la persona)</Text>
@@ -212,32 +216,70 @@ export default function PsyRequestDetail() {
             />
           </View>
         ) : null}
-        <ErrorText testID="psy-request-error" message={error} />
+      <ErrorText testID="psy-request-error" message={error} />
+    </>
+  );
+  const actions =
+    d.status !== "pending" ? (
+      <PrimaryButton
+        testID="psy-open-chat-button"
+        label="Apri la chat"
+        onPress={() => router.push({ pathname: "/psy/chat/[id]", params: { id: d.id } })}
+      />
+    ) : declining ? (
+      <>
+        <PrimaryButton testID="psy-decline-confirm-button" label="Conferma il rifiuto" loading={busy} onPress={() => respond("decline")} />
+        <PrimaryButton testID="psy-decline-cancel-button" label="Torna indietro" variant="ghost" onPress={() => setDeclining(false)} />
+      </>
+    ) : (
+      <>
+        <PrimaryButton testID="psy-accept-button" label="Accetto la richiesta" loading={busy} onPress={() => respond("accept")} />
+        <PrimaryButton testID="psy-decline-button" label="Non posso seguirla" variant="ghost" onPress={() => setDeclining(true)} />
+      </>
+    );
+  const head = (
+    <View style={{ gap: spacing.md, flexShrink: 1 }}>
+      <Text style={styles.kicker}>{d.status === "pending" ? "RICHIESTA IN ATTESA" : "RICHIESTA ACCETTATA"}</Text>
+      <Text style={styles.title}>{d.alias}</Text>
+      {d.status === "pending" ? <Text style={styles.body}>Rispondi entro {fmtDate(d.expires_at)}.</Text> : null}
+    </View>
+  );
+
+  return (
+    <View style={styles.root} testID="psy-request-screen">
+      <TopBar testID="psy-request-topbar" />
+      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={120}>
+        {wide ? (
+          <>
+            <View style={own.wideHead}>
+              {head}
+              <View style={own.wideActions}>{actions}</View>
+            </View>
+            {declineReason}
+            {priority}
+            <View style={own.columns}>
+              <View style={own.main}>{story}</View>
+              <View style={own.side}>{side}</View>
+            </View>
+          </>
+        ) : (
+          <>
+            {head}
+            {priority}
+            {side}
+            {story}
+            {declineReason}
+          </>
+        )}
       </KeyboardAwareScrollView>
-      {d.status === "pending" ? (
+      {wide ? null : (
         <Footer>
-          {declining ? (
-            <>
-              <PrimaryButton testID="psy-decline-confirm-button" label="Conferma il rifiuto" loading={busy} onPress={() => respond("decline")} />
-              <PrimaryButton testID="psy-decline-cancel-button" label="Torna indietro" variant="ghost" onPress={() => setDeclining(false)} />
-            </>
-          ) : (
-            <>
-              <PrimaryButton testID="psy-accept-button" label="Accetto la richiesta" loading={busy} onPress={() => respond("accept")} />
-              <PrimaryButton testID="psy-decline-button" label="Non posso seguirla" variant="ghost" onPress={() => setDeclining(true)} />
-            </>
+          {d.status === "pending" ? null : (
+            <Text style={own.accepted} testID="psy-request-accepted">
+              Hai accettato questa richiesta.
+            </Text>
           )}
-        </Footer>
-      ) : (
-        <Footer>
-          <Text style={own.accepted} testID="psy-request-accepted">
-            Hai accettato questa richiesta.
-          </Text>
-          <PrimaryButton
-            testID="psy-open-chat-button"
-            label="Apri la chat"
-            onPress={() => router.push({ pathname: "/psy/chat/[id]", params: { id: d.id } })}
-          />
+          {actions}
         </Footer>
       )}
     </View>
@@ -264,14 +306,15 @@ function Line({ label, value }: { label: string; value: string }) {
   );
 }
 
-function CitedLine({ c, light }: { c: Cited; light?: boolean }) {
+/** `time`: il minuto ha senso solo se il racconto è a voce. */
+function CitedLine({ c, time, light }: { c: Cited; time: boolean; light?: boolean }) {
   const own = useStyles();
   return (
     <View style={{ gap: 2 }}>
       <Text style={[own.line, light && own.alertText]}>• {c.text}</Text>
       {c.quote ? (
         <Text style={[own.quote, light && own.alertText]}>
-          {c.found ? "" : "⚠ citazione non trovata: "}«{c.quote}»{c.start_s != null ? ` · ${fmt(c.start_s)}` : ""}
+          {c.found ? "" : "⚠ citazione non trovata: "}«{c.quote}»{time && c.start_s != null ? ` · ${fmt(c.start_s)}` : ""}
         </Text>
       ) : null}
     </View>
@@ -279,6 +322,11 @@ function CitedLine({ c, light }: { c: Cited; light?: boolean }) {
 }
 
 const useStyles = makeStyles((c) => ({
+  wideHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.xl },
+  wideActions: { flexDirection: "row-reverse", gap: spacing.md },
+  columns: { flexDirection: "row", alignItems: "flex-start", gap: spacing.xl },
+  main: { flex: 1 },
+  side: { width: 380, gap: spacing.md },
   alert: { flexDirection: "row", gap: spacing.md, padding: spacing.lg, borderRadius: radius.md, backgroundColor: c.error },
   alertTitle: { fontFamily: fonts.text, fontSize: fontSize.lg, fontWeight: "700", color: c.onError },
   alertText: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onError },

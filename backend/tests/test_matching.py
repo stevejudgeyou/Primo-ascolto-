@@ -59,6 +59,16 @@ class TestRank:
         assert [pr.psychologist_id for pr in rank(C(gender="donna"), ps)] == ["c", "b", "a"]
         assert [pr.psychologist_id for pr in rank(C(gender="uomo"), ps)] == ["b", "c", "a"]
 
+    def test_same_city_first_when_in_person(self):
+        ps = [P("torino", themes=["sonno", "famiglia"], modes=["online", "di persona"], city="Torino", fee_eur=40),
+              P("bologna", modes=["di persona"], city="Bologna", fee_eur=90),
+              P("solo-online", themes=["sonno", "famiglia"], city="Bologna")]
+        c = C(themes=["sonno", "famiglia"], mode="di persona", city=" bologna ", max_budget_eur=60)
+        assert [pr.psychologist_id for pr in rank(c, ps)][0] == "bologna"
+        # la città conta solo per chi vuole incontri di persona
+        for mode in ("online", "indifferente"):
+            assert rank(C(themes=["sonno", "famiglia"], mode=mode, city="Bologna"), ps)[0].psychologist_id != "bologna"
+
     def test_max_three(self):
         assert len(rank(C(), [P(str(i)) for i in range(6)])) == 3
 

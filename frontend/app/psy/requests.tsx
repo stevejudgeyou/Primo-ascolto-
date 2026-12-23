@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
 import { ApiError, api, setPsyToken } from "@/src/api";
+import { useWide } from "@/src/components/desktop";
 import { NotifyCard } from "@/src/components/notify-card";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { ErrorText, TopBar } from "@/src/components/ui";
@@ -29,6 +30,7 @@ export type PsyRequest = {
 export default function PsyRequests() {
   const styles = useScreenStyles();
   const own = useStyles();
+  const wide = useWide();
   const { colors } = useTheme();
   const [items, setItems] = useState<PsyRequest[] | null>(null);
   const [pendingProfile, setPendingProfile] = useState(false);
@@ -71,14 +73,18 @@ export default function PsyRequests() {
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.kicker}>AREA PSICOLOGI</Text>
         <Text style={styles.title}>Richieste</Text>
-        <Pressable testID="psy-requests-profile-link" onPress={() => router.push("/psy/profile")} style={own.profileLink}>
-          <Feather name="user" size={18} color={colors.brandPrimary} />
-          <Text style={own.profileText}>Il mio profilo</Text>
-        </Pressable>
-        <Pressable testID="psy-requests-supervision-link" onPress={() => router.push("/psy/supervision")} style={own.profileLink}>
-          <Feather name="users" size={18} color={colors.brandPrimary} />
-          <Text style={own.profileText}>Supervisione tra colleghi</Text>
-        </Pressable>
+        {wide ? null : ( // su computer c'è il menu in alto
+          <>
+            <Pressable testID="psy-requests-profile-link" onPress={() => router.push("/psy/profile")} style={own.profileLink}>
+              <Feather name="user" size={18} color={colors.brandPrimary} />
+              <Text style={own.profileText}>Il mio profilo</Text>
+            </Pressable>
+            <Pressable testID="psy-requests-supervision-link" onPress={() => router.push("/psy/supervision")} style={own.profileLink}>
+              <Feather name="users" size={18} color={colors.brandPrimary} />
+              <Text style={own.profileText}>Supervisione tra colleghi</Text>
+            </Pressable>
+          </>
+        )}
         {!pendingProfile ? <NotifyCard kind="psy" testID="psy-requests-notify" /> : null}
 
         {!items ? (

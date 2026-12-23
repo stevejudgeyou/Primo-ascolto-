@@ -2,10 +2,11 @@
 // Usa solo lo spazio rimasto libero: se non basta non si disegna, così non è mai tagliata e non copre mai il testo.
 import { useState } from "react";
 import { View } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
+import { usePanelTree, useWide } from "@/src/components/desktop";
+import { Ground } from "@/src/components/ground";
 import { PIVOT_X, Tree, treeHeight } from "@/src/components/tree";
-import { GROUND, spacing } from "@/src/theme";
+import { spacing } from "@/src/theme";
 
 const MIN_TREE = 100; // più piccola di così sembrerebbe un francobollo
 const MAX_WIDTH = 330;
@@ -18,6 +19,8 @@ export function HeadScene({ growth, testID }: { growth: number; testID: string }
   const [box, setBox] = useState({ width: 0, height: 0 });
   const width = Math.floor(Math.min(box.width * 0.8, MAX_WIDTH, box.height / treeHeight(1, growth)));
   const fits = treeHeight(width, growth) >= MIN_TREE;
+  usePanelTree(growth);
+  if (useWide()) return null; // su computer la testa è nel riquadro a destra
   return (
     <View
       style={{ flexGrow: 1, marginHorizontal: -spacing.xl, alignItems: "center" }}
@@ -30,21 +33,5 @@ export function HeadScene({ growth, testID }: { growth: number; testID: string }
         </View>
       ) : null}
     </View>
-  );
-}
-
-/** Terreno: una sfumatura verde che sale dal basso e svanisce nello sfondo. */
-export function Ground({ height }: { height: number }) {
-  if (height <= 0) return null;
-  return (
-    <Svg width="100%" height={height} style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}>
-      <Defs>
-        <LinearGradient id="ground" x1="0" y1="1" x2="0" y2="0">
-          <Stop offset="0" stopColor={GROUND} stopOpacity={1} />
-          <Stop offset="1" stopColor={GROUND} stopOpacity={0} />
-        </LinearGradient>
-      </Defs>
-      <Rect x="0" y="0" width="100%" height={height} fill="url(#ground)" />
-    </Svg>
   );
 }

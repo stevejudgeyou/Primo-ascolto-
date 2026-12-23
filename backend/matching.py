@@ -97,7 +97,11 @@ def rank(choices, psychologists: List[Psychologist]) -> List[Proposal]:
     def key(pr: Proposal):
         p = by_id[pr.psychologist_id]
         gender_miss = 0 if choices.gender in ("indifferente", p.gender) else 1
-        return (-pr.score, -len(pr.shared_themes), p.fee_eur, gender_miss, p.id)
+        # Chi vuole incontri di persona vede prima chi riceve nella sua città, anche con meno temi in comune
+        # (deciso da Stefano, 23/12/2026)
+        same_city = "di persona" in p.modes and norm_city(p.city) != "" and norm_city(p.city) == norm_city(choices.city)
+        far = choices.mode == "di persona" and not same_city
+        return (far, -pr.score, -len(pr.shared_themes), p.fee_eur, gender_miss, p.id)
 
     return sorted(proposals, key=key)[:MAX_PROPOSALS]
 
