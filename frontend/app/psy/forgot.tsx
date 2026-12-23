@@ -2,11 +2,11 @@
 import Feather from "@react-native-vector-icons/feather";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { api } from "@/src/api";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useStyles } from "@/src/components/psy-screen-styles";
+import { ShortPage } from "@/src/components/desktop";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, radius, spacing, useTheme } from "@/src/theme";
 
@@ -35,7 +35,7 @@ export default function PsyForgot() {
   return (
     <View style={styles.root} testID="psy-forgot-screen">
       <TopBar testID="psy-forgot-topbar" />
-      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
+      <ShortPage contentStyle={styles.content}>
         <Text style={styles.kicker}>AREA PSICOLOGI</Text>
         <Text style={styles.title}>Password dimenticata</Text>
         {sent ? (
@@ -66,9 +66,9 @@ export default function PsyForgot() {
           </>
         )}
         <ErrorText testID="psy-forgot-error" message={error} />
-      </KeyboardAwareScrollView>
+      </ShortPage>
       {sent ? null : (
-        <Footer>
+        <Footer plain>
           <PrimaryButton testID="psy-forgot-send-button" label="Mandami il link" disabled={!email.includes("@")} loading={busy} onPress={send} />
         </Footer>
       )}

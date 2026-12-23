@@ -1,12 +1,13 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
 import { api, setPersonToken } from "@/src/api";
 import { HeadScene } from "@/src/components/head-scene";
 import { JOURNEY } from "@/src/components/tree";
+import { ShortPage } from "@/src/components/desktop";
 import { Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -26,7 +27,7 @@ export default function Done() {
   return (
     <View style={styles.root} testID="done-screen">
       <TopBar back={false} progress={PROGRESS.consentSigned} testID="done-topbar" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ShortPage contentStyle={styles.content}>
         <Animated.View entering={FadeIn.duration(500)} style={{ gap: spacing.lg }}>
           <View style={styles.icon}>
             <Feather name="check" size={28} color={colors.onBrandTertiary} />
@@ -46,7 +47,7 @@ export default function Done() {
           ) : null}
         </Animated.View>
         <HeadScene growth={JOURNEY.storyStart} testID="done-tree" />
-      </ScrollView>
+      </ShortPage>
       <Footer ground emergencyID="done-emergency-112">
         <PrimaryButton testID="done-start-story-button" label="Inizia a raccontare" onPress={() => router.push("/story")} />
         <PrimaryButton

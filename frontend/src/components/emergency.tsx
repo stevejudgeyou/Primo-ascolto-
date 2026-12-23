@@ -168,7 +168,8 @@ export function SessionEmergency({ session, moment }: { session: StorySession | 
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  content: { paddingHorizontal: spacing.xl, gap: spacing.md },
+  // la finestra copre tutto lo schermo: su computer il testo resta in una colonna
+  content: { paddingHorizontal: spacing.xl, gap: spacing.md, width: "100%", maxWidth: 600, alignSelf: "center" },
   icon: { width: 52, height: 52, borderRadius: radius.pill, backgroundColor: c.error, alignItems: "center", justifyContent: "center" },
   title: { fontFamily: fonts.display, fontSize: 30, lineHeight: 38, color: c.onSurface },
   body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.onSurface },
@@ -189,5 +190,5 @@ const useStyles = makeStyles((c) => ({
   number: { fontFamily: fonts.text, fontSize: fontSize.lg, fontWeight: "700", color: c.error, fontVariant: ["tabular-nums"] },
   note: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.onSurface, lineHeight: 20, marginBottom: spacing.sm },
   question: { flexGrow: 1, justifyContent: "center" },
-  footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, gap: spacing.sm },
+  footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, gap: spacing.sm, width: "100%", maxWidth: 600, alignSelf: "center" },
 }));

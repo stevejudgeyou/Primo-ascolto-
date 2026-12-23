@@ -8,6 +8,8 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { api } from "@/src/api";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
+import { usePanelTree } from "@/src/components/desktop";
+import { JOURNEY } from "@/src/components/tree";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { spacing, useTheme } from "@/src/theme";
 
@@ -36,6 +38,7 @@ const FIELDS: { key: keyof Identity; label: string; props?: object }[] = [
 ];
 
 export default function IdentityScreen() {
+  usePanelTree(JOURNEY.accepted, true);
   const styles = useScreenStyles();
   const form = useFormStyles();
   const { colors } = useTheme();

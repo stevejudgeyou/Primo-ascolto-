@@ -3,10 +3,11 @@ import { HeadScene } from "@/src/components/head-scene";
 import { JOURNEY } from "@/src/components/tree";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { getPersonToken } from "@/src/api";
 
+import { ShortPage } from "@/src/components/desktop";
 import { Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -23,7 +24,7 @@ export default function AgeGate() {
   return (
     <View style={styles.root} testID="age-screen">
       <TopBar progress={PROGRESS.age} testID="age-topbar" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ShortPage contentStyle={styles.content}>
         <Text style={styles.title}>Hai almeno 18 anni?</Text>
         <Text style={styles.body}>
           Il servizio è riservato a persone maggiorenni. Se hai meno di 18 anni puoi parlare con un adulto di fiducia o chiamare il
@@ -42,7 +43,7 @@ export default function AgeGate() {
           <Text style={styles.checkText}>Dichiaro di avere almeno 18 anni</Text>
         </Pressable>
         <HeadScene growth={JOURNEY.onboarding} testID="age-tree" />
-      </ScrollView>
+      </ShortPage>
       <Footer ground emergencyID="age-emergency-112">
         <PrimaryButton testID="age-continue-button" label="Continua" disabled={!checked} onPress={() => router.push({ pathname: "/onboarding/alias", params: { adult: "1" } })} />
       </Footer>

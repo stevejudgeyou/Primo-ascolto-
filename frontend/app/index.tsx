@@ -6,14 +6,12 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, getPersonToken, setPersonToken } from "@/src/api";
-import { Ground, HeadScene } from "@/src/components/head-scene";
+import { usePanelTree, useWide } from "@/src/components/desktop";
+import { HeadScene } from "@/src/components/head-scene";
 import { LogoMark } from "@/src/components/logo";
-import { JOURNEY, PIVOT_X, Tree } from "@/src/components/tree";
+import { JOURNEY } from "@/src/components/tree";
 import { EmergencyLine, Footer, PrimaryButton } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
-
-// Verde del riquadro della testa su computer (scelto da Stefano il 18/12).
-const PANEL = "#E6EDE3";
 
 const POINTS = [
   { icon: "mic", text: "Racconti a voce o per iscritto" },
@@ -25,13 +23,12 @@ export default function Welcome() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
+  usePanelTree(JOURNEY.welcome);
   // Telefono: testo in alto e la testa in fondo, sopra i bottoni.
-  // Computer (>= 900 px): due colonne, testo a sinistra e la testa in un
-  // riquadro verde chiaro a destra.
-  const wide = width >= 900;
+  // Computer: la testa è nel riquadro verde a destra (vedi desktop.tsx).
+  const wide = useWide();
   const compact = !wide && height < 720; // telefoni piccoli: testo più raccolto, così la testa ci sta intera
-  const treeWidth = Math.round(Math.min((width - 600) * 0.78, height * 0.7, 560)); // solo su computer
   const [checking, setChecking] = useState(true);
   // La home si apre sempre (anche con la freccia indietro o scrivendo l'indirizzo):
   // chi ha già iniziato trova "Riprendi da dove eri" invece di "Inizia".
@@ -107,23 +104,15 @@ export default function Welcome() {
 
   if (wide) {
     return (
-      <View style={[styles.root, styles.row]} testID="welcome-screen">
-        <ScrollView style={styles.leftCol} contentContainerStyle={styles.leftContent}>
-          <View style={styles.leftInner}>
-            {intro}
-            <View style={styles.wideButtons}>
-              {buttons}
-              <EmergencyLine testID="welcome-emergency-112" full />
-            </View>
-          </View>
-        </ScrollView>
-        <View style={styles.panel}>
-          <Ground height={120} />
-          <View style={{ marginLeft: -(PIVOT_X - 0.5) * 2 * treeWidth }}>
-            <Tree width={treeWidth} frameWidth={treeWidth} growth={JOURNEY.welcome} leaves testID="welcome-tree" />
+      <ScrollView style={styles.root} contentContainerStyle={styles.wideContent} testID="welcome-screen">
+        <View style={styles.wideInner}>
+          {intro}
+          <View style={styles.wideButtons}>
+            {buttons}
+            <EmergencyLine testID="welcome-emergency-112" full />
           </View>
         </View>
-      </View>
+      </ScrollView>
     );
   }
 
@@ -143,12 +132,9 @@ export default function Welcome() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   center: { alignItems: "center", justifyContent: "center" },
-  row: { flexDirection: "row" },
-  leftCol: { width: 600, flexGrow: 0 },
-  leftContent: { flexGrow: 1, justifyContent: "center", paddingLeft: 96, paddingRight: 40, paddingVertical: spacing["3xl"] },
-  leftInner: { maxWidth: 460, gap: spacing.lg },
+  wideContent: { flexGrow: 1, justifyContent: "center", paddingLeft: "14%", paddingRight: 40, paddingVertical: spacing["3xl"] },
+  wideInner: { maxWidth: 460, gap: spacing.lg },
   wideButtons: { marginTop: spacing.md, gap: spacing.sm },
-  panel: { flex: 1, backgroundColor: PANEL, alignItems: "center", justifyContent: "flex-end", overflow: "hidden" },
   brand: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.sm },
   kicker: { fontFamily: fonts.text, fontSize: fontSize.sm, letterSpacing: 2, color: c.onBrandTertiary },
   title: { fontFamily: fonts.display, fontSize: 34, lineHeight: 42, color: c.onSurface, fontWeight: "500" },

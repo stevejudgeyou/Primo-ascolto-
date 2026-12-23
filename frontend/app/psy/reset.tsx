@@ -2,11 +2,11 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { api, setPsyToken } from "@/src/api";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useStyles } from "@/src/components/psy-screen-styles";
+import { ShortPage } from "@/src/components/desktop";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 
 const MIN = 10;
@@ -39,7 +39,7 @@ export default function PsyReset() {
   return (
     <View style={styles.root} testID="psy-reset-screen">
       <TopBar testID="psy-reset-topbar" />
-      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
+      <ShortPage contentStyle={styles.content}>
         <Text style={styles.kicker}>AREA PSICOLOGI</Text>
         <Text style={styles.title}>{done ? "Password cambiata" : "Scegli una nuova password"}</Text>
         {!token ? (
@@ -60,8 +60,8 @@ export default function PsyReset() {
           </>
         )}
         <ErrorText testID="psy-reset-error" message={error} />
-      </KeyboardAwareScrollView>
-      <Footer>
+      </ShortPage>
+      <Footer plain>
         {done || !token ? (
           <PrimaryButton
             testID="psy-reset-login-button"

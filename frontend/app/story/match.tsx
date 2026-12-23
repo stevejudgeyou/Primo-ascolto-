@@ -10,12 +10,14 @@ import { api } from "@/src/api";
 import { NotifyCard } from "@/src/components/notify-card";
 import { SessionEmergency } from "@/src/components/emergency";
 import { AccountLink, DeleteNotice } from "@/src/components/retention";
-import { JOURNEY, Tree } from "@/src/components/tree";
+import { SceneTree, useWide } from "@/src/components/desktop";
+import { JOURNEY } from "@/src/components/tree";
 import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { MatchProposal, StorySession, fmtDate } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export default function MatchScreen() {
+  const wide = useWide();
   const styles = useStyles();
   const { colors } = useTheme();
   const [session, setSession] = useState<StorySession | null>(null);
@@ -105,8 +107,8 @@ export default function MatchScreen() {
         <TopBar progress={pending ? PROGRESS.waiting : PROGRESS.accepted} testID="match-topbar" />
         <ScrollView contentContainerStyle={styles.content}>
           {/* L'albero fiorisce quando lo psicologo accetta */}
-          <View style={styles.treeWrap}>
-            <Tree width={220} lights={false} growth={pending ? JOURNEY.proposal : JOURNEY.accepted} bloom={!pending} leaves testID={pending ? "match-tree" : "match-tree-bloom"} />
+          <View style={wide ? null : styles.treeWrap}>
+            <SceneTree width={220} lights={false} growth={pending ? JOURNEY.proposal : JOURNEY.accepted} bloom={!pending} leaves testID={pending ? "match-tree" : "match-tree-bloom"} />
           </View>
           <View style={[styles.state, pending ? styles.statePending : styles.stateOk]} testID={`match-status-${status}`}>
             <Feather name={pending ? "clock" : "check-circle"} size={22} color={pending ? colors.onWarm : colors.onBrandTertiary} />

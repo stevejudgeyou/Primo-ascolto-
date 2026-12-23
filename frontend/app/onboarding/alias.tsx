@@ -3,10 +3,11 @@ import { JOURNEY } from "@/src/components/tree";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Text, TextInput, View } from "react-native";
-import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
+import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, getPersonToken, setPersonToken } from "@/src/api";
+import { ShortPage } from "@/src/components/desktop";
 import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -50,7 +51,7 @@ export default function Alias() {
   return (
     <View style={styles.root} testID="alias-screen">
       <TopBar progress={PROGRESS.alias} testID="alias-topbar" />
-      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
+      <ShortPage contentStyle={styles.content}>
         <Text style={styles.title}>Come vuoi che ti chiamiamo?</Text>
         <Text style={styles.body}>Puoi usare un nome inventato. Lo vedrà solo lo psicologo a cui verrà assegnata la tua richiesta.</Text>
         <TextInput
@@ -68,7 +69,7 @@ export default function Alias() {
         />
         <ErrorText testID="alias-error" message={error} />
         <HeadScene growth={JOURNEY.onboarding} testID="alias-tree" />
-      </KeyboardAwareScrollView>
+      </ShortPage>
       <KeyboardStickyView offset={{ opened: insets.bottom }}>
         <Footer ground emergencyID="alias-emergency-112">
           <PrimaryButton testID="alias-continue-button" label="Continua" disabled={!valid} loading={loading} onPress={submit} />

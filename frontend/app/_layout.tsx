@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { DemoBanner } from "@/src/components/demo-banner";
+import { DesktopFrame } from "@/src/components/desktop";
 import { ErrorBoundary } from "@/src/components/error-boundary";
 import { useNotificationTaps } from "@/src/notifications";
 import { queryClient } from "@/src/query-client";
@@ -31,7 +32,9 @@ export default function RootLayout() {
             <DemoBanner />
             {loaded ? (
               <>
-                <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }} />
+                <DesktopFrame>
+                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }} />
+                </DesktopFrame>
                 <NotificationTaps />
               </>
             ) : (

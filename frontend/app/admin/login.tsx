@@ -2,11 +2,11 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { api, getAdminToken, setAdminToken } from "@/src/api";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useStyles } from "@/src/components/psy-screen-styles";
+import { ShortPage } from "@/src/components/desktop";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 
 export default function AdminLogin() {
@@ -40,7 +40,7 @@ export default function AdminLogin() {
   return (
     <View style={styles.root} testID="admin-login-screen">
       <TopBar testID="admin-login-topbar" />
-      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
+      <ShortPage contentStyle={styles.content}>
         <Text style={styles.kicker}>PANNELLO</Text>
         <Text style={styles.title}>Accesso riservato</Text>
         <Field label="Email">
@@ -50,8 +50,8 @@ export default function AdminLogin() {
           <TextInput testID="admin-password-input" value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={login} style={form.input} />
         </Field>
         <ErrorText testID="admin-login-error" message={error} />
-      </KeyboardAwareScrollView>
-      <Footer>
+      </ShortPage>
+      <Footer plain>
         <PrimaryButton testID="admin-login-button" label="Entra" disabled={!email.trim() || !password} loading={busy} onPress={login} />
       </Footer>
     </View>

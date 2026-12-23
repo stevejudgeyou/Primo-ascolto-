@@ -2,11 +2,11 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { api, getPsyToken, setPsyToken } from "@/src/api";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useStyles } from "@/src/components/psy-screen-styles";
+import { ShortPage } from "@/src/components/desktop";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { useTheme } from "@/src/theme";
 
@@ -42,7 +42,7 @@ export default function PsyLogin() {
   return (
     <View style={styles.root} testID="psy-login-screen">
       <TopBar testID="psy-login-topbar" />
-      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
+      <ShortPage contentStyle={styles.content}>
         <Text style={styles.kicker}>AREA PSICOLOGI</Text>
         <Text style={styles.title}>Entra nel tuo profilo</Text>
         <Field label="Email">
@@ -75,8 +75,8 @@ export default function PsyLogin() {
         <Pressable testID="psy-login-register-link" onPress={() => router.push("/psy/register")} style={styles.link}>
           <Text style={styles.linkText}>Non hai un account? Registrati</Text>
         </Pressable>
-      </KeyboardAwareScrollView>
-      <Footer>
+      </ShortPage>
+      <Footer plain>
         <PrimaryButton testID="psy-login-button" label="Entra" disabled={!email.trim() || !password} loading={busy} onPress={login} />
       </Footer>
     </View>

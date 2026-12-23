@@ -3,9 +3,10 @@ import { HeadScene } from "@/src/components/head-scene";
 import { JOURNEY } from "@/src/components/tree";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { api } from "@/src/api";
+import { ShortPage } from "@/src/components/desktop";
 import { ErrorText, Footer, PROGRESS, TopBar } from "@/src/components/ui";
 import { StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -44,7 +45,7 @@ export default function ChooseMode() {
   return (
     <View style={styles.root} testID="story-mode-screen">
       <TopBar progress={PROGRESS.storyMode} testID="story-mode-topbar" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ShortPage contentStyle={styles.content}>
         <Text style={styles.title}>Come preferisci raccontare?</Text>
         <Text style={styles.body}>
           Hai fino a 15 minuti. Racconta quello che vuoi: sullo schermo troverai degli spunti, ma non sei obbligato a seguirli.
@@ -72,7 +73,7 @@ export default function ChooseMode() {
           L&apos;intelligenza artificiale non fa diagnosi: riporta solo ciò che dici, indicando il punto del racconto.
         </Text>
         <HeadScene growth={JOURNEY.storyStart} testID="story-mode-tree" />
-      </ScrollView>
+      </ShortPage>
       <Footer ground emergencyID="story-mode-emergency-112" fullNote />
     </View>
   );
