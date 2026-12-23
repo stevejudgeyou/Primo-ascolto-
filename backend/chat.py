@@ -122,9 +122,10 @@ def build_router(db, current_person, current_psy) -> APIRouter:
             raise HTTPException(404, "Conversazione non trovata")
         return {"_id": ObjectId(session_id)}
 
-    async def messages_of(session_id: str) -> List[dict]:
+    async def messages_of(s: Session) -> List[dict]:
         out = []
-        async for m in db.messages.find({"session_id": session_id}).sort("created_at", 1):
+        # Solo i messaggi con lo psicologo di adesso, mai quelli con uno precedente
+        async for m in db.messages.find({"session_id": s.id, "psy_id": s.match.chosen_id}).sort("created_at", 1):
             out.append(
                 {
                     "id": str(m["_id"]),
@@ -164,7 +165,7 @@ def build_router(db, current_person, current_psy) -> APIRouter:
             "psychologist_name": chosen.psychologist["name"] if chosen else "",
             "identity_shared": bool(s.match.identity_shared_at),
             "has_identity": (await identity_of(person.id)) is not None,
-            "messages": await messages_of(s.id),
+            "messages": await messages_of(s),
         }
 
     @router.get("/sessions/{session_id}/chat/unread")
@@ -210,7 +211,7 @@ def build_router(db, current_person, current_psy) -> APIRouter:
         return {
             "alias": alias,
             "identity": await identity_of(s.person_id) if shared else None,
-            "messages": await messages_of(s.id),
+            "messages": await messages_of(s),
         }
 
     @router.post("/psy/requests/{session_id}/chat")

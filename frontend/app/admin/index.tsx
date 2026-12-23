@@ -35,6 +35,7 @@ type Psy = {
   created_at: string;
   sponsor_until: string | null;
   offers_supervision: boolean;
+  verified_as: { name: string; albo_number: string; albo_region: string } | null;
 };
 
 export default function AdminHome() {
@@ -194,6 +195,11 @@ export default function AdminHome() {
               Albo {p.albo_region} n. {p.albo_number}
             </Text>
             <Text style={own.meta}>{p.email}</Text>
+            {p.verified_as ? (
+              <Text style={own.small} testID={`admin-psy-${i}-verified-as`}>
+                Da ricontrollare: era verificato come {p.verified_as.name}, Albo {p.verified_as.albo_region} n. {p.verified_as.albo_number}.
+              </Text>
+            ) : null}
             <Text style={own.meta}>
               {p.modes.join(" e ")}
               {p.city ? ` · ${p.city}` : ""} · {p.fee_eur} € · {p.themes.length} temi

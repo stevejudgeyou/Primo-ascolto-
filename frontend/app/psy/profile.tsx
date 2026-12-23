@@ -21,7 +21,7 @@ import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { forgetPush } from "@/src/notifications";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
-type Me = { email: string; albo_verified: boolean; active: boolean; name: string };
+type Me = { albo_number: string; albo_region: string; email: string; albo_verified: boolean; active: boolean; name: string };
 
 export default function PsyProfileScreen() {
   const styles = useScreenStyles();
@@ -36,6 +36,7 @@ export default function PsyProfileScreen() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   // Step 12: cancellazione dell'account
+  const [confirmVerify, setConfirmVerify] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [password, setPassword] = useState("");
   const [deleteError, setDeleteError] = useState("");
@@ -69,6 +70,7 @@ export default function PsyProfileScreen() {
       setMe(d);
       setProfile(profileFromApi(d));
       setDirty(false);
+      setConfirmVerify(false);
       setNotice(okMsg);
     } catch (e: any) {
       if (e instanceof ApiError && e.status === 401) return logout();
@@ -99,6 +101,14 @@ export default function PsyProfileScreen() {
       </View>
     );
   }
+
+  // Stessa regola del server (psy.update_me): la verifica vale per quel nome e quell'iscrizione
+  const plain = (v: string) => v.trim().replace(/\s+/g, " ").toLowerCase();
+  const needsCheck =
+    plain(profile.name) !== plain(me.name) ||
+    plain(profile.albo_number) !== plain(me.albo_number) ||
+    profile.albo_region !== me.albo_region;
+  const save = () => patch(profileBody(profile), "Modifiche salvate.");
 
   const status = !me.albo_verified
     ? { icon: "clock" as const, title: "Profilo in verifica", text: "Stiamo controllando la tua iscrizione all'Albo. Finché non è verificata non ti proponiamo alle persone." }
@@ -139,11 +149,12 @@ export default function PsyProfileScreen() {
           onChange={(p) => {
             setProfile(p);
             setDirty(true);
+            setConfirmVerify(false);
             setNotice("");
           }}
           options={options}
         />
-        <Text style={own.hint}>Se cambi numero o Ordine dell&apos;Albo, il profilo torna in verifica.</Text>
+        <Text style={own.hint}>Se cambi nome, numero o Ordine dell&apos;Albo, il profilo torna in verifica.</Text>
         {notice ? (
           <Text style={own.notice} testID="psy-profile-notice">
             {notice}
@@ -188,13 +199,24 @@ export default function PsyProfileScreen() {
         </View>
       </KeyboardAwareScrollView>
       <Footer>
-        <PrimaryButton
-          testID="psy-profile-save-button"
-          label="Salva le modifiche"
-          disabled={!dirty || !profileValid(profile)}
-          loading={busy}
-          onPress={() => patch(profileBody(profile), "Modifiche salvate.")}
-        />
+        {confirmVerify ? (
+          <View style={{ gap: spacing.sm }} testID="psy-verify-confirm">
+            <Text style={own.statusText}>
+              Hai cambiato il nome o i dati dell&apos;Albo: il profilo torna in verifica. Finché non lo riapproviamo non ricevi richieste, non
+              apri le chat e chi ti ha scelto può scegliere un altro psicologo.
+            </Text>
+            <PrimaryButton testID="psy-verify-confirm-button" label="Salva e torna in verifica" loading={busy} onPress={save} />
+            <PrimaryButton testID="psy-verify-cancel-button" label="Annulla" variant="ghost" onPress={() => setConfirmVerify(false)} />
+          </View>
+        ) : (
+          <PrimaryButton
+            testID="psy-profile-save-button"
+            label="Salva le modifiche"
+            disabled={!dirty || !profileValid(profile)}
+            loading={busy}
+            onPress={() => (me.albo_verified && needsCheck ? setConfirmVerify(true) : save())}
+          />
+        )}
       </Footer>
     </View>
   );

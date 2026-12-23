@@ -13,7 +13,7 @@ import { EmergencyScreen } from "@/src/components/emergency";
 import { usePanelTree } from "@/src/components/desktop";
 import { JOURNEY } from "@/src/components/tree";
 import { ErrorText, Footer, TopBar } from "@/src/components/ui";
-import { StorySession } from "@/src/story";
+import { ChangeOption, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 type Chat = { psychologist_name: string; identity_shared: boolean; has_identity: boolean; messages: ChatMessage[] };
@@ -30,6 +30,7 @@ export default function PersonChat() {
   const [emergency, setEmergency] = useState(false);
   const [error, setError] = useState("");
   const [ccStatus, setCcStatus] = useState<ClinicalConsentStatus>("none");
+  const [change, setChange] = useState<ChangeOption | null>(null);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const load = useCallback(async () => {
@@ -40,6 +41,7 @@ export default function PersonChat() {
     }
     setSid(s.id);
     setChat(await api<Chat>(`/sessions/${s.id}/chat`, { auth: true }));
+    setChange((await api<{ change: ChangeOption | null }>(`/sessions/${s.id}/match/change`, { auth: true })).change);
     setCcStatus((await api<{ status: ClinicalConsentStatus }>(`/sessions/${s.id}/clinical-consent`, { auth: true })).status);
   }, []);
 
@@ -98,6 +100,16 @@ export default function PersonChat() {
               {ccStatus === "to_sign"
                 ? `${chat.psychologist_name} ti ha mandato il consenso informato: leggilo e firmalo`
                 : "Consenso informato firmato: rileggilo o scarica la copia"}
+            </Text>
+            <Feather name="chevron-right" size={18} color={colors.brandPrimary} />
+          </Pressable>
+        ) : null}
+        {change?.allowed ? (
+          <Pressable testID="chat-change-banner" accessibilityRole="button" onPress={() => router.replace("/story/match")} style={styles.cc}>
+            <Feather name="info" size={18} color={colors.onSurface} />
+            <Text style={styles.ccText}>
+              {change.reason === "unavailable" ? "In questo momento non è disponibile." : "Non ti ha ancora risposto."} Se vuoi, puoi scegliere un altro
+              psicologo.
             </Text>
             <Feather name="chevron-right" size={18} color={colors.brandPrimary} />
           </Pressable>

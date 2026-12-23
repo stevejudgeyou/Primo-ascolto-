@@ -35,7 +35,10 @@ def main(argv):
         verified = cmd == "approva"
         res = db.psychologists.update_one(
             {"email": email, "demo": False},
-            {"$set": {"albo_verified": verified, "verified_at": datetime.now(timezone.utc).isoformat() if verified else None}},
+            {
+                "$set": {"albo_verified": verified, "verified_at": datetime.now(timezone.utc).isoformat() if verified else None},
+                "$unset": {"verified_as": ""},
+            },
         )
         if res.matched_count == 0:
             print(f"Nessuno psicologo con email {email}")
