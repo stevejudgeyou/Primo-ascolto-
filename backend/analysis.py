@@ -45,6 +45,16 @@ THEMES = [
     "rabbia e conflitti",
     "violenza subita",
 ]
+
+# Gli stessi temi raggruppati, per la schermata in cui la persona li sceglie
+THEME_GROUPS = [
+    {"title": "Come mi sento", "themes": ["ansia e preoccupazioni", "umore basso e tristezza", "autostima", "rabbia e conflitti",
+                                          "identità e orientamento"]},
+    {"title": "Le mie relazioni", "themes": ["relazione di coppia", "famiglia", "figli e genitorialità",
+                                             "solitudine e relazioni sociali", "sessualità"]},
+    {"title": "Cosa ho vissuto", "themes": ["eventi difficili del passato", "violenza subita", "lutto e perdite", "cambiamenti di vita"]},
+    {"title": "La vita di ogni giorno", "themes": ["stress da lavoro o studio", "sonno", "alimentazione e corpo", "dipendenze"]},
+]
 RISK_LEVELS = ["nessuno", "da verificare", "alto"]
 MODES = ["online", "di persona", "indifferente"]
 

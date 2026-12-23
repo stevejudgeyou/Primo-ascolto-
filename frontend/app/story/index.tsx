@@ -58,7 +58,7 @@ export default function ChooseMode() {
             style={({ pressed }) => [styles.card, pressed && { transform: [{ scale: 0.98 }] }, busy === m.mode && styles.cardBusy]}
           >
             <View style={styles.icon}>
-              <Feather name={m.icon} size={22} color={colors.onBrandTertiary} />
+              <Feather name={m.icon} size={22} color={colors.onWarm} />
             </View>
             <View style={{ flex: 1, gap: spacing.xs }}>
               <Text style={styles.cardTitle}>{m.title}</Text>
@@ -96,7 +96,7 @@ const useStyles = makeStyles((c) => ({
     minHeight: 88,
   },
   cardBusy: { borderColor: c.brandPrimary },
-  icon: { width: 48, height: 48, borderRadius: radius.pill, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
+  icon: { width: 48, height: 48, borderRadius: radius.pill, backgroundColor: c.warmStrong, alignItems: "center", justifyContent: "center" },
   cardTitle: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
   cardText: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
 }));
