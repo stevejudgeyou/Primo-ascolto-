@@ -177,6 +177,7 @@ export default function Review() {
               {isEditing ? (
                 <TextInput
                   testID={`review-part-${p.idx}-input`}
+                  aria-label="Correggi questa parte del racconto"
                   value={draft}
                   onChangeText={setDraft}
                   multiline

@@ -64,6 +64,7 @@ export function Composer({
       <View style={styles.composer}>
         <TextInput
           testID="chat-input"
+          aria-label="Scrivi un messaggio"
           value={value}
           onChangeText={onChange}
           placeholder="Scrivi un messaggio"

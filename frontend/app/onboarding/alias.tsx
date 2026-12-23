@@ -56,6 +56,7 @@ export default function Alias() {
         <Text style={styles.body}>Puoi usare un nome inventato. Lo vedrà solo lo psicologo a cui verrà assegnata la tua richiesta.</Text>
         <TextInput
           testID="alias-input"
+          aria-label="Come vuoi che ti chiamiamo?"
           value={alias}
           onChangeText={setAlias}
           placeholder="Ad esempio: Luna"

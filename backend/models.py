@@ -1,3 +1,4 @@
+import unicodedata
 from typing import Annotated, List, Optional
 
 from bson import ObjectId
@@ -22,9 +23,21 @@ class BaseDocument(BaseModel):
 
 
 class Signature(BaseModel):
-    paths: List[Annotated[str, Field(max_length=20000)]] = Field(max_length=200)  # SVG "d", one per stroke
-    width: float = Field(ge=0, le=4000)
-    height: float = Field(ge=0, le=4000)
+    """Firma disegnata (paths) oppure, per chi non può disegnare, il proprio nome scritto con la tastiera (typed_name)."""
+    paths: List[Annotated[str, Field(max_length=20000)]] = Field(default=[], max_length=200)  # SVG "d", one per stroke
+    width: float = Field(default=0, ge=0, le=4000)
+    height: float = Field(default=0, ge=0, le=4000)
+    typed_name: Optional[str] = Field(default=None, max_length=120)
+
+
+def same_name(a: str, b: str) -> bool:
+    """Confronta due nomi senza badare a maiuscole, accenti, apostrofi e spazi."""
+    def norm(s: str) -> str:
+        return "".join(c for c in unicodedata.normalize("NFKD", s).casefold() if c.isalnum())
+
+    # Un nome fatto solo di simboli o emoji resta confrontabile così com'è
+    na, nb = norm(a), norm(b)
+    return na == nb if na or nb else a.split() == b.split()
 
 
 class Consent(BaseModel):

@@ -208,6 +208,7 @@ export default function PsyRequestDetail() {
             <Text style={own.sub}>Vuoi dirci il motivo? (facoltativo, non lo vedrà la persona)</Text>
             <TextInput
               testID="psy-decline-reason-input"
+              aria-label="Motivo del rifiuto, facoltativo. Non lo vedrà la persona"
               value={reason}
               onChangeText={setReason}
               maxLength={300}

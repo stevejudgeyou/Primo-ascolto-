@@ -115,6 +115,18 @@ class TestSign:
                        json={"version": "1.0", "signature": {"paths": paths, "width": 1, "height": 1}}, headers=h)
             assert r.status_code == 400
 
+    def test_typed_signature(self, s):
+        """Chi non può disegnare firma scrivendo il nome che ha scelto (senza badare a maiuscole e spazi)."""
+        d = new_person(s)
+        h = auth(d["token"])
+        for wrong in ("", "   ", "Un altro nome"):
+            r = s.post(f"{BASE_URL}/api/persons/me/consent", json={"version": "1.0", "signature": {"typed_name": wrong}}, headers=h)
+            assert r.status_code == 400, wrong
+        r = s.post(f"{BASE_URL}/api/persons/me/consent", json={"version": "1.0", "signature": {"typed_name": " test_MARIO "}}, headers=h)
+        assert r.status_code == 200, r.text
+        sig = r.json()["consent"]["signature"]
+        assert sig["typed_name"] == "TEST_Mario" and sig["paths"] == []
+
     def test_no_token(self, s):
         r = s.post(f"{BASE_URL}/api/persons/me/consent", json={"version": "1.0", "signature": SIG})
         assert r.status_code == 401

@@ -117,7 +117,7 @@ export default function ChoicesScreen() {
         key={t}
         testID={`choices-theme-${t.replace(/\s+/g, "-")}`}
         accessibilityRole="checkbox"
-        accessibilityState={{ checked: on }}
+        aria-checked={on}
         onPress={() => toggleTheme(t)}
         style={[styles.chip, on && styles.chipOn, !on && left === 0 && { opacity: 0.4 }]}
       >
@@ -159,10 +159,11 @@ export default function ChoicesScreen() {
         </View>
 
         <Text style={styles.section}>Come preferisci fare gli incontri?</Text>
-        <Segmented testID="choices-mode" options={MODE_LABELS} value={mode} onChange={(v) => { setMode(v); setSaved(false); }} />
+        <Segmented testID="choices-mode" label="Come preferisci fare gli incontri?" options={MODE_LABELS} value={mode} onChange={(v) => { setMode(v); setSaved(false); }} />
         {needsCity ? (
           <TextInput
             testID="choices-city-input"
+            aria-label="In che città?"
             value={city}
             onChangeText={(v) => { setCity(v); setSaved(false); }}
             placeholder="In che città?"
@@ -177,6 +178,7 @@ export default function ChoicesScreen() {
         <View style={styles.budgetRow}>
           <TextInput
             testID="choices-budget-input"
+            aria-label="Quanto puoi spendere al massimo a seduta, in euro. Lascia vuoto se non lo sai"
             value={budget}
             onChangeText={(v) => { setBudget(v.replace(/[^0-9]/g, "")); setSaved(false); }}
             placeholder="Non so"
@@ -191,7 +193,7 @@ export default function ChoicesScreen() {
 
         <Text style={styles.section}>Preferisci una psicologa o uno psicologo?</Text>
         <Text style={styles.small}>Facoltativo. Lo useremo solo per scegliere tra due professionisti ugualmente adatti.</Text>
-        <Segmented testID="choices-gender" options={GENDER_LABELS} value={gender} onChange={(v) => { setGender(v); setSaved(false); }} />
+        <Segmented testID="choices-gender" label="Preferisci una psicologa o uno psicologo?" options={GENDER_LABELS} value={gender} onChange={(v) => { setGender(v); setSaved(false); }} />
 
         <ErrorText testID="choices-error" message={error} />
         {saved ? (
@@ -212,16 +214,18 @@ function Segmented<T extends string>({
   options,
   value,
   onChange,
+  label,
   testID,
 }: {
   options: { value: T; label: string }[];
   value: T | null;
   onChange: (v: T) => void;
+  label: string;
   testID: string;
 }) {
   const styles = useStyles();
   return (
-    <View style={styles.segmented} testID={testID}>
+    <View style={styles.segmented} testID={testID} role="radiogroup" aria-label={label}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -229,7 +233,7 @@ function Segmented<T extends string>({
             key={o.value}
             testID={`${testID}-${o.value.replace(/\s+/g, "-")}`}
             accessibilityRole="radio"
-            accessibilityState={{ selected: on }}
+            aria-checked={on}
             onPress={() => onChange(o.value)}
             style={[styles.segment, on && styles.segmentOn]}
           >

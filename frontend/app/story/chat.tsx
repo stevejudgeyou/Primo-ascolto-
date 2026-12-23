@@ -125,7 +125,7 @@ export default function PersonChat() {
                 <Pressable
                   testID="chat-share-checkbox"
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked: share }}
+                  aria-checked={share}
                   onPress={() => setShare((v) => !v)}
                   style={styles.share}
                 >

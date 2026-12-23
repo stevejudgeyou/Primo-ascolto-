@@ -293,7 +293,7 @@ function Card({ p, selected, onPress, testID }: { p: MatchProposal; selected?: b
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? "radio" : undefined}
-      accessibilityState={onPress ? { selected: !!selected } : undefined}
+      aria-checked={onPress ? !!selected : undefined}
       style={[styles.card, selected && styles.cardOn]}
     >
       <View style={styles.cardHead}>

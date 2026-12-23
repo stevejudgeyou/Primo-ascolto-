@@ -4,7 +4,7 @@ import Svg, { Path } from "react-native-svg";
 
 import { makeStyles, radius, useTheme } from "@/src/theme";
 
-export type SignatureValue = { paths: string[]; width: number; height: number };
+export type SignatureValue = { paths: string[]; width: number; height: number; typed_name?: string };
 
 export function useSignaturePad({
   onChange,

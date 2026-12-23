@@ -111,6 +111,29 @@ class TestFlow:
         finally:
             pause(ph)
 
+    def test_typed_signature(self):
+        """Firma scritta con la tastiera: vale solo il proprio nome e cognome, che nel database resta cifrato."""
+        ph, h, sid = shared_pair()
+        try:
+            requests.put(f"{API}/psy/me/studio", json=STUDIO, headers=ph)
+            requests.post(f"{API}/psy/requests/{sid}/clinical-consent", headers=ph)
+            cc = requests.get(f"{API}/sessions/{sid}/clinical-consent", headers=h).json()
+            assert cc["signer_name"] == "Luna Rossi"
+
+            def sign(name):
+                body = {"text_sha256": cc["text_sha256"], "signature": {"typed_name": name}}
+                return requests.post(f"{API}/sessions/{sid}/clinical-consent/sign", json=body, headers=h)
+
+            assert sign(" ").status_code == 400 and sign("Luna").status_code == 400
+            assert sign("luna  ROSSI").json()["status"] == "signed"
+            raw = db.sessions.find_one({"clinical_consent.text_sha256": cc["text_sha256"]})
+            assert raw["clinical_consent"]["signature"] == {"typed": True} and "Rossi" not in str(raw["clinical_consent"])
+            link = requests.post(f"{API}/sessions/{sid}/clinical-consent/pdf-link", headers=h).json()["path"]
+            pdf = requests.get(f"{API}{link}")
+            assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
+        finally:
+            pause(ph)
+
     def test_refill_before_signing(self):
         ph, h, sid = shared_pair()
         try:
