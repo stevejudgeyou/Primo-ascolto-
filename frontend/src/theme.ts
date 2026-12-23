@@ -31,6 +31,7 @@ const light = {
   warning: "#A67C6B",
   onWarning: "#FFFFFF",
   error: "#C44D4D",
+  errorStrong: "#A63434", // rosso leggibile anche in piccolo e sul prato verde
   onError: "#FFFFFF",
   info: "#6B8E9B",
   onInfo: "#FFFFFF",
@@ -39,6 +40,9 @@ const light = {
   borderStrong: "#D1CFC9",
   divider: "#E8E6E1",
 };
+
+// Verde del prato da cui sale la testa (scelto da Stefano il 18/12).
+export const GROUND = "#D3E0CC";
 
 export type ThemeColors = typeof light;
 

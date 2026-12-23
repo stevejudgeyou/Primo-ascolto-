@@ -1,14 +1,13 @@
 // Step 4: "Rileggi". La persona corregge parole o toglie parti prima di confermare.
 // L'originale resta salvato sul server; le parti tolte non verranno mai mostrate allo psicologo.
 import Feather from "@react-native-vector-icons/feather";
-import { JOURNEY } from "@/src/components/tree";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { api } from "@/src/api";
 import { EmergencyScreen, SessionEmergency } from "@/src/components/emergency";
-import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fmt, ReviewPart, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -131,7 +130,7 @@ export default function Review() {
     <View style={styles.root} testID="review-screen">
       <SessionEmergency session={session} moment={confirmedAt ? "analysis" : "story"} />
       <EmergencyScreen visible={editRisk} onContinue={closeEditRisk} continueLabel="Ho capito, continua" />
-      <TopBar growth={JOURNEY.review} testID="review-topbar" />
+      <TopBar testID="review-topbar" />
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>{locked ? "Racconto confermato" : "Rileggi il tuo racconto"}</Text>
         <Text style={styles.body}>
@@ -238,15 +237,12 @@ export default function Review() {
             <PrimaryButton testID="review-confirm-back-button" label="Continua a rileggere" variant="ghost" onPress={() => setConfirm(false)} />
           </View>
         ) : null}
-        <EmergencyNote testID="review-emergency-112" />
       </ScrollView>
-      {locked && analysis && analysis.status !== "pending" ? (
-        <Footer>
+      <Footer emergencyID="review-emergency-112">
+        {locked && analysis && analysis.status !== "pending" ? (
           <PrimaryButton testID="review-next-button" label="Continua: temi e preferenze" onPress={() => router.push("/story/choices")} />
-        </Footer>
-      ) : null}
-      {!locked && !confirm ? (
-        <Footer>
+        ) : null}
+        {!locked && !confirm ? (
           <PrimaryButton
             testID="review-confirm-button"
             label="Confermo il racconto"
@@ -256,8 +252,8 @@ export default function Review() {
               setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
             }}
           />
-        </Footer>
-      ) : null}
+        ) : null}
+      </Footer>
     </View>
   );
 }

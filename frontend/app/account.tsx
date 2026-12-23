@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { api, setPersonToken } from "@/src/api";
-import { EmergencyNote, ErrorText, PrimaryButton, TopBar } from "@/src/components/ui";
+import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { StorySession, fmtDay } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -83,8 +83,8 @@ export default function AccountScreen() {
           )}
           <ErrorText testID="account-error" message={error} />
         </View>
-        <EmergencyNote testID="account-emergency-112" />
       </ScrollView>
+      <Footer emergencyID="account-emergency-112" />
     </View>
   );
 }

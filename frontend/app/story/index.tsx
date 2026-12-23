@@ -1,11 +1,12 @@
 import Feather from "@react-native-vector-icons/feather";
+import { HeadScene } from "@/src/components/head-scene";
 import { JOURNEY } from "@/src/components/tree";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { api } from "@/src/api";
-import { EmergencyNote, ErrorText, TopBar } from "@/src/components/ui";
+import { ErrorText, Footer, TopBar } from "@/src/components/ui";
 import { StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -42,7 +43,7 @@ export default function ChooseMode() {
 
   return (
     <View style={styles.root} testID="story-mode-screen">
-      <TopBar growth={JOURNEY.storyStart} testID="story-mode-topbar" />
+      <TopBar testID="story-mode-topbar" />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>Come preferisci raccontare?</Text>
         <Text style={styles.body}>
@@ -67,17 +68,22 @@ export default function ChooseMode() {
           </Pressable>
         ))}
         <ErrorText testID="story-mode-error" message={error} />
-        <EmergencyNote testID="story-mode-emergency-112" />
+        <Text style={styles.small}>
+          L&apos;intelligenza artificiale non fa diagnosi: riporta solo ciò che dici, indicando il punto del racconto.
+        </Text>
+        <HeadScene growth={JOURNEY.storyStart} testID="story-mode-tree" />
       </ScrollView>
+      <Footer ground emergencyID="story-mode-emergency-112" fullNote />
     </View>
   );
 }
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing["2xl"], gap: spacing.lg },
+  content: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.lg },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
   body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.muted },
+  small: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
   card: {
     flexDirection: "row",
     alignItems: "center",

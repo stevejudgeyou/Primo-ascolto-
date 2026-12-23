@@ -1,3 +1,4 @@
+import { HeadScene } from "@/src/components/head-scene";
 import { JOURNEY } from "@/src/components/tree";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -6,7 +7,7 @@ import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboa
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, getPersonToken, setPersonToken } from "@/src/api";
-import { ErrorText, PrimaryButton, TopBar } from "@/src/components/ui";
+import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export default function Alias() {
@@ -48,7 +49,7 @@ export default function Alias() {
 
   return (
     <View style={styles.root} testID="alias-screen">
-      <TopBar growth={JOURNEY.onboarding} testID="alias-topbar" step={2} total={3} />
+      <TopBar testID="alias-topbar" step={2} total={3} />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
         <Text style={styles.title}>Come vuoi che ti chiamiamo?</Text>
         <Text style={styles.body}>Puoi usare un nome inventato. Lo vedrà solo lo psicologo a cui verrà assegnata la tua richiesta.</Text>
@@ -66,11 +67,12 @@ export default function Alias() {
           style={styles.input}
         />
         <ErrorText testID="alias-error" message={error} />
+        <HeadScene growth={JOURNEY.onboarding} testID="alias-tree" />
       </KeyboardAwareScrollView>
       <KeyboardStickyView offset={{ opened: insets.bottom }}>
-        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
+        <Footer ground emergencyID="alias-emergency-112">
           <PrimaryButton testID="alias-continue-button" label="Continua" disabled={!valid} loading={loading} onPress={submit} />
-        </View>
+        </Footer>
       </KeyboardStickyView>
     </View>
   );
@@ -78,7 +80,7 @@ export default function Alias() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.lg },
+  content: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.lg },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
   body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.muted },
   input: {
@@ -91,12 +93,5 @@ const useStyles = makeStyles((c) => ({
     fontFamily: fonts.display,
     fontSize: fontSize.xl,
     color: c.onSurface,
-  },
-  footer: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    backgroundColor: c.surface,
-    borderTopWidth: 1,
-    borderTopColor: c.divider,
   },
 }));

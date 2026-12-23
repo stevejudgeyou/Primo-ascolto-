@@ -1,6 +1,5 @@
 // Il consenso informato dello psicologo, già compilato dall'app: la persona legge, sceglie sulla Tessera Sanitaria e firma.
 import Feather from "@react-native-vector-icons/feather";
-import { JOURNEY } from "@/src/components/tree";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
@@ -84,7 +83,7 @@ export default function ClinicalConsentScreen() {
   const signed = cc.status === "signed" || cc.status === "discussed";
   return (
     <View style={styles.root} testID="cc-screen">
-      <TopBar growth={JOURNEY.storyStart} testID="cc-topbar" />
+      <TopBar testID="cc-topbar" />
       <ScrollView contentContainerStyle={styles.content} scrollEnabled={!drawing}>
         <Text style={styles.title}>Consenso informato</Text>
         <Text style={styles.body}>
@@ -129,7 +128,7 @@ export default function ClinicalConsentScreen() {
         )}
         <ErrorText testID="cc-error" message={error} />
       </ScrollView>
-      <Footer>
+      <Footer emergencyID="cc-emergency-112">
         {signed ? (
           <View style={{ gap: spacing.sm }}>
             <PrimaryButton testID="cc-pdf-button" label="Scarica la copia in PDF" onPress={pdf} />

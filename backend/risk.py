@@ -97,6 +97,9 @@ RISK_PATTERNS = {
     "violenza": [
         # verso chi scrive, o verso altri
         r"\bmi (ha |hanno |aveva |avevano |sta |stava )?(mena\w*|pesta\w*|malmena\w*|schiaffegg\w*|strattona\w*|strangol\w*|violenta\w*|stupra\w*|minacci\w*|ricatta\w*|perseguita\w*|pedina\w*|aggredi\w*|palpa\w*|palpeggia\w*|spinton\w*)\b",
+        # violenza psicologica (sì di Stefano, 23/12/2026)
+        r"\bmi (ha |hanno |aveva )?(sempre |spesso )?umili(a|ano|ava|avano|ato|ata)\b",
+        r"\bmi (dice|dicono|diceva|dicevano|ripete|ripeteva|urla|urlava|ha detto) (sempre |spesso |ogni giorno )?che (non valgo|sono una nullita)\b",
         r"\bpicchi(a|ano|ava|avano|ato|ata|ati|o|avo|armi|arlo|arla|are|ata)\b",
         r"\bmi (toccava|toccavano)\b(?! \w+re\b)",
         r"\bmi (ha toccat[oa]|tocca) (dove|contro|senza|sotto|le parti|di notte|quando)\b",
