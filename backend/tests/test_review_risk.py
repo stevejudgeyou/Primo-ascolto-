@@ -1,8 +1,14 @@
 # Controllo del pericolo sul testo originale + Step 4 "Rileggi"
+import time
+
+import pytest
 import requests
 
+from analysis import Analysis, AnalysisResult
 from conftest import API
 from risk import detect
+from risk_phrases import DANGER, SAFE
+from story import Session, emergency_due, session_public
 from test_story_api import AUDIO_BYTES, new_person
 from test_transcription import wait_transcript
 
@@ -29,14 +35,69 @@ class TestRiskDetect:
         assert detect("Ho finito il turno e sono tornata a casa") == []
 
 
+    @pytest.mark.parametrize("category,phrase", [(c, p) for c, ps in DANGER.items() for p in ps])
+    def test_danger_phrases(self, category, phrase):
+        assert detect(phrase)
+
+    @pytest.mark.parametrize("phrase", SAFE)
+    def test_safe_phrases(self, phrase):
+        assert detect(phrase) == []
+
+    def test_long_text_is_fast(self):
+        t0 = time.monotonic()
+        detect("non mi sento bene e vorrei che " * 70)
+        assert time.monotonic() - t0 < 0.5
+
+
+class TestEmergencyDue:
+    """Il rischio notato solo dall'IA deve mostrare i numeri alla persona, senza dirle che cosa ha notato."""
+
+    def story(self, level, events=()):
+        return Session(person_id="p", mode="text", created_at="2026-12-22T10:00:00+00:00", emergency_events=list(events),
+                       analysis=Analysis(status="done", provider="fake", requested_at="2026-12-22T10:00:00+00:00",
+                                         result=AnalysisResult(risk_level=level, model_risk_level=level)))
+
+    def test_ai_only_risk(self):
+        assert emergency_due(self.story("nessuno")) is False
+        for level in ("da verificare", "alto"):
+            s = self.story(level)
+            assert emergency_due(s) is True
+            public = session_public(s)
+            assert public["risk"] == {"detected": False, "emergency_due": True}
+            assert "risk_level" not in str(public)
+
+    def test_shown_once(self):
+        seen = {"choice": "continue", "at_s": 0, "at": "2026-12-22T10:05:00+00:00", "moment": "analysis"}
+        assert emergency_due(self.story("alto", [seen])) is False
+
+
 class TestRiskOnStory:
+    def test_review_edit_checked(self):
+        h = new_person("TEST_RiskEdit")
+        sid, _ = text_story(h, ["Dormo male.", "Penso di farla finita."])
+        requests.post(f"{API}/sessions/{sid}/emergency", json={"choice": "continue", "at_s": 10}, headers=h)
+        requests.post(f"{API}/sessions/{sid}/review", headers=h)
+        url = f"{API}/sessions/{sid}/review/parts"
+        # correggere un refuso in una frase già segnalata non riapre la schermata
+        assert requests.patch(f"{url}/1", json={"text": "Penso a volte di farla finita."}, headers=h).json()["risk"] is False
+        assert requests.patch(f"{url}/0", json={"text": "Dormo bene."}, headers=h).json()["risk"] is False
+        assert requests.patch(f"{url}/0", json={"text": "Voglio morire."}, headers=h).json()["risk"] is True
+        assert requests.get(f"{API}/sessions/current", headers=h).json()["risk"]["emergency_due"] is True
+        r = requests.post(f"{API}/sessions/{sid}/emergency", json={"choice": "continue", "at_s": 0, "moment": "review"}, headers=h)
+        assert r.status_code == 200
+        assert requests.get(f"{API}/sessions/current", headers=h).json()["risk"]["emergency_due"] is False
+
     def test_text_part_flags_risk(self):
         h = new_person("TEST_Risk")
         sid, out = text_story(h, ["Sto male da mesi.", "Ogni tanto penso di farla finita."], finish=False)
         assert out[0]["risk"] is False and out[1]["risk"] is True
-        assert requests.get(f"{API}/sessions/current", headers=h).json()["risk"] == {"detected": True}
+        assert requests.get(f"{API}/sessions/current", headers=h).json()["risk"] == {"detected": True, "emergency_due": True}
         r = requests.post(f"{API}/sessions/{sid}/emergency", json={"choice": "continue", "at_s": 10}, headers=h)
         assert r.status_code == 200
+        # schermata chiusa: non torna, finché non arriva un'altra frase di pericolo
+        assert requests.get(f"{API}/sessions/current", headers=h).json()["risk"] == {"detected": True, "emergency_due": False}
+        requests.post(f"{API}/sessions/{sid}/text-parts", json={"text": "Non voglio vivere.", "start_s": 30}, headers=h)
+        assert requests.get(f"{API}/sessions/current", headers=h).json()["risk"]["emergency_due"] is True
         assert requests.post(f"{API}/sessions/{sid}/emergency", json={"choice": "boh", "at_s": 10}, headers=h).status_code == 422
 
     def test_removed_risky_part_stays_flagged(self):

@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-nativ
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { api } from "@/src/api";
+import { SessionEmergency } from "@/src/components/emergency";
 import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { Choices, Gender, Mode, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -27,7 +28,8 @@ const GENDER_LABELS: { value: Gender; label: string }[] = [
 export default function ChoicesScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
-  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [session, setSession] = useState<StorySession | null>(null);
+  const sessionId = session?.id;
   const [allThemes, setAllThemes] = useState<string[] | null>(null);
   const [suggested, setSuggested] = useState<string[]>([]);
   const [themes, setThemes] = useState<string[]>([]);
@@ -48,7 +50,7 @@ export default function ChoicesScreen() {
         ]);
         if (!s?.review?.confirmed_at) return router.replace("/story/review");
         if (s.match?.status === "pending" || s.match?.status === "accepted") return router.replace("/story/match");
-        setSessionId(s.id);
+        setSession(s);
         setAllThemes(list);
         const ai = s.analysis?.themes ?? [];
         setSuggested(ai);
@@ -109,6 +111,7 @@ export default function ChoicesScreen() {
 
   return (
     <View style={styles.root} testID="choices-screen">
+      <SessionEmergency session={session} moment="analysis" />
       <TopBar growth={JOURNEY.choices} testID="choices-topbar" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
         <Text style={styles.title}>Di cosa vuoi parlare?</Text>

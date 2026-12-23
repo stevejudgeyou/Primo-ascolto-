@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { api } from "@/src/api";
+import { EmergencyScreen, SessionEmergency } from "@/src/components/emergency";
 import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fmt, ReviewPart, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -27,6 +28,8 @@ export default function Review() {
   const [analysis, setAnalysis] = useState<StorySession["analysis"]>(null);
   const [retrying, setRetrying] = useState(false);
   const [audioMode, setAudioMode] = useState(false);
+  const [session, setSession] = useState<StorySession | null>(null);
+  const [editRisk, setEditRisk] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -35,6 +38,7 @@ export default function Review() {
         if (!cur || cur.status !== "recorded") return router.replace("/");
         const s = await api<StorySession>(`/sessions/${cur.id}/review`, { method: "POST", auth: true });
         setSessionId(s.id);
+        setSession(s);
         setAudioMode(s.mode === "audio");
         setParts(s.review!.parts);
         setConfirmedAt(s.review!.confirmed_at);
@@ -51,7 +55,10 @@ export default function Review() {
     if (!analysisPending) return;
     const t = setInterval(() => {
       api<StorySession>("/sessions/current", { auth: true })
-        .then((s) => setAnalysis(s.analysis))
+        .then((s) => {
+          setSession(s);
+          setAnalysis(s.analysis);
+        })
         .catch(() => {});
     }, 3000);
     return () => clearInterval(t);
@@ -75,9 +82,10 @@ export default function Review() {
     setBusy(idx);
     setError("");
     try {
-      const updated = await api<ReviewPart>(`/sessions/${sessionId}/review/parts/${idx}`, { method: "PATCH", auth: true, body });
+      const { risk, ...updated } = await api<ReviewPart & { risk: boolean }>(`/sessions/${sessionId}/review/parts/${idx}`, { method: "PATCH", auth: true, body });
       setParts((ps) => ps!.map((p) => (p.idx === idx ? updated : p)));
       setEditing(null);
+      if (risk) setEditRisk(true);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -102,6 +110,12 @@ export default function Review() {
     }
   }
 
+  function closeEditRisk() {
+    setEditRisk(false);
+    if (sessionId)
+      api(`/sessions/${sessionId}/emergency`, { method: "POST", auth: true, body: { choice: "continue", at_s: 0, moment: "review" } }).catch(() => {});
+  }
+
   if (parts === null) {
     return (
       <View style={[styles.root, styles.center]}>
@@ -115,6 +129,8 @@ export default function Review() {
 
   return (
     <View style={styles.root} testID="review-screen">
+      <SessionEmergency session={session} moment={confirmedAt ? "analysis" : "story"} />
+      <EmergencyScreen visible={editRisk} onContinue={closeEditRisk} continueLabel="Ho capito, continua" />
       <TopBar growth={JOURNEY.review} testID="review-topbar" />
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>{locked ? "Racconto confermato" : "Rileggi il tuo racconto"}</Text>

@@ -6,7 +6,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, setPersonToken } from "@/src/api";
-import { EmergencyScreen } from "@/src/components/emergency";
+import { SessionEmergency } from "@/src/components/emergency";
 import { AccountLink, DeleteNotice } from "@/src/components/retention";
 import { EmergencyNote, ErrorText, Footer, PrimaryButton } from "@/src/components/ui";
 import { fmt, StorySession } from "@/src/story";
@@ -21,7 +21,6 @@ export default function StorySent() {
   const [s, setS] = useState<StorySession | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState("");
-  const [emergencyDone, setEmergencyDone] = useState(false);
 
   const load = useCallback(() => api<StorySession>("/sessions/current", { auth: true }).then(setS), []);
 
@@ -50,13 +49,6 @@ export default function StorySent() {
     }
   }
 
-  // Racconto audio: il controllo del pericolo avviene all'arrivo della trascrizione, prima di "Rileggi"
-  const showEmergency = !!s && s.mode === "audio" && s.risk.detected && !emergencyDone;
-  async function closeEmergency() {
-    setEmergencyDone(true);
-    if (s) await api(`/sessions/${s.id}/emergency`, { method: "POST", auth: true, body: { choice: "continue", at_s: s.audio?.duration_s ?? 0 } }).catch(() => {});
-  }
-
   const parts =
     s?.mode === "text"
       ? s.text_parts.map((p) => ({ idx: p.idx, start_s: p.start_s, text: p.text }))
@@ -66,7 +58,7 @@ export default function StorySent() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + spacing["2xl"] }]} testID="story-sent-screen">
-      <EmergencyScreen visible={showEmergency} onContinue={closeEmergency} continueLabel="Ho capito, continua" />
+      <SessionEmergency session={s} moment={s?.review?.confirmed_at ? "analysis" : "story"} />
       <ScrollView contentContainerStyle={styles.content}>
         <Animated.View entering={FadeIn.duration(500)} style={{ gap: spacing.lg }}>
           <View style={styles.icon}>

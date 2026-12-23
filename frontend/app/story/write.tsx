@@ -46,6 +46,8 @@ export default function WriteStory() {
         setParts(s!.text_parts);
         const last = s?.text_parts.at(-1);
         if (last) setElapsed(Math.min(MAX_STORY_S, Math.ceil(last.start_s)));
+        // App chiusa prima di vedere i numeri di emergenza: li mostriamo adesso
+        if (s!.risk.emergency_due) setEmergencyAt(last?.start_s ?? 0);
       })
       .catch((e) => setError(e.message));
   }, []);
@@ -74,9 +76,10 @@ export default function WriteStory() {
     setText(v);
   }
 
-  async function send() {
+  /** Manda la parte scritta. Restituisce true solo se è salvata e senza parole di pericolo. */
+  async function send(): Promise<boolean> {
     const t = text.trim();
-    if (!t || sending || !id) return;
+    if (!t || sending || !id) return false;
     setSending(true);
     setError("");
     try {
@@ -92,9 +95,12 @@ export default function WriteStory() {
         // Parole di pericolo: schermata di emergenza subito, tempo in pausa
         setRunning(false);
         setEmergencyAt(elapsed);
+        return false;
       }
+      return true;
     } catch (e: any) {
       setError(e.message);
+      return false;
     } finally {
       setSending(false);
     }
@@ -103,12 +109,14 @@ export default function WriteStory() {
   async function emergencyChoice(choice: "continue" | "stop") {
     const at_s = emergencyAt ?? elapsed;
     setEmergencyAt(null);
-    if (id) await api(`/sessions/${id}/emergency`, { method: "POST", auth: true, body: { choice, at_s } }).catch(() => {});
+    if (id) await api(`/sessions/${id}/emergency`, { method: "POST", auth: true, body: { choice, at_s, moment: "story" } }).catch(() => {});
     if (choice === "stop") await finish();
   }
 
   async function finish() {
     if (!id) return;
+    // Il testo ancora nel riquadro si manda prima di chiudere: così non si perde e passa dal controllo del pericolo
+    if (text.trim() && !(await send())) return setConfirm(false);
     setFinishing(true);
     setError("");
     try {
@@ -196,7 +204,7 @@ export default function WriteStory() {
             testID="write-finish-button"
             label="Ho finito"
             variant="ghost"
-            disabled={parts.length === 0 || confirm}
+            disabled={(parts.length === 0 && !text.trim()) || confirm}
             onPress={() => {
               setRunning(false);
               setConfirm(true);

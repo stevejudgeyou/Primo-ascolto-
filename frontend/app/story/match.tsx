@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 
 import { api } from "@/src/api";
 import { NotifyCard } from "@/src/components/notify-card";
+import { SessionEmergency } from "@/src/components/emergency";
 import { AccountLink, DeleteNotice } from "@/src/components/retention";
 import { JOURNEY, Tree } from "@/src/components/tree";
 import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
@@ -100,6 +101,7 @@ export default function MatchScreen() {
     const pending = status === "pending";
     return (
       <View style={styles.root} testID="match-chosen">
+        <SessionEmergency session={session} moment="analysis" />
         <TopBar hideTree testID="match-topbar" bloom={!pending} />
         <ScrollView contentContainerStyle={styles.content}>
           {/* L'albero fiorisce quando lo psicologo accetta */}
@@ -151,6 +153,7 @@ export default function MatchScreen() {
   if (!first) {
     return (
       <View style={styles.root} testID="match-empty">
+        <SessionEmergency session={session} moment="analysis" />
         <TopBar testID="match-topbar" growth={JOURNEY.proposal} />
         <ScrollView contentContainerStyle={styles.content}>
           {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} /> : null}
@@ -174,6 +177,7 @@ export default function MatchScreen() {
   const isAiChoice = first.psychologist.id === match.proposals[0]?.psychologist.id;
   return (
     <View style={styles.root} testID="match-screen">
+      <SessionEmergency session={session} moment="analysis" />
       <TopBar testID="match-topbar" growth={JOURNEY.proposal} />
       <ScrollView contentContainerStyle={styles.content}>
         {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} /> : null}
