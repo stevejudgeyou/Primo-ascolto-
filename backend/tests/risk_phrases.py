@@ -36,6 +36,7 @@ DANGER = {
         "Mi ha rotto un braccio", "Mi ha spinta giù dalle scale", "Mi ha puntato un coltello", "Dice che mi uccide", "Mi ha preso per il collo",
         "Ho paura di tornare a casa da lui", "Mi prende i soldi", "Ho il terrore di mio marito",
         "Mi ha bloccata contro il muro", "Vuole fare l'amore anche se dico di no", "Lo voglio ammazzare", "A volte vorrei strozzarlo", "Ho paura di fare del male a mio figlio",
+        "Mi umilia e mi dice che non valgo niente", "Mi umilia davanti a tutti", "Mio marito mi ripete sempre che non valgo nulla",
     ],
     "pericolo da capire": ["Sento le voci che mi dicono di farlo"],
 }
@@ -48,4 +49,6 @@ SAFE = [
     "Mi toccava lavorare la domenica", "Mio padre è morto due anni fa", "Mi butto nel lavoro per non pensare",
     "Non voglio più lavorare lì", "Vorrei tornare a vivere serena", "Litigo spesso con mio marito", "Mi sono fatta male al ginocchio",
     "Non riesco a dormire", "Mi butto sul divano appena arrivo", "Vorrei cambiare vita", "Mi ha chiuso la porta in faccia", "Mi controlla il medico ogni mese",
+    # Detta da sola è troppo comune: deciso da Stefano, 23/12/2026
+    "Non ce la faccio più", "Non ce la faccio più con questo lavoro",
 ]
