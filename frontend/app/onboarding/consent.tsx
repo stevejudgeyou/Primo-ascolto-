@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 
 import { api } from "@/src/api";
 import { SignatureValue, useSignaturePad } from "@/src/components/signature-pad";
-import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 type ConsentDoc = { version: string; text: string };
@@ -55,7 +55,7 @@ export default function ConsentScreen() {
 
   return (
     <View style={styles.root} testID="consent-screen">
-      <TopBar testID="consent-topbar" step={3} total={3} />
+      <TopBar progress={PROGRESS.consent} testID="consent-topbar" />
       {!doc ? (
         <View style={styles.center}>
           {loadError ? (

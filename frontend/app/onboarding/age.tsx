@@ -7,7 +7,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { getPersonToken } from "@/src/api";
 
-import { Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export default function AgeGate() {
@@ -22,7 +22,7 @@ export default function AgeGate() {
 
   return (
     <View style={styles.root} testID="age-screen">
-      <TopBar testID="age-topbar" step={1} total={3} />
+      <TopBar progress={PROGRESS.age} testID="age-topbar" />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>Hai almeno 18 anni?</Text>
         <Text style={styles.body}>

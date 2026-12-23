@@ -3,12 +3,11 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, setPersonToken } from "@/src/api";
 import { HeadScene } from "@/src/components/head-scene";
 import { JOURNEY } from "@/src/components/tree";
-import { Footer, PrimaryButton } from "@/src/components/ui";
+import { Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 type Me = { alias: string; consent: { version: string; signed_at: string } | null };
@@ -16,7 +15,6 @@ type Me = { alias: string; consent: { version: string; signed_at: string } | nul
 export default function Done() {
   const styles = useStyles();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const [me, setMe] = useState<Me | null>(null);
 
   useEffect(() => {
@@ -26,7 +24,8 @@ export default function Done() {
   const signed = me?.consent ? new Date(me.consent.signed_at) : null;
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + spacing["2xl"] }]} testID="done-screen">
+    <View style={styles.root} testID="done-screen">
+      <TopBar back={false} progress={PROGRESS.consentSigned} testID="done-topbar" />
       <ScrollView contentContainerStyle={styles.content}>
         <Animated.View entering={FadeIn.duration(500)} style={{ gap: spacing.lg }}>
           <View style={styles.icon}>
@@ -66,7 +65,7 @@ export default function Done() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  content: { flexGrow: 1, paddingHorizontal: spacing.xl, gap: spacing.lg },
+  content: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.lg },
   icon: {
     width: 56,
     height: 56,

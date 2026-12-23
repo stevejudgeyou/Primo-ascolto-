@@ -11,7 +11,7 @@ import { NotifyCard } from "@/src/components/notify-card";
 import { SessionEmergency } from "@/src/components/emergency";
 import { AccountLink, DeleteNotice } from "@/src/components/retention";
 import { JOURNEY, Tree } from "@/src/components/tree";
-import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { MatchProposal, StorySession, fmtDate } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -102,7 +102,7 @@ export default function MatchScreen() {
     return (
       <View style={styles.root} testID="match-chosen">
         <SessionEmergency session={session} moment="analysis" />
-        <TopBar testID="match-topbar" />
+        <TopBar progress={pending ? PROGRESS.waiting : PROGRESS.accepted} testID="match-topbar" />
         <ScrollView contentContainerStyle={styles.content}>
           {/* L'albero fiorisce quando lo psicologo accetta */}
           <View style={styles.treeWrap}>
@@ -154,7 +154,7 @@ export default function MatchScreen() {
     return (
       <View style={styles.root} testID="match-empty">
         <SessionEmergency session={session} moment="analysis" />
-        <TopBar testID="match-topbar" />
+        <TopBar progress={PROGRESS.match} testID="match-topbar" />
         <ScrollView contentContainerStyle={styles.content}>
           {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} /> : null}
           <Text style={styles.title}>Per ora non abbiamo trovato lo psicologo giusto.</Text>
@@ -177,7 +177,7 @@ export default function MatchScreen() {
   return (
     <View style={styles.root} testID="match-screen">
       <SessionEmergency session={session} moment="analysis" />
-      <TopBar testID="match-topbar" />
+      <TopBar progress={PROGRESS.match} testID="match-topbar" />
       <ScrollView contentContainerStyle={styles.content}>
         {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} /> : null}
         <Text style={styles.kicker}>{isAiChoice ? "TI PROPONIAMO" : "UN'ALTRA OPZIONE"}</Text>

@@ -8,7 +8,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { api } from "@/src/api";
 import { SessionEmergency } from "@/src/components/emergency";
-import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { Choices, Gender, Mode, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -111,7 +111,7 @@ export default function ChoicesScreen() {
   return (
     <View style={styles.root} testID="choices-screen">
       <SessionEmergency session={session} moment="analysis" />
-      <TopBar testID="choices-topbar" />
+      <TopBar progress={PROGRESS.choices} testID="choices-topbar" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
         <Text style={styles.title}>Di cosa vuoi parlare?</Text>
         <Text style={styles.body}>

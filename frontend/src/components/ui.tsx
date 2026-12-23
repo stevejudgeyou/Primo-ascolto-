@@ -52,17 +52,57 @@ export function PrimaryButton({
   );
 }
 
-export function TopBar({ step, total, testID }: { step?: number; total?: number; testID: string }) {
+/** Le 6 tappe del percorso della persona e, per ogni schermata, a che punto si è (1,5 = a metà della seconda). */
+const STAGES = ["Per iniziare", "Il racconto", "La rilettura", "Le preferenze", "La scelta", "La risposta"];
+export const PROGRESS = {
+  age: 0.25,
+  alias: 0.5,
+  consent: 0.75,
+  consentSigned: 1,
+  storyMode: 1.25,
+  story: 1.5,
+  storySent: 2,
+  review: 2.5,
+  reviewConfirmed: 3,
+  choices: 3.5,
+  match: 4.5,
+  waiting: 5.5,
+  accepted: 6,
+} as const;
+
+function Progress({ value }: { value: number }) {
+  const styles = useStyles();
+  const stage = Math.min(STAGES.length, Math.ceil(value));
+  return (
+    <View
+      style={styles.progress}
+      testID="progress"
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={`Tappa ${stage} di ${STAGES.length}: ${STAGES[stage - 1]}`}
+    >
+      {STAGES.map((name, i) => (
+        <View key={name} style={styles.progressTrack}>
+          <View style={[styles.progressFill, { width: `${Math.max(0, Math.min(1, value - i)) * 100}%` }]} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** `progress`: la barra del percorso (vedi PROGRESS). `back={false}`: schermate da cui non si torna indietro. */
+export function TopBar({ progress, back = true, testID }: { progress?: number; back?: boolean; testID: string }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]} testID={testID}>
-      <Pressable testID={`${testID}-back`} hitSlop={12} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={styles.backBtn} accessibilityLabel="Indietro">
-        <Feather name="arrow-left" size={22} color={colors.onSurface} />
-      </Pressable>
-      {step && total ? <Text style={styles.stepText}>Passo {step} di {total}</Text> : null}
-      <View style={styles.backBtn} />
+      {back ? (
+        <Pressable testID={`${testID}-back`} hitSlop={12} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={styles.backBtn} accessibilityLabel="Indietro">
+          <Feather name="arrow-left" size={22} color={colors.onSurface} />
+        </Pressable>
+      ) : null}
+      {progress === undefined ? null : <Progress value={progress} />}
     </View>
   );
 }
@@ -133,13 +173,15 @@ const useStyles = makeStyles((c) => ({
   topBar: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    minHeight: 52,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
     backgroundColor: c.surface,
   },
   backBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  stepText: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted, letterSpacing: 0.5 },
+  progress: { flex: 1, maxWidth: 420, flexDirection: "row", gap: 6, paddingHorizontal: spacing.sm },
+  progressTrack: { flex: 1, height: 5, borderRadius: radius.pill, backgroundColor: c.borderStrong, overflow: "hidden" },
+  progressFill: { height: 5, borderRadius: radius.pill, backgroundColor: c.brandSecondary },
   footer: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
