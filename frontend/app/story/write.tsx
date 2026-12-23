@@ -13,7 +13,7 @@ import { api } from "@/src/api";
 import { EmergencyScreen } from "@/src/components/emergency";
 import { PromptTicker } from "@/src/components/prompt-ticker";
 import { storyGrowth, Tree } from "@/src/components/tree";
-import { EmergencyNote, ErrorText, PrimaryButton, TopBar } from "@/src/components/ui";
+import { EmergencyLine, ErrorText, PrimaryButton, TopBar } from "@/src/components/ui";
 import { MAX_STORY_S, routeForSession, StorySession, TextPart } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -139,7 +139,7 @@ export default function WriteStory() {
   return (
     <View style={styles.root} testID="write-screen">
       <EmergencyScreen visible={emergencyAt !== null} onContinue={() => emergencyChoice("continue")} onStop={() => emergencyChoice("stop")} />
-      <TopBar hideTree testID="write-topbar" />
+      <TopBar testID="write-topbar" />
       <View style={styles.header}>
         <Tree width={112} lights={false} growth={storyGrowth(parts.length / GROWN_AT)} testID={`write-tree-${Math.min(parts.length, GROWN_AT)}`} />
         <View style={styles.headerText}>
@@ -174,10 +174,9 @@ export default function WriteStory() {
             <PrimaryButton testID="write-confirm-continue-button" label="Continua a scrivere" variant="ghost" onPress={() => setConfirm(false)} />
           </View>
         ) : null}
-        <EmergencyNote testID="write-emergency-112" />
       </KeyboardAwareScrollView>
       <KeyboardStickyView offset={{ opened: insets.bottom }}>
-        <View style={[styles.composer, { paddingBottom: insets.bottom + spacing.md }]}>
+        <View style={[styles.composer, { paddingBottom: insets.bottom + spacing.xs }]}>
           <View style={styles.inputRow}>
             <TextInput
               testID="write-input"
@@ -212,6 +211,7 @@ export default function WriteStory() {
               setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
             }}
           />
+          <EmergencyLine testID="write-emergency-112" />
         </View>
       </KeyboardStickyView>
     </View>

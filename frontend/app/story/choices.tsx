@@ -1,7 +1,6 @@
 // Step 6: la persona conferma i temi proposti dall'IA e indica le sue preferenze.
 // Le sue scelte valgono più di quelle dell'IA e servono allo Step 7 (match.tsx) per scegliere lo psicologo.
 import Feather from "@react-native-vector-icons/feather";
-import { JOURNEY } from "@/src/components/tree";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
@@ -9,7 +8,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { api } from "@/src/api";
 import { SessionEmergency } from "@/src/components/emergency";
-import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { Choices, Gender, Mode, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -112,7 +111,7 @@ export default function ChoicesScreen() {
   return (
     <View style={styles.root} testID="choices-screen">
       <SessionEmergency session={session} moment="analysis" />
-      <TopBar growth={JOURNEY.choices} testID="choices-topbar" />
+      <TopBar testID="choices-topbar" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
         <Text style={styles.title}>Di cosa vuoi parlare?</Text>
         <Text style={styles.body}>
@@ -182,9 +181,8 @@ export default function ChoicesScreen() {
             <Text style={styles.small}>Ora ti mostriamo lo psicologo più adatto a te.</Text>
           </View>
         ) : null}
-        <EmergencyNote testID="choices-emergency-112" />
       </KeyboardAwareScrollView>
-      <Footer>
+      <Footer emergencyID="choices-emergency-112">
         <PrimaryButton testID="choices-save-button" label="Conferma le mie scelte" disabled={!valid} loading={saving} onPress={save} />
       </Footer>
     </View>

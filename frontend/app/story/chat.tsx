@@ -10,7 +10,7 @@ import { api } from "@/src/api";
 import { Bubbles, CHAT_POLL_MS, ChatMessage, Composer } from "@/src/components/chat";
 import { ClinicalConsentStatus } from "@/src/components/clinical-consent";
 import { EmergencyScreen } from "@/src/components/emergency";
-import { EmergencyNote, ErrorText, Footer, TopBar } from "@/src/components/ui";
+import { ErrorText, Footer, TopBar } from "@/src/components/ui";
 import { StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -85,10 +85,9 @@ export default function PersonChat() {
   const needsIdentity = first && !chat.has_identity;
   return (
     <View style={styles.root} testID="chat-screen">
-      <TopBar testID="chat-topbar" bloom />
+      <TopBar testID="chat-topbar" />
       <View style={styles.head}>
         <Text style={styles.title}>{chat.psychologist_name}</Text>
-        <EmergencyNote testID="chat-emergency-112" />
         {ccStatus !== "none" ? (
           <Pressable testID="chat-cc-banner" onPress={() => router.push("/story/clinical-consent")} style={[styles.cc, ccStatus === "to_sign" && styles.ccTodo]}>
             <Feather name="file-text" size={18} color={colors.onSurface} />
@@ -105,7 +104,7 @@ export default function PersonChat() {
         <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Bubbles messages={chat.messages} me="person" empty="Scrivi il primo messaggio per presentarti e mettervi d'accordo sul primo colloquio." />
         </ScrollView>
-        <Footer>
+        <Footer emergencyID="chat-emergency-112" fullNote>
           <ErrorText testID="chat-error" message={error} />
           {needsIdentity ? (
             <View style={styles.box} testID="chat-identity-needed">

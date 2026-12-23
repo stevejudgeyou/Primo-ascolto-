@@ -1,12 +1,14 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, setPersonToken } from "@/src/api";
-import { EmergencyNote, Footer, PrimaryButton } from "@/src/components/ui";
+import { HeadScene } from "@/src/components/head-scene";
+import { JOURNEY } from "@/src/components/tree";
+import { Footer, PrimaryButton } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 type Me = { alias: string; consent: { version: string; signed_at: string } | null };
@@ -25,26 +27,28 @@ export default function Done() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + spacing["2xl"] }]} testID="done-screen">
-      <Animated.View entering={FadeIn.duration(500)} style={styles.content}>
-        <View style={styles.icon}>
-          <Feather name="check" size={28} color={colors.onBrandTertiary} />
-        </View>
-        <Text style={styles.title} testID="done-greeting">
-          Grazie{me ? `, ${me.alias}` : ""}.
-        </Text>
-        <Text style={styles.body}>Il consenso è firmato. Quando vuoi, puoi iniziare a raccontare.</Text>
-        {signed ? (
-          <View style={styles.card} testID="done-consent-summary">
-            <Text style={styles.cardLabel}>Consenso firmato</Text>
-            <Text style={styles.cardValue}>
-              {signed.toLocaleDateString("it-IT")} alle {signed.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}
-            </Text>
-            <Text style={styles.cardLabel}>Versione del testo {me?.consent?.version}</Text>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Animated.View entering={FadeIn.duration(500)} style={{ gap: spacing.lg }}>
+          <View style={styles.icon}>
+            <Feather name="check" size={28} color={colors.onBrandTertiary} />
           </View>
-        ) : null}
-        <EmergencyNote testID="done-emergency-112" />
-      </Animated.View>
-      <Footer>
+          <Text style={styles.title} testID="done-greeting">
+            Grazie{me ? `, ${me.alias}` : ""}.
+          </Text>
+          <Text style={styles.body}>Il consenso è firmato. Quando vuoi, puoi iniziare a raccontare.</Text>
+          {signed ? (
+            <View style={styles.card} testID="done-consent-summary">
+              <Text style={styles.cardLabel}>Consenso firmato</Text>
+              <Text style={styles.cardValue}>
+                {signed.toLocaleDateString("it-IT")} alle {signed.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}
+              </Text>
+              <Text style={styles.cardLabel}>Versione del testo {me?.consent?.version}</Text>
+            </View>
+          ) : null}
+        </Animated.View>
+        <HeadScene growth={JOURNEY.storyStart} testID="done-tree" />
+      </ScrollView>
+      <Footer ground emergencyID="done-emergency-112">
         <PrimaryButton testID="done-start-story-button" label="Inizia a raccontare" onPress={() => router.push("/story")} />
         <PrimaryButton
           testID="done-reset-button"
@@ -62,7 +66,7 @@ export default function Done() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  content: { flex: 1, paddingHorizontal: spacing.xl, gap: spacing.lg },
+  content: { flexGrow: 1, paddingHorizontal: spacing.xl, gap: spacing.lg },
   icon: {
     width: 56,
     height: 56,

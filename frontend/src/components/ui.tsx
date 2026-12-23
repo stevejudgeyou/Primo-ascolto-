@@ -5,8 +5,7 @@ import { ReactNode } from "react";
 import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Tree } from "@/src/components/tree";
-import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+import { fontSize, fonts, GROUND, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export function PrimaryButton({
   label,
@@ -21,11 +20,12 @@ export function PrimaryButton({
   disabled?: boolean;
   loading?: boolean;
   testID: string;
-  variant?: "primary" | "ghost";
+  /** `link`: solo testo, per le azioni meno importanti. */
+  variant?: "primary" | "ghost" | "link";
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
-  const isGhost = variant === "ghost";
+  const isGhost = variant !== "primary";
   return (
     <Pressable
       testID={testID}
@@ -37,7 +37,8 @@ export function PrimaryButton({
       }}
       style={({ pressed }) => [
         styles.button,
-        isGhost && styles.buttonGhost,
+        variant === "ghost" && styles.buttonGhost,
+        variant === "link" && styles.buttonLink,
         (disabled || loading) && styles.buttonDisabled,
         pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
       ]}
@@ -45,30 +46,13 @@ export function PrimaryButton({
       {loading ? (
         <ActivityIndicator color={isGhost ? colors.brandPrimary : colors.onBrandPrimary} />
       ) : (
-        <Text style={[styles.buttonText, isGhost && styles.buttonTextGhost]}>{label}</Text>
+        <Text style={[styles.buttonText, isGhost && styles.buttonTextGhost, variant === "link" && styles.buttonTextLink]}>{label}</Text>
       )}
     </Pressable>
   );
 }
 
-export function TopBar({
-  step,
-  total,
-  bloom,
-  growth = 1,
-  hideTree,
-  testID,
-}: {
-  step?: number;
-  total?: number;
-  /** L'albero fiorito: lo psicologo ha accettato la richiesta. */
-  bloom?: boolean;
-  /** Quanto è cresciuto l'albero in questa tappa del percorso (vedi JOURNEY). */
-  growth?: number;
-  /** Niente albero in alto: la schermata ne ha già uno grande. */
-  hideTree?: boolean;
-  testID: string;
-}) {
+export function TopBar({ step, total, testID }: { step?: number; total?: number; testID: string }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -78,35 +62,45 @@ export function TopBar({
         <Feather name="arrow-left" size={22} color={colors.onSurface} />
       </Pressable>
       {step && total ? <Text style={styles.stepText}>Passo {step} di {total}</Text> : null}
-      {hideTree ? null : (
-        <View style={styles.treeMark}>
-          <Tree width={84} lights={false} bloom={bloom} growth={growth} memory="bar" testID={`${testID}-tree${bloom ? "-bloom" : ""}`} />
-        </View>
-      )}
+      <View style={styles.backBtn} />
     </View>
   );
 }
 
-/** `flat`: senza la riga sopra (al benvenuto la testa ci poggia come su un prato). */
-export function Footer({ children, flat }: { children: ReactNode; flat?: boolean }) {
+/**
+ * La barra ferma in fondo. `emergencyID`: nelle schermate della persona aggiunge sotto i bottoni la riga del 112,
+ * sempre visibile. `ground`: continua il prato della testa (vedi HeadScene).
+ */
+export function Footer({ children, ground, emergencyID, fullNote }: { children?: ReactNode; ground?: boolean; emergencyID?: string; fullNote?: boolean }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.footer, flat && { borderTopWidth: 0 }, { paddingBottom: insets.bottom + spacing.lg }]}>
+    <View style={[styles.footer, ground && styles.footerGround, { paddingBottom: insets.bottom + (emergencyID ? spacing.sm : spacing.lg) }]}>
       {children}
+      {emergencyID ? <EmergencyLine testID={emergencyID} full={fullNote} /> : null}
     </View>
   );
 }
 
-export function EmergencyNote({ testID }: { testID: string }) {
+/** Il 112 in una riga da toccare per chiamare. `full`: ricorda anche che l'app non è un servizio di emergenza. */
+export function EmergencyLine({ testID, full }: { testID: string; full?: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
-    <Pressable testID={testID} onPress={() => Linking.openURL("tel:112")} style={styles.note} accessibilityRole="button">
-      <Feather name="phone" size={18} color={colors.error} />
-      <Text style={styles.noteText}>
-        Non è un servizio di emergenza: se sei in pericolo chiama il <Text style={styles.noteStrong}>112</Text>
-      </Text>
+    <Pressable
+      testID={testID}
+      onPress={() => Linking.openURL("tel:112")}
+      style={styles.line}
+      accessibilityRole="button"
+      accessibilityLabel={`${full ? "Non è un servizio di emergenza. " : ""}Se sei in pericolo chiama il 112`}
+    >
+      {full ? <Text style={styles.lineText}>Non è un servizio di emergenza.</Text> : null}
+      <View style={styles.lineRow}>
+        <Feather name="phone" size={16} color={colors.errorStrong} />
+        <Text style={styles.lineText}>
+          In pericolo? Chiama il <Text style={styles.lineStrong}>112</Text>
+        </Text>
+      </View>
     </Pressable>
   );
 }
@@ -131,9 +125,11 @@ const useStyles = makeStyles((c) => ({
     paddingHorizontal: spacing.xl,
   },
   buttonGhost: { backgroundColor: "transparent", borderWidth: 1, borderColor: c.borderStrong },
+  buttonLink: { backgroundColor: "transparent", minHeight: 44 },
   buttonDisabled: { opacity: 0.4 },
   buttonText: { color: c.onBrandPrimary, fontFamily: fonts.text, fontSize: fontSize.lg, fontWeight: "600" },
   buttonTextGhost: { color: c.onSurface },
+  buttonTextLink: { fontSize: fontSize.base },
   topBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -143,7 +139,6 @@ const useStyles = makeStyles((c) => ({
     backgroundColor: c.surface,
   },
   backBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  treeMark: { width: 64, height: 44, alignItems: "flex-end", justifyContent: "center" },
   stepText: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted, letterSpacing: 0.5 },
   footer: {
     paddingHorizontal: spacing.xl,
@@ -153,18 +148,10 @@ const useStyles = makeStyles((c) => ({
     borderTopColor: c.divider,
     gap: spacing.sm,
   },
-  note: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: c.border,
-    backgroundColor: c.surfaceSecondary,
-    minHeight: 44,
-  },
-  noteText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.base, color: c.onSurface, lineHeight: 20 },
-  noteStrong: { color: c.error, fontWeight: "700" },
+  footerGround: { backgroundColor: GROUND, borderTopWidth: 0 },
+  line: { minHeight: 44, alignItems: "center", justifyContent: "center" },
+  lineRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  lineText: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
+  lineStrong: { color: c.errorStrong, fontWeight: "700" },
   error: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.error, lineHeight: 20 },
 }));

@@ -117,6 +117,11 @@ const TOPS = [
   0.487, 0.463, 0.44, 0.416, 0.394, 0.37, 0.346, 0.322, 0.298, 0.274, 0.25,
   0.226, 0.202, 0.179, 0.155, 0.131, 0.1, 0.077, 0.053, 0.028, 0.006,
 ];
+/** Altezza del disegno (albero e testa) largo `frameWidth`, a questa tappa di crescita. */
+export function treeHeight(frameWidth: number, growth: number) {
+  return frameWidth * ASPECT * (1 - TOPS[Math.round(clamp(growth) * 20)]);
+}
+
 // L'immagine comprende anche la testa, più larga della chioma: a parità di
 // `width` chiesta, la disegniamo un po' più larga perché l'albero resti grande uguale.
 const FRAME_SCALE = 1.2;

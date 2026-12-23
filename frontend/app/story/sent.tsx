@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, setPersonToken } from "@/src/api";
 import { SessionEmergency } from "@/src/components/emergency";
 import { AccountLink, DeleteNotice } from "@/src/components/retention";
-import { EmergencyNote, ErrorText, Footer, PrimaryButton } from "@/src/components/ui";
+import { ErrorText, Footer, PrimaryButton } from "@/src/components/ui";
 import { fmt, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -106,10 +106,9 @@ export default function StorySent() {
         ) : null}
 
         {s && !s.review?.confirmed_at ? <DeleteNotice deleteAt={s.delete_at} testID="story-sent-delete-notice" /> : null}
-        <EmergencyNote testID="story-sent-emergency-112" />
         <AccountLink testID="story-sent-account-link" />
       </ScrollView>
-      <Footer>
+      <Footer emergencyID="story-sent-emergency-112">
         <PrimaryButton
           testID="story-sent-next-button"
           label={s?.review?.confirmed_at ? "Vedi il racconto confermato" : "Rileggi il racconto"}

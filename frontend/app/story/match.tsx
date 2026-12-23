@@ -11,7 +11,7 @@ import { NotifyCard } from "@/src/components/notify-card";
 import { SessionEmergency } from "@/src/components/emergency";
 import { AccountLink, DeleteNotice } from "@/src/components/retention";
 import { JOURNEY, Tree } from "@/src/components/tree";
-import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { MatchProposal, StorySession, fmtDate } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -102,7 +102,7 @@ export default function MatchScreen() {
     return (
       <View style={styles.root} testID="match-chosen">
         <SessionEmergency session={session} moment="analysis" />
-        <TopBar hideTree testID="match-topbar" bloom={!pending} />
+        <TopBar testID="match-topbar" />
         <ScrollView contentContainerStyle={styles.content}>
           {/* L'albero fiorisce quando lo psicologo accetta */}
           <View style={styles.treeWrap}>
@@ -136,9 +136,9 @@ export default function MatchScreen() {
           <Pressable testID="match-refresh-button" onPress={load} style={styles.link}>
             <Text style={styles.linkText}>Aggiorna</Text>
           </Pressable>
-          <EmergencyNote testID="match-emergency-112" />
           <AccountLink testID="match-account-link" />
         </ScrollView>
+        <Footer emergencyID="match-emergency-112" />
       </View>
     );
   }
@@ -154,7 +154,7 @@ export default function MatchScreen() {
     return (
       <View style={styles.root} testID="match-empty">
         <SessionEmergency session={session} moment="analysis" />
-        <TopBar testID="match-topbar" growth={JOURNEY.proposal} />
+        <TopBar testID="match-topbar" />
         <ScrollView contentContainerStyle={styles.content}>
           {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} /> : null}
           <Text style={styles.title}>Per ora non abbiamo trovato lo psicologo giusto.</Text>
@@ -164,10 +164,9 @@ export default function MatchScreen() {
               : "Nessuno degli psicologi disponibili si occupa dei temi che hai scelto. Puoi provare a cambiare le tue scelte."}
           </Text>
           <DeleteNotice deleteAt={session.delete_at} testID="match-delete-notice" />
-          <EmergencyNote testID="match-emergency-112" />
           <AccountLink testID="match-account-link" />
         </ScrollView>
-        <Footer>
+        <Footer emergencyID="match-emergency-112">
           <PrimaryButton testID="match-edit-choices-button" label="Cambia le mie scelte" onPress={() => router.replace("/story/choices")} />
         </Footer>
       </View>
@@ -178,7 +177,7 @@ export default function MatchScreen() {
   return (
     <View style={styles.root} testID="match-screen">
       <SessionEmergency session={session} moment="analysis" />
-      <TopBar testID="match-topbar" growth={JOURNEY.proposal} />
+      <TopBar testID="match-topbar" />
       <ScrollView contentContainerStyle={styles.content}>
         {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} /> : null}
         <Text style={styles.kicker}>{isAiChoice ? "TI PROPONIAMO" : "UN'ALTRA OPZIONE"}</Text>
@@ -216,10 +215,9 @@ export default function MatchScreen() {
         </Pressable>
         <ErrorText testID="match-error" message={error} />
         <DeleteNotice deleteAt={session.delete_at} testID="match-delete-notice" />
-        <EmergencyNote testID="match-emergency-112" />
         <AccountLink testID="match-account-link" />
       </ScrollView>
-      <Footer>
+      <Footer emergencyID="match-emergency-112">
         {confirming ? (
           <View style={{ gap: spacing.sm }} testID="match-confirm-box">
             <Text style={styles.small}>

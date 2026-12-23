@@ -15,7 +15,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } fr
 import { api, API_BASE, getPersonToken } from "@/src/api";
 import { PromptTicker } from "@/src/components/prompt-ticker";
 import { storyGrowth, Tree } from "@/src/components/tree";
-import { EmergencyNote, ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fmt, MAX_STORY_S, routeForSession, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 import { uploadForm } from "@/src/utils/upload";
@@ -149,7 +149,7 @@ export default function RecordStory() {
 
   return (
     <View style={styles.root} testID="record-screen">
-      <TopBar hideTree testID="record-topbar" />
+      <TopBar testID="record-topbar" />
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         {/* Revisione grafica (dicembre 2026): l'albero cresce mentre la persona parla; niente conto alla
             rovescia, il limite dei 15 minuti compare solo negli ultimi 3 */}
@@ -213,13 +213,14 @@ export default function RecordStory() {
         {phase === "upload-error" && recorded.current ? (
           <PrimaryButton testID="record-retry-upload-button" label="Riprova l'invio" onPress={upload} />
         ) : null}
-        <EmergencyNote testID="record-emergency-112" />
       </ScrollView>
       {active && phase !== "confirm" ? (
-        <Footer>
+        <Footer emergencyID="record-emergency-112">
           <PrimaryButton testID="record-finish-button" label="Ho finito" variant="ghost" disabled={elapsedS < 1} onPress={askFinish} />
         </Footer>
-      ) : null}
+      ) : (
+        <Footer emergencyID="record-emergency-112" />
+      )}
     </View>
   );
 }

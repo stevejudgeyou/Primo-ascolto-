@@ -97,7 +97,7 @@ export default function IdentityScreen() {
         </View>
         <ErrorText testID="identity-error" message={error} />
       </KeyboardAwareScrollView>
-      <Footer>
+      <Footer emergencyID="identity-emergency-112">
         <PrimaryButton testID="identity-save-button" label="Salva i miei dati" disabled={!complete} loading={busy} onPress={save} />
       </Footer>
     </View>

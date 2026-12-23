@@ -1,4 +1,5 @@
 import Feather from "@react-native-vector-icons/feather";
+import { HeadScene } from "@/src/components/head-scene";
 import { JOURNEY } from "@/src/components/tree";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -21,7 +22,7 @@ export default function AgeGate() {
 
   return (
     <View style={styles.root} testID="age-screen">
-      <TopBar growth={JOURNEY.onboarding} testID="age-topbar" step={1} total={3} />
+      <TopBar testID="age-topbar" step={1} total={3} />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>Hai almeno 18 anni?</Text>
         <Text style={styles.body}>
@@ -40,8 +41,9 @@ export default function AgeGate() {
           </View>
           <Text style={styles.checkText}>Dichiaro di avere almeno 18 anni</Text>
         </Pressable>
+        <HeadScene growth={JOURNEY.onboarding} testID="age-tree" />
       </ScrollView>
-      <Footer>
+      <Footer ground emergencyID="age-emergency-112">
         <PrimaryButton testID="age-continue-button" label="Continua" disabled={!checked} onPress={() => router.push({ pathname: "/onboarding/alias", params: { adult: "1" } })} />
       </Footer>
     </View>
@@ -50,7 +52,7 @@ export default function AgeGate() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.lg },
+  content: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.lg },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
   body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.muted },
   check: {
