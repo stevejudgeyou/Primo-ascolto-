@@ -6,9 +6,10 @@ import requests
 
 from analysis import Analysis, AnalysisResult
 from conftest import API
+from datacrypt import is_sealed
 from risk import detect
 from risk_phrases import DANGER, SAFE
-from story import Session, emergency_due, session_public
+from story import Session, emergency_due, is_priority, session_public
 from test_story_api import AUDIO_BYTES, new_person
 from test_transcription import wait_transcript
 
@@ -63,7 +64,7 @@ class TestEmergencyDue:
             s = self.story(level)
             assert emergency_due(s) is True
             public = session_public(s)
-            assert public["risk"] == {"detected": False, "emergency_due": True}
+            assert public["risk"] == {"detected": False, "emergency_due": True, "question_due": False}
             assert "risk_level" not in str(public)
 
     def test_shown_once(self):
@@ -91,11 +92,11 @@ class TestRiskOnStory:
         h = new_person("TEST_Risk")
         sid, out = text_story(h, ["Sto male da mesi.", "Ogni tanto penso di farla finita."], finish=False)
         assert out[0]["risk"] is False and out[1]["risk"] is True
-        assert requests.get(f"{API}/sessions/current", headers=h).json()["risk"] == {"detected": True, "emergency_due": True}
+        assert requests.get(f"{API}/sessions/current", headers=h).json()["risk"] == {"detected": True, "emergency_due": True, "question_due": False}
         r = requests.post(f"{API}/sessions/{sid}/emergency", json={"choice": "continue", "at_s": 10}, headers=h)
         assert r.status_code == 200
         # schermata chiusa: non torna, finché non arriva un'altra frase di pericolo
-        assert requests.get(f"{API}/sessions/current", headers=h).json()["risk"] == {"detected": True, "emergency_due": False}
+        assert requests.get(f"{API}/sessions/current", headers=h).json()["risk"] == {"detected": True, "emergency_due": False, "question_due": False}
         requests.post(f"{API}/sessions/{sid}/text-parts", json={"text": "Non voglio vivere.", "start_s": 30}, headers=h)
         assert requests.get(f"{API}/sessions/current", headers=h).json()["risk"]["emergency_due"] is True
         assert requests.post(f"{API}/sessions/{sid}/emergency", json={"choice": "boh", "at_s": 10}, headers=h).status_code == 422
@@ -116,6 +117,51 @@ class TestRiskOnStory:
         wait_transcript(h)
         # la trascrizione finta non contiene parole di pericolo
         assert requests.get(f"{API}/sessions/current", headers=h).json()["risk"]["detected"] is False
+
+
+class TestSafetyQuestion:
+    """La domanda per tutti dopo il racconto: "Sì" e "Preferisco non rispondere" mostrano i numeri."""
+
+    def risk(self, h):
+        return requests.get(f"{API}/sessions/current", headers=h).json()["risk"]
+
+    @pytest.mark.parametrize("answer,numbers", [("no", False), ("yes", True), ("skip", True)])
+    def test_answers(self, answer, numbers):
+        h = new_person("TEST_Safety")
+        sid, _ = text_story(h, ["Ho già salutato tutti."], finish=False)
+        url = f"{API}/sessions/{sid}/safety"
+        assert self.risk(h)["question_due"] is False
+        assert requests.post(url, json={"answer": answer}, headers=h).status_code == 409  # racconto ancora aperto
+        requests.post(f"{API}/sessions/{sid}/finish", headers=h)
+        assert self.risk(h) == {"detected": False, "emergency_due": False, "question_due": True}
+        assert requests.post(url, json={"answer": "forse"}, headers=h).status_code == 422
+        r = requests.post(url, json={"answer": answer}, headers=h).json()
+        assert r["risk"] == {"detected": False, "emergency_due": numbers, "question_due": False}
+        # vale la prima risposta
+        assert requests.post(url, json={"answer": "no"}, headers=h).json()["risk"]["emergency_due"] is numbers
+        requests.post(f"{API}/sessions/{sid}/emergency", json={"choice": "continue", "at_s": 0, "moment": "question"}, headers=h)
+        assert self.risk(h)["emergency_due"] is False
+
+    def test_numbers_already_seen_come_back_after_yes(self):
+        h = new_person("TEST_SafetyAgain")
+        sid, _ = text_story(h, ["Voglio morire."])
+        requests.post(f"{API}/sessions/{sid}/emergency", json={"choice": "continue", "at_s": 0}, headers=h)
+        requests.post(f"{API}/sessions/{sid}/safety", json={"answer": "yes"}, headers=h)
+        assert self.risk(h)["emergency_due"] is True
+
+    def test_only_yes_gives_priority(self):
+        def story(answer):
+            return Session(person_id="p", mode="text", status="recorded", created_at="2026-12-23T10:00:00+00:00",
+                           safety={"answer": answer, "at": "2026-12-23T10:05:00+00:00"})
+        assert [is_priority(story(a)) for a in ("yes", "skip", "no")] == [True, False, False]
+        # nel database la risposta è cifrata
+        assert is_sealed(story("yes").to_mongo()["safety"]["answer"])
+        assert Session.from_mongo({**story("yes").to_mongo(), "_id": "x"}).safety.answer == "yes"
+
+    def test_other_person_404(self):
+        h1, h2 = new_person("TEST_SafetyA"), new_person("TEST_SafetyB")
+        sid, _ = text_story(h1, ["Mia."])
+        assert requests.post(f"{API}/sessions/{sid}/safety", json={"answer": "no"}, headers=h2).status_code == 404
 
 
 class TestReview:

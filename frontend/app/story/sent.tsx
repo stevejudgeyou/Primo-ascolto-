@@ -3,12 +3,11 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, setPersonToken } from "@/src/api";
 import { SessionEmergency } from "@/src/components/emergency";
 import { AccountLink, DeleteNotice } from "@/src/components/retention";
-import { ErrorText, Footer, PrimaryButton } from "@/src/components/ui";
+import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { fmt, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -17,7 +16,6 @@ const POLL_MS = 3000;
 export default function StorySent() {
   const styles = useStyles();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const [s, setS] = useState<StorySession | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState("");
@@ -57,7 +55,8 @@ export default function StorySent() {
         : [];
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + spacing["2xl"] }]} testID="story-sent-screen">
+    <View style={styles.root} testID="story-sent-screen">
+      <TopBar back={false} progress={PROGRESS.storySent} testID="story-sent-topbar" />
       <SessionEmergency session={s} moment={s?.review?.confirmed_at ? "analysis" : "story"} />
       <ScrollView contentContainerStyle={styles.content}>
         <Animated.View entering={FadeIn.duration(500)} style={{ gap: spacing.lg }}>
@@ -131,7 +130,7 @@ export default function StorySent() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  content: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xl, gap: spacing.lg },
+  content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.lg },
   icon: { width: 56, height: 56, borderRadius: radius.pill, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
   body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.muted },

@@ -7,7 +7,7 @@ import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboa
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, getPersonToken, setPersonToken } from "@/src/api";
-import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export default function Alias() {
@@ -49,7 +49,7 @@ export default function Alias() {
 
   return (
     <View style={styles.root} testID="alias-screen">
-      <TopBar testID="alias-topbar" step={2} total={3} />
+      <TopBar progress={PROGRESS.alias} testID="alias-topbar" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
         <Text style={styles.title}>Come vuoi che ti chiamiamo?</Text>
         <Text style={styles.body}>Puoi usare un nome inventato. Lo vedrà solo lo psicologo a cui verrà assegnata la tua richiesta.</Text>

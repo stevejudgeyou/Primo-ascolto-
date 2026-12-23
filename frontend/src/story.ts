@@ -30,7 +30,8 @@ export type StorySession = {
   text_parts: TextPart[];
   audio: { duration_s: number; size: number; deleted_at: string | null } | null;
   transcript: { status: "pending" | "done" | "error"; parts: TranscriptPart[] } | null;
-  risk: { detected: boolean; emergency_due: boolean }; // emergency_due: i numeri di emergenza vanno ancora mostrati
+  // emergency_due: i numeri di emergenza vanno ancora mostrati; question_due: manca la risposta alla domanda per tutti
+  risk: { detected: boolean; emergency_due: boolean; question_due: boolean };
   review: { parts: ReviewPart[]; confirmed_at: string | null } | null;
   analysis: {
     status: "pending" | "done" | "error";

@@ -7,7 +7,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 
 
 import { api } from "@/src/api";
 import { EmergencyScreen, SessionEmergency } from "@/src/components/emergency";
-import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
+import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { fmt, ReviewPart, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -130,7 +130,7 @@ export default function Review() {
     <View style={styles.root} testID="review-screen">
       <SessionEmergency session={session} moment={confirmedAt ? "analysis" : "story"} />
       <EmergencyScreen visible={editRisk} onContinue={closeEditRisk} continueLabel="Ho capito, continua" />
-      <TopBar testID="review-topbar" />
+      <TopBar progress={locked ? PROGRESS.reviewConfirmed : PROGRESS.review} testID="review-topbar" />
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>{locked ? "Racconto confermato" : "Rileggi il tuo racconto"}</Text>
         <Text style={styles.body}>

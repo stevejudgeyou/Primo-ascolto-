@@ -477,6 +477,7 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
         out["risk"] = {
             "keywords": sorted({c for f in s.risk_flags for c in f.categories}),
             "emergency_screen": [{"choice": e.choice, "at_s": e.at_s, "moment": e.moment} for e in s.emergency_events],
+            "safety_answer": s.safety.answer if s.safety else None,
         }
         return out
 

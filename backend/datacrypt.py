@@ -72,6 +72,8 @@ def _apply(doc: dict, text_fn, obj_fn) -> dict:
         _map_parts(out["review"].get("parts"), ("original", "text"), text_fn)
     if out.get("analysis") and out["analysis"].get("result") is not None:
         out["analysis"]["result"] = obj_fn(out["analysis"]["result"])
+    if out.get("safety"):
+        out["safety"]["answer"] = text_fn(out["safety"]["answer"])
     return out
 
 
