@@ -3,7 +3,8 @@
 1. Lo psicologo inserisce una volta sola i dati dello studio (indirizzo, telefono, compenso, polizza...).
 2. Dopo che la persona ha condiviso i suoi dati, lo psicologo tocca "Invia il consenso informato": l'app riempie
    il modello (clinical_consent_text.py) e salva una copia fissa, cifrata, del testo.
-3. La persona lo legge, sceglie se opporsi all'invio al Sistema Tessera Sanitaria e firma con il dito.
+3. La persona lo legge, sceglie se opporsi all'invio al Sistema Tessera Sanitaria e firma con il dito
+   (o scrivendo il suo nome, se non può disegnare).
    Entrambi possono scaricare il PDF con la firma.
 4. Lo psicologo conferma di averne parlato al primo colloquio: il consenso deve seguire una spiegazione a voce.
 
@@ -26,7 +27,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from clinical_consent_text import CLINICAL_CONSENT_VERSION, render
-from models import Person, Signature
+from models import Person, Signature, same_name
 from story import Session, request_status
 
 ROME = ZoneInfo("Europe/Rome")
@@ -129,7 +130,7 @@ def _strokes(path: str):
     return out
 
 
-def build_pdf(text: str, cc: dict) -> bytes:
+def build_pdf(text: str, cc: dict, typed_name: Optional[str] = None) -> bytes:
     from fpdf import FPDF
 
     pdf = FPDF(format="A4")
@@ -174,7 +175,13 @@ def build_pdf(text: str, cc: dict) -> bytes:
         f"Firmato nell'app Primo Ascolto il {datetime_it(cc['signed_at'])} (ora italiana). "
         f"Versione del modulo {cc['version']}. Impronta del testo (SHA-256): {cc['text_sha256']}",
     )
-    box_w, box_h = 70.0, 28.0
+    if typed_name:
+        pdf.ln(2)
+        pdf.set_font("Helvetica", "B", 12)
+        write(7, typed_name)
+        pdf.set_font("Helvetica", "", 9)
+        write(4.5, "Firmato scrivendo il proprio nome con la tastiera, in alternativa alla firma disegnata.")
+    box_w, box_h = 70.0, (0.0 if typed_name else 28.0)
     x0, y0 = pdf.l_margin, pdf.get_y() + 2
     sw, sh = float(sig.get("width") or 0), float(sig.get("height") or 0)
     if sw > 0 and sh > 0:
@@ -243,6 +250,8 @@ def build_router(db, current_person, current_psy, jwt_secret: str, jwt_alg: str)
             }
             if with_text:
                 out["text"] = dec(cc["text_enc"])
+                if cc.get("signer_enc"):
+                    out["signer_name"] = dec(cc["signer_enc"])
         return out
 
     def pdf_link(session_id: str, who: str) -> dict:
@@ -276,10 +285,12 @@ def build_router(db, current_person, current_psy, jwt_secret: str, jwt_alg: str)
         if not (doc.get("match") or {}).get("identity_shared_at") or not p or not p.get("identity_enc"):
             raise HTTPException(409, "La persona non ha ancora condiviso i suoi dati")
         ts = now_iso()
-        text = render(psy, psy["studio"], dec(p["identity_enc"]), date_it(ts))
+        ident = dec(p["identity_enc"])
+        text = render(psy, psy["studio"], ident, date_it(ts))
         cc = {
             "version": CLINICAL_CONSENT_VERSION,
             "text_enc": enc(text),
+            "signer_enc": enc(f"{ident['first_name']} {ident['last_name']}"),  # il nome che la persona può scrivere per firmare
             "text_sha256": hashlib.sha256(text.encode()).hexdigest(),
             "prepared_at": ts,
             "signed_at": None,
@@ -331,14 +342,24 @@ def build_router(db, current_person, current_psy, jwt_secret: str, jwt_alg: str)
         if data.text_sha256 != cc["text_sha256"]:
             raise HTTPException(409, "Il modulo è stato aggiornato: rileggilo prima di firmare")
         paths = [p for p in data.signature.paths if p.strip()]
-        if not paths or data.signature.width <= 0 or data.signature.height <= 0:
+        typed = (data.signature.typed_name or "").strip()
+        if paths:
+            if data.signature.width <= 0 or data.signature.height <= 0:
+                raise HTTPException(400, "Manca la firma")
+            signature = {"paths": paths, "width": data.signature.width, "height": data.signature.height}
+        elif typed and cc.get("signer_enc"):
+            signer = dec(cc["signer_enc"])
+            if not same_name(typed, signer):
+                raise HTTPException(400, f"Per firmare scrivi il tuo nome e cognome: {signer}")
+            signature = {"typed": True}  # il nome resta solo cifrato, in signer_enc
+        else:
             raise HTTPException(400, "Manca la firma")
         res = await db.sessions.update_one(
             {"_id": doc["_id"], "clinical_consent.text_sha256": cc["text_sha256"], "clinical_consent.signed_at": None},
             {
                 "$set": {
                     "clinical_consent.signed_at": now_iso(),
-                    "clinical_consent.signature": {**data.signature.model_dump(), "paths": paths},
+                    "clinical_consent.signature": signature,
                     "clinical_consent.sts_opposition": data.sts_opposition,
                 }
             },
@@ -371,7 +392,8 @@ def build_router(db, current_person, current_psy, jwt_secret: str, jwt_alg: str)
         cc = doc.get("clinical_consent")
         if status_of(cc) not in ("signed", "discussed"):
             raise HTTPException(404, "Link scaduto: torna nell'app e riprova")
-        body = build_pdf(dec(cc["text_enc"]), cc)
+        typed = (cc.get("signature") or {}).get("typed")
+        body = build_pdf(dec(cc["text_enc"]), cc, dec(cc["signer_enc"]) if typed else None)
         return Response(
             body,
             media_type="application/pdf",

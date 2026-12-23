@@ -104,7 +104,7 @@ export default function AskSupervision() {
         <Pressable
           testID="sup-ask-nodata-checkbox"
           accessibilityRole="checkbox"
-          accessibilityState={{ checked: noData }}
+          aria-checked={noData}
           onPress={() => setNoData((v) => !v)}
           style={own.check}
         >

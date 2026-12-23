@@ -13,7 +13,7 @@ import { AccountLink, DeleteNotice } from "@/src/components/retention";
 import { SceneTree, useWide } from "@/src/components/desktop";
 import { JOURNEY } from "@/src/components/tree";
 import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
-import { MatchProposal, StorySession, fmtDate } from "@/src/story";
+import { ChangeOption, MatchProposal, StorySession, fmtDate } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export default function MatchScreen() {
@@ -28,12 +28,19 @@ export default function MatchScreen() {
   const [error, setError] = useState("");
 
   const [unread, setUnread] = useState(0);
+  const [change, setChange] = useState<ChangeOption | null>(null);
+  const [changing, setChanging] = useState(false);
   const applySession = useCallback((s: StorySession) => {
     setSession(s);
     if (s.match?.status === "accepted")
       api<{ unread: number }>(`/sessions/${s.id}/chat/unread`, { auth: true })
         .then((d) => setUnread(d.unread))
         .catch(() => {});
+    if (s.match?.status === "accepted" || s.match?.status === "pending")
+      api<{ change: ChangeOption | null }>(`/sessions/${s.id}/match/change`, { auth: true })
+        .then((d) => setChange(d.change))
+        .catch(() => {});
+    else setChange(null);
     const m = s.match;
     const gone = new Set([...(m?.tried_ids ?? []), ...(m?.chosen_id ? [m.chosen_id] : [])]);
     setSelected(m?.proposals.find((p) => !gone.has(p.psychologist.id))?.psychologist.id ?? null);
@@ -86,6 +93,21 @@ export default function MatchScreen() {
     }
   }
 
+  async function changePsychologist() {
+    if (!session) return;
+    setBusy(true);
+    setError("");
+    try {
+      applySession(await api<StorySession>(`/sessions/${session.id}/match/change`, { method: "POST", auth: true }));
+    } catch (e: any) {
+      setError(e.message);
+      load();
+    } finally {
+      setChanging(false);
+      setBusy(false);
+    }
+  }
+
   const match = session?.match;
   if (!match) {
     return (
@@ -122,7 +144,38 @@ export default function MatchScreen() {
             </View>
           </View>
           <Text style={styles.title}>{chosen.psychologist.name}</Text>
-          <Card p={chosen} testID="match-chosen-card" />
+          {/* La scheda è quella di quando è stato proposto: se la verifica non vale più, non va mostrata */}
+          <Card
+            p={change?.reason === "unavailable" ? { ...chosen, psychologist: { ...chosen.psychologist, albo_verified: false } } : chosen}
+            testID="match-chosen-card"
+          />
+          {change?.allowed ? (
+            <View style={styles.change} testID="match-change-box">
+              <Text style={styles.stateTitle}>
+                {change.reason === "unavailable" ? "In questo momento non è disponibile" : "Non ti ha ancora risposto"}
+              </Text>
+              <Text style={styles.small}>
+                {changing
+                  ? `Confermi? ${chosen.psychologist.name} non vedrà più il tuo racconto e i tuoi dati${pending ? "" : ", e la vostra chat verrà cancellata"}. Non si può annullare.`
+                  : change.reason === "unavailable"
+                    ? "Puoi aspettare oppure scegliere un altro psicologo. Il tuo racconto resta: non devi rifarlo."
+                    : "Sono passate più di 48 ore. Puoi aspettare ancora oppure scegliere un altro psicologo. Il tuo racconto resta: non devi rifarlo."}
+              </Text>
+              {changing ? (
+                <>
+                  <PrimaryButton testID="match-change-confirm-button" label="Sì, scelgo un altro" loading={busy} onPress={changePsychologist} />
+                  <PrimaryButton testID="match-change-cancel-button" label="Torna indietro" variant="ghost" onPress={() => setChanging(false)} />
+                </>
+              ) : (
+                <PrimaryButton testID="match-change-button" label="Scegli un altro psicologo" variant="ghost" onPress={() => setChanging(true)} />
+              )}
+            </View>
+          ) : change?.from ? (
+            <Text style={styles.small} testID="match-change-note">
+              Se non ti risponde entro {fmtDate(change.from)}, potrai scegliere un altro psicologo.
+            </Text>
+          ) : null}
+          <ErrorText testID="match-change-error" message={error} />
           {pending ? (
             <>
               <Text style={styles.small}>Se non risponde in tempo, potrai scegliere un&apos;altra delle opzioni proposte.</Text>
@@ -158,7 +211,7 @@ export default function MatchScreen() {
         <SessionEmergency session={session} moment="analysis" />
         <TopBar progress={PROGRESS.match} testID="match-topbar" />
         <ScrollView contentContainerStyle={styles.content}>
-          {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} /> : null}
+          {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} byPerson={match.ended_by === "person"} /> : null}
           <Text style={styles.title}>Per ora non abbiamo trovato lo psicologo giusto.</Text>
           <Text style={styles.body}>
             {retry
@@ -181,7 +234,7 @@ export default function MatchScreen() {
       <SessionEmergency session={session} moment="analysis" />
       <TopBar progress={PROGRESS.match} testID="match-topbar" />
       <ScrollView contentContainerStyle={styles.content}>
-        {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} /> : null}
+        {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} byPerson={match.ended_by === "person"} /> : null}
         <Text style={styles.title}>
           {retry || !isAiChoice
             ? "Scegli un'altra opzione"
@@ -246,16 +299,18 @@ export default function MatchScreen() {
   );
 }
 
-function RetryBanner({ name, status }: { name: string; status: string | null }) {
+function RetryBanner({ name, status, byPerson }: { name: string; status: string | null; byPerson: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
     <View style={[styles.state, styles.statePending]} testID="match-retry-banner">
       <Feather name="info" size={22} color={colors.onWarm} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={styles.stateTitle}>{name} non è disponibile</Text>
+        <Text style={styles.stateTitle}>{byPerson ? "Puoi scegliere un altro psicologo" : `${name} non è disponibile`}</Text>
         <Text style={styles.small}>
-          {status === "expired"
+          {byPerson
+            ? `${name} non vede più il tuo racconto e i tuoi dati.`
+            : status === "expired"
             ? "Non ha risposto entro 48 ore. Il tuo racconto non è più visibile per questo professionista."
             : status === "ended"
               ? "Ha lasciato AscoltaMente. La vostra chat è stata cancellata: puoi scegliere un altro professionista."
@@ -293,7 +348,7 @@ function Card({ p, selected, onPress, testID }: { p: MatchProposal; selected?: b
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? "radio" : undefined}
-      accessibilityState={onPress ? { selected: !!selected } : undefined}
+      aria-checked={onPress ? !!selected : undefined}
       style={[styles.card, selected && styles.cardOn]}
     >
       <View style={styles.cardHead}>
@@ -384,6 +439,7 @@ const useStyles = makeStyles((c) => ({
   link: { alignItems: "center", minHeight: 44, justifyContent: "center" },
   state: { flexDirection: "row", gap: spacing.md, padding: spacing.lg, borderRadius: radius.md },
   statePending: { backgroundColor: c.warm },
+  change: { gap: spacing.md, padding: spacing.lg, borderRadius: radius.md, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surfaceSecondary },
   stateOk: { backgroundColor: c.brandTertiary },
   stateTitle: { fontFamily: fonts.text, fontSize: fontSize.lg, fontWeight: "700", color: c.onSurface },
   linkText: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.muted, textDecorationLine: "underline" },

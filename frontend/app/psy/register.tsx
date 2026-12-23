@@ -102,7 +102,7 @@ export default function PsyRegister() {
         <Pressable
           testID="psy-privacy-checkbox"
           accessibilityRole="checkbox"
-          accessibilityState={{ checked: privacy }}
+          aria-checked={privacy}
           onPress={() => setPrivacy((v) => !v)}
           style={own.check}
         >

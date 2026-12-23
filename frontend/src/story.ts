@@ -65,8 +65,12 @@ export type Match = {
   expires_at: string | null;
   responded_at: string | null;
   ended_at: string | null;
+  ended_by: "person" | null;
   tried_ids: string[];
 };
+
+/** Si può scegliere un altro psicologo? null = non c'è niente da aspettare. */
+export type ChangeOption = { allowed: boolean; reason: "no_reply" | "unavailable"; from: string | null };
 
 export function fmtDay(iso: string | null): string {
   if (!iso) return "";

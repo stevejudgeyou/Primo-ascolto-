@@ -1,7 +1,9 @@
 # Step 8: area per gli psicologi
+import os
 import uuid
 
 import requests
+from pymongo import MongoClient
 
 import admin_psy
 from conftest import API
@@ -20,6 +22,7 @@ PROFILE = {
     "bio": "Profilo usato dai test.",
 }
 PASSWORD = "una-password-lunga"
+db = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
 
 
 def register(**over):
@@ -84,6 +87,25 @@ class TestProfile:
         assert d["fee_eur"] == 70 and d["city"] is None and d["active"] is False and d["albo_verified"] is True
         d = requests.patch(f"{API}/psy/me", json={"albo_number": "99999"}, headers=h).json()
         assert d["albo_verified"] is False
+
+    def test_name_change_resets_verification(self):
+        """La verifica vale per quel nome: chi lo cambia torna in verifica e chi ricontrolla vede il nome di prima."""
+        r, email = register()
+        h = auth(r.json()["token"])
+        name = r.json()["psychologist"]["name"]
+        admin_psy.main(["x", "approva", email])
+        # maiuscole e spazi non contano
+        assert requests.patch(f"{API}/psy/me", json={"name": f" {name.upper()} "}, headers=h).json()["albo_verified"] is True
+        d = requests.patch(f"{API}/psy/me", json={"name": "Dott. Tutt'Altro Nome"}, headers=h).json()
+        assert d["albo_verified"] is False
+        assert requests.get(f"{API}/psy/requests", headers=h).status_code == 403
+        raw = db.psychologists.find_one({"email": email})
+        assert raw["verified_as"]["name"] == name.upper() and raw["verified_as"]["albo_number"]
+        # rimettere il nome di prima non basta: decide chi controlla
+        assert requests.patch(f"{API}/psy/me", json={"name": name}, headers=h).json()["albo_verified"] is False
+        admin_psy.main(["x", "approva", email])
+        assert "verified_as" not in db.psychologists.find_one({"email": email})
+        requests.patch(f"{API}/psy/me", json={"active": False}, headers=h)
 
     def test_change_password(self):
         r, email = register()

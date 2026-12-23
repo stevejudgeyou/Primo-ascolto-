@@ -59,6 +59,7 @@ def psy_admin_view(d: dict) -> dict:
         "active": d.get("active", True),
         "created_at": d.get("created_at"),
         "sponsor_until": d.get("sponsor_until"),
+        "verified_as": None if d.get("albo_verified") else d.get("verified_as"),  # com'era quando è stato approvato
         "offers_supervision": bool((d.get("supervision") or {}).get("active")),
     }
 
@@ -119,7 +120,9 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
             raise HTTPException(404, "Psicologo non trovato")
         update = {"albo_verified": verified, "verified_at": now().isoformat() if verified else None}
         res = await db.psychologists.find_one_and_update(
-            {"_id": ObjectId(psy_id), "demo": False}, {"$set": update}, return_document=True
+            {"_id": ObjectId(psy_id), "demo": False},
+            {"$set": update, "$unset": {"verified_as": ""}},
+            return_document=True,
         )
         if not res:
             raise HTTPException(404, "Psicologo non trovato")

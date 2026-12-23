@@ -146,7 +146,7 @@ export default function GroupScreen() {
             <Pressable
               testID="sup-group-nodata-checkbox"
               accessibilityRole="checkbox"
-              accessibilityState={{ checked: noData }}
+              aria-checked={noData}
               onPress={() => setNoData((v) => !v)}
               style={styles.check}
             >

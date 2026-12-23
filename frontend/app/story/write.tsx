@@ -16,6 +16,7 @@ import { SceneTree } from "@/src/components/desktop";
 import { storyGrowth } from "@/src/components/tree";
 import { EmergencyLine, ErrorText, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { MAX_STORY_S, routeForSession, StorySession, TextPart } from "@/src/story";
+import { clearDraft, loadDraft, saveDraft } from "@/src/story-draft";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export default function WriteStory() {
@@ -46,7 +47,14 @@ export default function WriteStory() {
         setId(s!.id);
         setParts(s!.text_parts);
         const last = s?.text_parts.at(-1);
-        if (last) setElapsed(Math.min(MAX_STORY_S, Math.ceil(last.start_s)));
+        const spent = last ? Math.min(MAX_STORY_S, Math.ceil(last.start_s)) : 0;
+        setElapsed(spent);
+        // Pagina ricaricata o schermata riaperta: ritrova quello che stava scrivendo
+        const draft = loadDraft(s!.id);
+        if (draft) {
+          setText(draft);
+          partStart.current = spent;
+        }
         // App chiusa prima di vedere i numeri di emergenza: li mostriamo adesso
         if (s!.risk.emergency_due) setEmergencyAt(last?.start_s ?? 0);
       })
@@ -75,6 +83,7 @@ export default function WriteStory() {
     if (v.trim() && partStart.current === null) partStart.current = elapsed;
     if (!v.trim()) partStart.current = null;
     setText(v);
+    if (id) saveDraft(id, v);
   }
 
   /** Manda la parte scritta. Restituisce true solo se è salvata e senza parole di pericolo. */
@@ -91,6 +100,7 @@ export default function WriteStory() {
       });
       setParts((p) => [...(p ?? []), part]);
       setText("");
+      clearDraft();
       partStart.current = null;
       if (part.risk) {
         // Parole di pericolo: schermata di emergenza subito, tempo in pausa
@@ -181,6 +191,7 @@ export default function WriteStory() {
           <View style={styles.inputRow}>
             <TextInput
               testID="write-input"
+              aria-label="Il tuo racconto, scrivi una parte alla volta"
               value={text}
               onChangeText={onChange}
               editable={!timeUp}

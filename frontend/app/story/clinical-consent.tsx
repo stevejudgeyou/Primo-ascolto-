@@ -6,7 +6,8 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 
 import { api } from "@/src/api";
 import { ClinicalConsent, ConsentParagraphs, formatDate, openPdf } from "@/src/components/clinical-consent";
-import { SignatureValue, useSignaturePad } from "@/src/components/signature-pad";
+import { isSigned, NO_SIGNATURE, SignatureField } from "@/src/components/signature-field";
+import { SignatureValue } from "@/src/components/signature-pad";
 import { usePanelTree } from "@/src/components/desktop";
 import { JOURNEY } from "@/src/components/tree";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
@@ -20,11 +21,10 @@ export default function ClinicalConsentScreen() {
   const [sid, setSid] = useState<string | null>(null);
   const [cc, setCc] = useState<ClinicalConsent | null>(null);
   const [sts, setSts] = useState(false);
-  const [sig, setSig] = useState<SignatureValue>({ paths: [], width: 0, height: 0 });
+  const [sig, setSig] = useState<SignatureValue>(NO_SIGNATURE);
   const [drawing, setDrawing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const pad = useSignaturePad({ onChange: setSig, onDrawingChange: setDrawing, testID: "cc-signature-pad" });
 
   const load = useCallback(async () => {
     const s = await api<StorySession | null>("/sessions/current", { auth: true });
@@ -38,6 +38,11 @@ export default function ClinicalConsentScreen() {
       load().catch((e) => setError(e.message));
     }, [load]),
   );
+
+  function changeSig(v: SignatureValue) {
+    setSig(v);
+    setError("");
+  }
 
   async function sign() {
     if (!sid || !cc) return;
@@ -107,7 +112,7 @@ export default function ClinicalConsentScreen() {
             <Pressable
               testID="cc-sts-checkbox"
               accessibilityRole="checkbox"
-              accessibilityState={{ checked: sts }}
+              aria-checked={sts}
               onPress={() => setSts((v) => !v)}
               style={styles.check}
             >
@@ -117,15 +122,7 @@ export default function ClinicalConsentScreen() {
                 dichiarazione precompilata).
               </Text>
             </Pressable>
-            <View style={styles.sigHeader}>
-              <Text style={styles.sigLabel}>Firma qui con il dito</Text>
-              {sig.paths.length > 0 ? (
-                <Pressable testID="cc-signature-clear" hitSlop={10} onPress={pad.clear}>
-                  <Text style={styles.clear}>Cancella</Text>
-                </Pressable>
-              ) : null}
-            </View>
-            {pad.view}
+            <SignatureField testID="cc-signature" value={sig} onChange={changeSig} onDrawingChange={setDrawing} signer={cc.signer_name} />
             <Text style={styles.small}>Data, ora e versione del modulo verranno salvate insieme alla firma.</Text>
           </>
         )}
@@ -138,7 +135,7 @@ export default function ClinicalConsentScreen() {
             <PrimaryButton testID="cc-back-button" label="Torna alla chat" variant="ghost" onPress={() => router.replace("/story/chat")} />
           </View>
         ) : (
-          <PrimaryButton testID="cc-sign-button" label="Ho letto, firmo" disabled={sig.paths.length === 0} loading={busy} onPress={sign} />
+          <PrimaryButton testID="cc-sign-button" label="Ho letto, firmo" disabled={!isSigned(sig)} loading={busy} onPress={sign} />
         )}
       </Footer>
     </View>
@@ -166,7 +163,4 @@ const useStyles = makeStyles((c) => ({
   },
   boxOn: { backgroundColor: c.brandPrimary, borderColor: c.brandPrimary },
   checkText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
-  sigHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: spacing.md },
-  sigLabel: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.onSurface },
-  clear: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.brandPrimary, fontWeight: "600" },
 }));

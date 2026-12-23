@@ -154,11 +154,13 @@ class Match(BaseModel):
     chosen_id: Optional[str] = None
     chosen_at: Optional[str] = None
     # Step 9: la richiesta allo psicologo scelto
-    # "ended": lo psicologo ha cancellato il suo account (Step 12)
+    # "ended": lo psicologo ha cancellato il suo account (Step 12), oppure la persona ha chiuso
+    # la richiesta perché non rispondeva o non è più verificato (ended_by "person")
     status: Optional[Literal["pending", "accepted", "declined", "expired", "ended"]] = None
     expires_at: Optional[str] = None
     responded_at: Optional[str] = None
     ended_at: Optional[str] = None
+    ended_by: Optional[Literal["person"]] = None
     # Step 10: chat
     identity_shared_at: Optional[str] = None
     person_read_at: Optional[str] = None
@@ -179,6 +181,41 @@ def request_status(m: Optional["Match"]) -> Optional[str]:
 
 def can_choose_again(m: Optional["Match"]) -> bool:
     return not m or not m.chosen_id or request_status(m) in ("declined", "expired", "ended")
+
+
+async def find_psychologist(db, psy_id: str) -> Optional[dict]:
+    return await db.psychologists.find_one({"_id": ObjectId(psy_id) if ObjectId.is_valid(psy_id) else psy_id})
+
+
+async def change_option(db, s: "Session") -> Optional[dict]:
+    """La persona non deve restare bloccata con uno psicologo che non può o non vuole rispondere.
+
+    None = non c'è niente da aspettare (nessuna richiesta aperta, oppure lo psicologo ha risposto per ultimo).
+    Altrimenti {"allowed", "reason", "from"}:
+    - "unavailable": non è più verificato o non esiste più, si può cambiare subito;
+    - "no_reply": ha accettato ma non risponde; si può cambiare dopo REQUEST_HOURS dal primo messaggio
+      rimasto senza risposta (o dall'accettazione, se non ha ancora scritto nessuno).
+    """
+    st = request_status(s.match)
+    if st not in ("pending", "accepted"):
+        return None
+    psy = await find_psychologist(db, s.match.chosen_id)
+    if not psy or not psy.get("albo_verified"):
+        return {"allowed": True, "reason": "unavailable", "from": None}
+    if st == "pending":
+        return None  # vale già la scadenza della richiesta
+    q = {"session_id": s.id, "psy_id": s.match.chosen_id}
+    last = await db.messages.find_one({**q, "sender": "psy"}, {"created_at": 1}, sort=[("created_at", -1)])
+    waiting = await db.messages.find_one(
+        {**q, "sender": "person", **({"created_at": {"$gt": last["created_at"]}} if last else {})},
+        {"created_at": 1},
+        sort=[("created_at", 1)],
+    )
+    since = waiting["created_at"] if waiting else (None if last else s.match.responded_at)
+    if not since:
+        return None
+    when = datetime.fromisoformat(since) + timedelta(hours=REQUEST_HOURS)
+    return {"allowed": when <= datetime.now(timezone.utc), "reason": "no_reply", "from": when.isoformat()}
 
 
 def is_priority(s: "Session") -> bool:
@@ -278,6 +315,7 @@ def session_public(s: Session) -> dict:
                 "expires_at": s.match.expires_at,
                 "responded_at": s.match.responded_at,
                 "ended_at": s.match.ended_at,
+                "ended_by": s.match.ended_by,
                 "tried_ids": s.tried_ids,
             }
             if s.match
@@ -764,10 +802,8 @@ def build_router(db, current_person) -> APIRouter:
         if data.psychologist_id == prev or data.psychologist_id in s.tried_ids:
             raise HTTPException(409, "Questo professionista non è disponibile: scegli un'altra opzione")
         pid = data.psychologist_id
-        available = await db.psychologists.find_one(
-            {"_id": ObjectId(pid) if ObjectId.is_valid(pid) else pid, "active": True, "albo_verified": True}, {"_id": 1}
-        )
-        if not available:
+        psy = await find_psychologist(db, pid)
+        if not psy or not psy.get("active") or not psy.get("albo_verified"):
             raise HTTPException(409, "Questo professionista non è più disponibile: scegli un'altra opzione")
         now = datetime.now(timezone.utc)
         new = {
@@ -776,6 +812,12 @@ def build_router(db, current_person) -> APIRouter:
             "match.status": "pending",
             "match.expires_at": (now + timedelta(hours=REQUEST_HOURS)).isoformat(),
             "match.responded_at": None,
+            # Si riparte da zero: i dati personali condivisi con lo psicologo di prima non passano a quello nuovo
+            "match.ended_at": None,
+            "match.ended_by": None,
+            "match.identity_shared_at": None,
+            "match.person_read_at": None,
+            "match.psy_read_at": None,
         }
         update: dict = {"$set": new}
         if prev:
@@ -789,6 +831,32 @@ def build_router(db, current_person) -> APIRouter:
         if res.matched_count == 0:
             raise HTTPException(409, "La proposta è cambiata o hai già scelto: ricarica")
         notify_later(db, "psy", pid, "psy_new_request")
+        return session_public(await own_session(session_id, person))
+
+    @router.get("/sessions/{session_id}/match/change")
+    async def can_change(session_id: str, person: Annotated[Person, Depends(consenting_person)]):
+        """Si può scegliere un altro psicologo? Vedi change_option."""
+        return {"change": await change_option(db, await own_session(session_id, person))}
+
+    @router.post("/sessions/{session_id}/match/change")
+    async def change(session_id: str, person: Annotated[Person, Depends(consenting_person)]):
+        """La persona chiude la richiesta: lo psicologo non vede più niente e la loro chat si cancella."""
+        s = await own_session(session_id, person)
+        opt = await change_option(db, s)
+        if not opt or not opt["allowed"]:
+            raise HTTPException(409, "Per ora la richiesta è ancora aperta: puoi cambiare solo se lo psicologo non risponde")
+        old = s.match.chosen_id
+        res = await db.sessions.update_one(
+            {"_id": ObjectId(s.id), "match.chosen_id": old, "match.chosen_at": s.match.chosen_at, "match.status": s.match.status},
+            {
+                "$set": {"match.status": "ended", "match.ended_at": now_iso(), "match.ended_by": "person"},
+                "$addToSet": {"tried_ids": old},
+                "$unset": {"clinical_consent": ""},
+            },
+        )
+        if res.matched_count == 0:
+            raise HTTPException(409, "La situazione è cambiata: ricarica")
+        await db.messages.delete_many({"session_id": s.id, "psy_id": old})
         return session_public(await own_session(session_id, person))
 
     return router

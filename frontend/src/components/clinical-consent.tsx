@@ -9,6 +9,7 @@ export type ClinicalConsentStatus = "none" | "to_sign" | "signed" | "discussed";
 export type ClinicalConsent = {
   status: ClinicalConsentStatus;
   text?: string;
+  signer_name?: string; // il nome da scrivere per firmare senza disegnare
   text_sha256?: string;
   version?: string;
   prepared_at?: string;

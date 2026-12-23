@@ -33,7 +33,7 @@ export default function AgeGate() {
         <Pressable
           testID="age-confirm-checkbox"
           accessibilityRole="checkbox"
-          accessibilityState={{ checked }}
+          aria-checked={checked}
           onPress={() => setChecked((v) => !v)}
           style={[styles.check, checked && styles.checkOn]}
         >

@@ -21,7 +21,7 @@ from starlette.middleware.cors import CORSMiddleware
 from consent_text import CONSENT_TEXT, CONSENT_VERSION
 from demo import demo_mode, prepare_env, seed_admin, web_dir
 from matching import seed_demo, seed_demo_enabled
-from models import Consent, Person, Signature
+from models import Consent, Person, Signature, same_name
 from admin import build_router as build_admin_router
 from chat import build_router as build_chat_router
 from clinical_consent import build_router as build_clinical_consent_router
@@ -236,14 +236,21 @@ async def sign_consent(data: ConsentIn, person: Annotated[Person, Depends(curren
     if data.version != CONSENT_VERSION:
         raise HTTPException(409, "Il testo del consenso è stato aggiornato: rileggilo")
     paths = [p for p in data.signature.paths if p.strip()]
-    if not paths:
+    typed = (data.signature.typed_name or "").strip()
+    if not paths and not typed:
         raise HTTPException(400, "Firma mancante")
+    if not paths and not same_name(typed, person.alias):
+        raise HTTPException(400, f"Per firmare scrivi il nome che hai scelto: {person.alias}")
     if person.consent:
         raise HTTPException(409, "Consenso già firmato")
     consent = Consent(
         version=CONSENT_VERSION,
         text_sha256=hashlib.sha256(CONSENT_TEXT.encode("utf-8")).hexdigest(),
-        signature=Signature(paths=paths, width=data.signature.width, height=data.signature.height),
+        signature=(
+            Signature(paths=paths, width=data.signature.width, height=data.signature.height)
+            if paths
+            else Signature(typed_name=person.alias)
+        ),
         signed_at=now_iso(),
     )
     # Firma, data/ora e versione salvate insieme in un'unica scrittura

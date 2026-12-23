@@ -210,5 +210,5 @@ const useStyles = makeStyles((c) => ({
   lineRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   lineText: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
   lineStrong: { color: c.errorStrong, fontWeight: "700" },
-  error: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.error, lineHeight: 20 },
+  error: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.errorStrong, lineHeight: 20 },
 }));

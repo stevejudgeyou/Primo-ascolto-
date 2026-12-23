@@ -1,3 +1,4 @@
+import { clearDraft } from "@/src/story-draft";
 import { storage } from "@/src/utils/storage";
 
 // Vuoto = stesso indirizzo dell'app web (versione di prova online, servita dal server stesso)
@@ -10,7 +11,10 @@ export async function getPersonToken(): Promise<string | null> {
 }
 
 export async function setPersonToken(token: string | null) {
-  if (token === null) await storage.secureRemove(PERSON_TOKEN_KEY);
+  if (token === null) {
+    clearDraft();
+    await storage.secureRemove(PERSON_TOKEN_KEY);
+  }
   else await storage.secureSet(PERSON_TOKEN_KEY, token);
 }
 

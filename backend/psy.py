@@ -3,7 +3,8 @@
 - Registrazione e accesso con email e password (cifrata con scrypt, libreria standard di Python).
 - Il profilo resta "in verifica" (albo_verified=False) e non viene proposto a nessuno
   finché Stefano non controlla l'Albo e lo approva con admin_psy.py.
-- Lo psicologo può modificare il profilo o metterlo in pausa. Se cambia i dati dell'Albo, torna in verifica.
+- Lo psicologo può modificare il profilo o metterlo in pausa. Se cambia il nome
+  o i dati dell'Albo, torna in verifica.
 
 Step 9: le richieste. Lo psicologo verificato vede solo i racconti di chi l'ha scelto, finché la richiesta
 è in attesa o accettata: il racconto riletto (senza le parti tolte) e la sintesi dell'IA con le citazioni.
@@ -32,6 +33,7 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 from analysis import THEMES
+from models import same_name
 from mailer import EmailError, send_email
 from push import notify_later, remove_token, save_token, valid_token
 from ratelimit import per_ip
@@ -355,8 +357,12 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
         update = {**profile}
         if active is not None:
             update["active"] = active
-        # Cambiare i dati dell'Albo richiede una nuova verifica
-        if (profile["albo_number"], profile["albo_region"]) != (psy.get("albo_number"), psy.get("albo_region")):
+        # La verifica vale per quella persona e quell'iscrizione: se cambia il nome o l'Albo si ricontrolla
+        same_albo = (profile["albo_number"], profile["albo_region"]) == (psy.get("albo_number"), psy.get("albo_region"))
+        if not same_albo or not same_name(profile["name"], psy["name"]):
+            if psy.get("albo_verified"):
+                # Chi ricontrolla deve vedere che cosa è cambiato
+                update["verified_as"] = {k: psy.get(k) for k in ("name", "albo_number", "albo_region")}
             update["albo_verified"] = False
             update["verified_at"] = None
         update["updated_at"] = now_iso()

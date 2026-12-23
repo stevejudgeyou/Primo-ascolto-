@@ -1,9 +1,10 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 
 import { api } from "@/src/api";
-import { SignatureValue, useSignaturePad } from "@/src/components/signature-pad";
+import { isSigned, NO_SIGNATURE, SignatureField } from "@/src/components/signature-field";
+import { SignatureValue } from "@/src/components/signature-pad";
 import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -14,11 +15,11 @@ export default function ConsentScreen() {
   const { colors } = useTheme();
   const [doc, setDoc] = useState<ConsentDoc | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [sig, setSig] = useState<SignatureValue>({ paths: [], width: 0, height: 0 });
+  const [sig, setSig] = useState<SignatureValue>(NO_SIGNATURE);
+  const [alias, setAlias] = useState<string>();
   const [drawing, setDrawing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const pad = useSignaturePad({ onChange: setSig, onDrawingChange: setDrawing, testID: "consent-signature-pad" });
 
   async function load() {
     setLoadError("");
@@ -31,10 +32,19 @@ export default function ConsentScreen() {
 
   useEffect(() => {
     // Senza profilo o con il consenso già firmato questa schermata non serve
-    api<{ consent: unknown }>("/persons/me", { auth: true })
-      .then((me) => (me.consent ? router.replace("/onboarding/done") : load()))
+    api<{ alias: string; consent: unknown }>("/persons/me", { auth: true })
+      .then((me) => {
+        if (me.consent) return router.replace("/onboarding/done");
+        setAlias(me.alias);
+        return load();
+      })
       .catch(() => router.replace("/"));
   }, []);
+
+  function changeSig(v: SignatureValue) {
+    setSig(v);
+    setError("");
+  }
 
   async function submit() {
     if (!doc) return;
@@ -89,23 +99,15 @@ export default function ConsentScreen() {
                 );
               })}
             </View>
-            <View style={styles.sigHeader}>
-              <Text style={styles.sigLabel}>Firma qui con il dito</Text>
-              {sig.paths.length > 0 ? (
-                <Pressable testID="consent-signature-clear" hitSlop={10} onPress={pad.clear}>
-                  <Text style={styles.clear}>Cancella</Text>
-                </Pressable>
-              ) : null}
-            </View>
-            {pad.view}
-            <Text style={styles.small}>Data, ora e versione del testo verranno salvate insieme alla firma.</Text>
+            <SignatureField testID="consent-signature" value={sig} onChange={changeSig} onDrawingChange={setDrawing} signer={alias} />
             <ErrorText testID="consent-error" message={error} />
+            <Text style={styles.small}>Data, ora e versione del testo verranno salvate insieme alla firma.</Text>
           </ScrollView>
           <Footer emergencyID="consent-emergency-112">
             <PrimaryButton
               testID="consent-accept-button"
               label="Accetto e firmo"
-              disabled={sig.paths.length === 0}
+              disabled={!isSigned(sig)}
               loading={saving}
               onPress={submit}
             />
@@ -133,8 +135,5 @@ const useStyles = makeStyles((c) => ({
   paraHead: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "700", color: c.onSurface },
   para: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 21, color: c.onSurface },
   paraStrong: { fontFamily: fonts.display, fontSize: fontSize.lg, lineHeight: 24, color: c.onSurface },
-  sigHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: spacing.md },
-  sigLabel: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.onSurface },
-  clear: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.brandPrimary, fontWeight: "600" },
   small: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted, lineHeight: 18 },
 }));

@@ -1,6 +1,7 @@
 // Step 8: il profilo dello psicologo (usato in registrazione e in "Il mio profilo").
 import Feather from "@react-native-vector-icons/feather";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { cloneElement, isValidElement, ReactNode } from "react";
+import { Pressable, Text, TextInput, TextInputProps, View } from "react-native";
 
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -107,6 +108,7 @@ export function PsyProfileForm({
       </Field>
       <Chips
         testID="psy-gender"
+        label="Psicologa o psicologo"
         items={[
           { value: "donna", label: "Psicologa" },
           { value: "uomo", label: "Psicologo" },
@@ -131,6 +133,7 @@ export function PsyProfileForm({
       <Text style={styles.label}>Ordine regionale</Text>
       <Chips
         testID="psy-region"
+        label="Ordine regionale"
         items={options.regions.map((r) => ({ value: r, label: r }))}
         isOn={(v) => value.albo_region === v}
         onPress={(v) => set({ albo_region: v })}
@@ -140,6 +143,7 @@ export function PsyProfileForm({
       <Text style={styles.small}>Fino a {MAX_THEMES} temi. Servono per proporti alle persone giuste.</Text>
       <Chips
         testID="psy-theme"
+        label="Di cosa ti occupi"
         items={options.themes.map((t) => ({ value: t, label: t }))}
         isOn={(v) => value.themes.includes(v)}
         onPress={(v) => set({ themes: toggle(value.themes, v, MAX_THEMES) })}
@@ -148,6 +152,7 @@ export function PsyProfileForm({
       <Text style={styles.section}>Come lavori</Text>
       <Chips
         testID="psy-mode"
+        label="Come lavori"
         items={[
           { value: "online", label: "Online" },
           { value: "di persona", label: "Di persona" },
@@ -192,12 +197,19 @@ export function PsyProfileForm({
   );
 }
 
-export function Field({ label, children }: { label: string; children: React.ReactNode }) {
+/** Etichetta e campo: il lettore di schermo legge l'etichetta come nome del campo. */
+export function Field({ label, children }: { label: string; children: ReactNode }) {
   const styles = useStyles();
   return (
     <View style={{ gap: spacing.xs }}>
       <Text style={styles.label}>{label}</Text>
-      {children}
+      {isValidElement<TextInputProps>(children) && children.type === TextInput ? (
+        cloneElement(children, { "aria-label": label })
+      ) : (
+        <View role="group" aria-label={label}>
+          {children}
+        </View>
+      )}
     </View>
   );
 }
@@ -206,9 +218,11 @@ export function Chips({
   items,
   isOn,
   onPress,
+  label,
   testID,
 }: {
   items: { value: string; label: string }[];
+  label?: string; // a cosa si riferiscono le scelte, per il lettore di schermo
   isOn: (v: string) => boolean;
   onPress: (v: string) => void;
   testID: string;
@@ -216,7 +230,7 @@ export function Chips({
   const styles = useStyles();
   const { colors } = useTheme();
   return (
-    <View style={styles.chips} testID={testID}>
+    <View style={styles.chips} testID={testID} role={label ? "group" : undefined} aria-label={label}>
       {items.map((it) => {
         const on = isOn(it.value);
         return (
@@ -224,7 +238,7 @@ export function Chips({
             key={it.value}
             testID={`${testID}-${it.value.replace(/[\s']+/g, "-")}`}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: on }}
+            aria-checked={on}
             onPress={() => onPress(it.value)}
             style={[styles.chip, on && styles.chipOn]}
           >
