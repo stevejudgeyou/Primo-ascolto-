@@ -36,6 +36,8 @@ class Psychologist(BaseModel):
     fee_eur: int = Field(ge=0, le=1000)
     bio: str = ""
     albo_verified: bool = False
+    psychotherapist: bool = False
+    psychotherapist_verified: bool = False
     active: bool = True
     demo: bool = False
 
@@ -130,6 +132,8 @@ def psychologist_public(p: Psychologist) -> dict:
         "fee_eur": p.fee_eur,
         "bio": p.bio,
         "albo_verified": p.albo_verified,
+        # Solo se controllato sull'Albo. Non dà punti: è un'informazione per scegliere
+        "psychotherapist": p.psychotherapist and p.psychotherapist_verified,
         "demo": p.demo,
     }
 
@@ -147,6 +151,8 @@ def _demo(i, name, gender, themes, modes, city, fee, bio):
         "fee_eur": fee,
         "bio": bio,
         "albo_verified": True,
+        "psychotherapist": i in (1, 5),
+        "psychotherapist_verified": i in (1, 5),
         "active": True,
         "demo": True,
     }

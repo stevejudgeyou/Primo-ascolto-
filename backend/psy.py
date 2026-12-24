@@ -89,6 +89,7 @@ class ProfileFields(BaseModel):
     city: Optional[str] = Field(default=None, max_length=60)
     fee_eur: int = Field(ge=0, le=1000)
     bio: str = Field(default="", max_length=600)
+    psychotherapist: bool = False  # lo dichiara lo psicologo; le persone lo vedono solo dopo il controllo
 
 
 class RegisterIn(ProfileFields):
@@ -112,6 +113,7 @@ class ProfileUpdate(BaseModel):
     city: Optional[str] = Field(default=None, max_length=60)
     fee_eur: Optional[int] = Field(default=None, ge=0, le=1000)
     bio: Optional[str] = Field(default=None, max_length=600)
+    psychotherapist: Optional[bool] = None
     active: Optional[bool] = None
 
 
@@ -180,6 +182,7 @@ def clean_profile(d: dict) -> dict:
         raise HTTPException(400, "Indica la città in cui ricevi di persona")
     d["city"] = city if "di persona" in d["modes"] else None
     d["bio"] = (d.get("bio") or "").strip()
+    d["psychotherapist"] = bool(d.get("psychotherapist"))
     return d
 
 
@@ -196,6 +199,8 @@ def psy_public(doc: dict) -> dict:
         "city": doc.get("city"),
         "fee_eur": doc["fee_eur"],
         "bio": doc.get("bio", ""),
+        "psychotherapist": doc.get("psychotherapist", False),
+        "psychotherapist_verified": doc.get("psychotherapist_verified", False),
         "albo_verified": doc.get("albo_verified", False),
         "active": doc.get("active", True),
         "created_at": doc.get("created_at"),
@@ -257,6 +262,7 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
             "password_hash": await asyncio.to_thread(hash_password, data.password),
             "albo_verified": False,
             "verified_at": None,
+            "psychotherapist_verified": False,
             "active": True,
             "demo": False,
             "privacy_accepted_at": now_iso(),
@@ -365,6 +371,9 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
                 update["verified_as"] = {k: psy.get(k) for k in ("name", "albo_number", "albo_region")}
             update["albo_verified"] = False
             update["verified_at"] = None
+            update["psychotherapist_verified"] = False
+        if not profile["psychotherapist"]:
+            update["psychotherapist_verified"] = False
         update["updated_at"] = now_iso()
         await db.psychologists.update_one({"_id": psy["_id"]}, {"$set": update})
         return psy_public({**psy, **update})

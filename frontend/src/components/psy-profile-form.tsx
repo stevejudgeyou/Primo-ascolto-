@@ -18,6 +18,7 @@ export type PsyProfile = {
   city: string;
   fee: string;
   bio: string;
+  psychotherapist: boolean;
 };
 export type PsyOptions = { themes: string[]; regions: string[]; min_password: number };
 
@@ -31,6 +32,7 @@ export const EMPTY_PROFILE: PsyProfile = {
   city: "",
   fee: "",
   bio: "",
+  psychotherapist: false,
 };
 const MAX_THEMES = 10;
 
@@ -60,6 +62,7 @@ export function profileBody(p: PsyProfile) {
     city: p.modes.includes("di persona") ? p.city.trim() : null,
     fee_eur: Number(p.fee),
     bio: p.bio.trim(),
+    psychotherapist: p.psychotherapist,
   };
 }
 
@@ -74,6 +77,7 @@ export function profileFromApi(d: any): PsyProfile {
     city: d.city ?? "",
     fee: d.fee_eur != null ? String(d.fee_eur) : "",
     bio: d.bio ?? "",
+    psychotherapist: d.psychotherapist ?? false,
   };
 }
 
@@ -148,6 +152,18 @@ export function PsyProfileForm({
           onPress={(v) => set({ albo_region: v })}
         />
       </Spot>
+      <Text style={styles.label}>Sei anche psicoterapeuta?</Text>
+      <Text style={styles.small}>Se sì, lo controlliamo sull&apos;Albo. Solo dopo lo mostriamo alle persone.</Text>
+      <Chips
+        testID="psy-psychotherapist"
+        label="Sei anche psicoterapeuta?"
+        items={[
+          { value: "no", label: "No" },
+          { value: "si", label: "Sì" },
+        ]}
+        isOn={(v) => value.psychotherapist === (v === "si")}
+        onPress={(v) => set({ psychotherapist: v === "si" })}
+      />
 
       <Text {...h2} style={styles.section}>Di cosa ti occupi</Text>
       <Text style={styles.small}>Fino a {MAX_THEMES} temi. Servono per proporti alle persone giuste.</Text>

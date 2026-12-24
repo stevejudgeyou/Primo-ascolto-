@@ -16,7 +16,7 @@ type Stats = {
   persons: number;
   stories: number;
   requests: { pending: number; accepted: number; declined: number; expired: number };
-  psychologists: { pending: number; verified: number; active: number };
+  psychologists: { pending: number; verified: number; active: number; psychotherapists_to_check: number };
   alerts: { kind: "priority_request" | "urgent_message"; psychologist: string; hours: number; since: string }[];
   alert_hours: number;
 };
@@ -31,6 +31,8 @@ type Psy = {
   city: string | null;
   fee_eur: number;
   albo_verified: boolean;
+  psychotherapist: boolean;
+  psychotherapist_verified: boolean;
   verified_at: string | null;
   active: boolean;
   created_at: string;
@@ -89,6 +91,18 @@ export default function AdminHome() {
     try {
       await api(`/admin/psychologists/${confirm.id}/${confirm.action}`, { method: "POST", auth: "admin" });
       setConfirm(null);
+      await load();
+    } catch (e) {
+      await onError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function psychotherapist(id: string, confirmed: boolean) {
+    setBusy(true);
+    try {
+      await api(`/admin/psychologists/${id}/psychotherapist`, { method: "POST", auth: "admin", body: { confirmed } });
       await load();
     } catch (e) {
       await onError(e);
@@ -161,6 +175,7 @@ export default function AdminHome() {
           <Stat label="Rifiutate" value={stats.requests.declined} />
           <Stat label="Scadute (48 ore)" value={stats.requests.expired} />
           <Stat label="Psicologi da verificare" value={stats.psychologists.pending} highlight={stats.psychologists.pending > 0} />
+          <Stat label="Psicoterapeuti da verificare" value={stats.psychologists.psychotherapists_to_check} highlight={stats.psychologists.psychotherapists_to_check > 0} />
           <Stat label="Psicologi attivi" value={stats.psychologists.active} />
         </View>
 
@@ -208,6 +223,22 @@ export default function AdminHome() {
             <Text style={own.meta}>
               {p.albo_verified ? `Verificato ${fmtDate(p.verified_at)}${p.active ? "" : " · in pausa"}` : `Iscritto ${fmtDate(p.created_at)}`}
             </Text>
+            {p.psychotherapist && p.psychotherapist_verified ? <Text style={own.meta}>Psicoterapeuta, verificato sull&apos;Albo</Text> : null}
+            {p.psychotherapist && !p.psychotherapist_verified ? (
+              <View style={own.sponsorBox} testID={`admin-psy-${i}-psychotherapist-box`}>
+                <Text style={own.small}>
+                  Dice di essere psicoterapeuta: controlla l&apos;annotazione sull&apos;Albo. Le persone lo vedono solo dopo la tua conferma.
+                </Text>
+                <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                  <Pressable testID={`admin-psy-${i}-psychotherapist-yes`} accessibilityRole="button" disabled={busy} onPress={() => psychotherapist(p.id, true)} style={own.smallBtn}>
+                    <Text style={own.smallBtnText}>Ho controllato: sì</Text>
+                  </Pressable>
+                  <Pressable testID={`admin-psy-${i}-psychotherapist-no`} accessibilityRole="button" disabled={busy} onPress={() => psychotherapist(p.id, false)} style={own.smallBtn}>
+                    <Text style={own.smallBtnText}>Non risulta</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
             {confirm?.id === p.id ? (
               <View style={{ gap: spacing.sm }}>
                 <Text style={own.small}>

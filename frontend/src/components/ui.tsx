@@ -2,9 +2,10 @@ import Feather from "@react-native-vector-icons/feather";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { ReactNode, useEffect } from "react";
-import { AccessibilityInfo, ActivityIndicator, Linking, Platform, Pressable, Text, View } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { call } from "@/src/call";
 import { usePanelTree, useWide } from "@/src/components/desktop";
 import { JOURNEY } from "@/src/components/tree";
 import { fontSize, fonts, GROUND, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -143,7 +144,7 @@ export function EmergencyLine({ testID, full }: { testID: string; full?: boolean
   return (
     <Pressable
       testID={testID}
-      onPress={() => Linking.openURL("tel:112")}
+      onPress={() => call("112")}
       style={styles.line}
       accessibilityRole="button"
       accessibilityLabel={`${full ? "Non è un servizio di emergenza. " : ""}Se sei in pericolo chiama il 112`}
