@@ -49,7 +49,7 @@ export default function ChooseMode() {
       <ShortPage contentStyle={styles.content}>
         <Text {...h1} style={styles.title}>Come preferisci raccontare?</Text>
         <Text style={styles.body}>
-          Hai fino a 15 minuti. Racconta quello che vuoi: sullo schermo troverai degli spunti, ma non sei obbligato a seguirli.
+          Hai fino a 15 minuti. Racconta quello che vuoi: sullo schermo troverai degli spunti, ma non devi seguirli per forza.
         </Text>
         {MODES.map((m) => (
           <Pressable
@@ -71,7 +71,7 @@ export default function ChooseMode() {
         ))}
         <ErrorText testID="story-mode-error" message={error} />
         <Text style={styles.small}>
-          L&apos;intelligenza artificiale non fa diagnosi: riporta solo ciò che dici, indicando il punto del racconto.
+          L&apos;intelligenza artificiale non fa diagnosi: riassume quello che racconti, e può sbagliare. Per questo lo psicologo riceve anche il racconto riletto da te.
         </Text>
         <HeadScene growth={JOURNEY.storyStart} testID="story-mode-tree" />
       </ShortPage>

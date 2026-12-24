@@ -107,7 +107,7 @@ export default function PsyStudio() {
         <Text {...h1} style={styles.title}>Dati per il consenso informato</Text>
         <Text style={styles.body}>
           Li inserisci una volta sola. L&apos;app li usa, insieme ai dati della persona, per compilare il consenso informato e
-          l&apos;informativa privacy: la persona deve solo leggere e firmare.
+          l&apos;informativa privacy: la persona li legge e, se è d&apos;accordo, li firma.
         </Text>
         {FIELDS.map((f) => (
           <Field key={f.key} label={f.label}>

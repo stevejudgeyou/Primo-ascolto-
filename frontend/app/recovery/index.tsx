@@ -65,7 +65,7 @@ export default function RecoveryCode() {
         ) : (
           <>
             <Text style={styles.body}>
-              Non ti abbiamo chiesto email o password: puoi entrare solo da questo dispositivo. Con un codice ritrovi il racconto e la
+              Per entrare non usiamo email e password: adesso puoi farlo solo da questo dispositivo. Con un codice ritrovi il racconto e la
               chat anche da un altro telefono.
             </Text>
             {createdAt ? (

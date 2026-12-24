@@ -80,7 +80,7 @@ export default function PsyRegister() {
         <Text style={styles.kicker}>AREA PSICOLOGI</Text>
         <Text {...h1} style={styles.title}>Crea il tuo profilo</Text>
         <Text style={styles.body}>
-          Prima di proporti alle persone controlliamo la tua iscrizione all&apos;Albo. Ti servono pochi minuti.
+          Prima di proporti alle persone controlliamo la tua iscrizione all&apos;Albo. Per compilare il profilo bastano pochi minuti.
         </Text>
 
         <Spot missing={missing} id="email">

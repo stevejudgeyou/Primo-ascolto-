@@ -106,7 +106,7 @@ export default function ClinicalConsentScreen() {
           <Text style={styles.small} testID="cc-sts-choice">
             {cc.sts_opposition
               ? "Hai scelto di opporti all'invio delle fatture al Sistema Tessera Sanitaria."
-              : "Non ti sei opposto o opposta all'invio delle fatture al Sistema Tessera Sanitaria."}
+              : "Non hai chiesto di opporti all'invio delle fatture al Sistema Tessera Sanitaria."}
           </Text>
         ) : (
           <>

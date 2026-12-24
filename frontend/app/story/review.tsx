@@ -136,7 +136,7 @@ export default function Review() {
         <Text {...h1} style={styles.title}>{locked ? "Racconto confermato" : "Rileggi il tuo racconto"}</Text>
         <Text style={styles.body}>
           {locked
-            ? "Grazie. Ora prepariamo una sintesi con le tue parole, per scegliere lo psicologo più adatto."
+            ? "Grazie. Ora l'intelligenza artificiale prepara una sintesi: serve a suggerirti i temi, e la leggerà anche lo psicologo che sceglierai."
             : "Puoi correggere le parole sbagliate e togliere le parti che non vuoi condividere. Lo psicologo vedrà solo le parti rimaste."}
         </Text>
 

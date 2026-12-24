@@ -54,7 +54,7 @@ export default function Alias() {
       <TopBar progress={PROGRESS.alias} testID="alias-topbar" />
       <ShortPage contentStyle={styles.content}>
         <Text {...h1} style={styles.title}>Come vuoi che ti chiamiamo?</Text>
-        <Text style={styles.body}>Puoi usare un nome inventato. Lo vedrà solo lo psicologo a cui verrà assegnata la tua richiesta.</Text>
+        <Text style={styles.body}>Puoi usare un nome inventato. Lo vedrà solo lo psicologo che sceglierai.</Text>
         <TextInput
           testID="alias-input"
           aria-label="Come vuoi che ti chiamiamo?"
