@@ -59,4 +59,5 @@ class Person(BaseDocument):
     created_at: str
     consent: Optional[Consent] = None
     recovery: Optional[Recovery] = None
+    story_deleted_at: Optional[str] = None  # l'ultimo racconto cancellato perché nessuno l'ha accettato in tempo (retention.py)
     token_version: int = 0  # cresce quando si rientra con il codice: gli accessi di prima non valgono più
