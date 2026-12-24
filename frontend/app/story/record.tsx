@@ -7,7 +7,7 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from "expo-audio";
-import { router } from "expo-router";
+import { router, usePreventRemove } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
@@ -24,7 +24,9 @@ import { uploadForm } from "@/src/utils/upload";
 
 const RECORD_GROWN_S = 5 * 60; // dopo 5 minuti di racconto l'albero è cresciuto del tutto
 
-type Phase = "checking" | "permission" | "blocked" | "ready" | "recording" | "paused" | "confirm" | "uploading" | "upload-error";
+type Phase = "checking" | "permission" | "blocked" | "ready" | "recording" | "paused" | "confirm" | "leave" | "uploading" | "upload-error" | "sent";
+
+class UploadError extends Error {}
 
 export default function RecordStory() {
   const styles = useStyles();
@@ -36,6 +38,8 @@ export default function RecordStory() {
   const [phase, setPhase] = useState<Phase>("checking");
   const [askedOnce, setAskedOnce] = useState(false);
   const [error, setError] = useState("");
+  const [uploadFailed, setUploadFailed] = useState(false); // audio finito ma non ancora arrivato al server
+  const leaveNow = useRef<(() => void) | null>(null);
   const recorded = useRef<{ uri: string; duration: number } | null>(null);
 
   const elapsedS = Math.min(MAX_STORY_S, (state.durationMillis ?? 0) / 1000);
@@ -69,6 +73,26 @@ export default function RecordStory() {
     if (phase === "recording" && elapsedS >= MAX_STORY_S) stopAndUpload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [elapsedS, phase]);
+
+  // Tornare indietro (freccia, tasto del telefono, browser) farebbe perdere l'audio: prima chiediamo.
+  // Durante l'invio si aspetta e basta: dura poco e lo stato è già scritto nella pagina.
+  const unsaved =
+    phase === "uploading" ||
+    phase === "leave" ||
+    (phase === "upload-error" && uploadFailed) ||
+    ((phase === "recording" || phase === "paused" || phase === "confirm") && elapsedS >= 1);
+  const allowLeaving = usePreventRemove(unsaved, ({ repeat }) => {
+    if (phase === "uploading") return;
+    if (recorder.isRecording) recorder.pause();
+    leaveNow.current = repeat;
+    setPhase("leave");
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+  });
+
+  function leave() {
+    setPhase("ready");
+    leaveNow.current?.();
+  }
 
   async function askPermission() {
     const p = await requestRecordingPermissionsAsync();
@@ -138,11 +162,16 @@ export default function RecordStory() {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(typeof body.detail === "string" ? body.detail : "Invio non riuscito");
+        throw new UploadError(typeof body.detail === "string" ? body.detail : "Invio non riuscito");
       }
+      setPhase("sent");
+      allowLeaving();
       router.replace("/story/sent");
-    } catch (e: any) {
-      setError(`${e.message}. La registrazione è ancora sul telefono: puoi riprovare.`);
+    } catch (e) {
+      // Senza rete il browser dà un messaggio tecnico in inglese: si mostrano solo le frasi del server
+      const reason = e instanceof UploadError ? e.message : "Non riusciamo a collegarci";
+      setError(`${reason}. La registrazione è ancora qui: puoi riprovare.`);
+      setUploadFailed(true);
       setPhase("upload-error");
     }
   }
@@ -157,7 +186,7 @@ export default function RecordStory() {
             rovescia, il limite dei 15 minuti compare solo negli ultimi 3 */}
         <View style={styles.timerWrap}>
           <SceneTree width={150} lights={false} growth={storyGrowth(elapsedS / RECORD_GROWN_S)} testID="record-tree" />
-          <Text {...h1} style={styles.timerLabel}>{phase === "paused" || phase === "confirm" ? "In pausa" : phase === "recording" ? "Ti ascoltiamo" : "Il tuo racconto"}</Text>
+          <Text {...h1} style={styles.timerLabel}>{phase === "paused" || phase === "confirm" || (phase === "leave" && !uploadFailed) ? "In pausa" : phase === "recording" ? "Ti ascoltiamo" : "Il tuo racconto"}</Text>
           <Text style={styles.timer} testID="record-timer">
             {fmt(elapsedS)}
           </Text>
@@ -206,6 +235,24 @@ export default function RecordStory() {
           </View>
         ) : null}
 
+        {phase === "leave" ? (
+          <View style={styles.confirm} testID="record-leave-panel" role="alert">
+            <Text {...h2} style={styles.confirmTitle}>Vuoi uscire?</Text>
+            <Text style={styles.permText}>
+              Se esci adesso, la registrazione si perde. {uploadFailed ? "Puoi restare e riprovare l'invio." : "Puoi continuare, oppure terminare e tenere quello che hai già raccontato."}
+            </Text>
+            {uploadFailed ? (
+              <PrimaryButton testID="record-leave-retry-button" label="Riprova l'invio" onPress={upload} />
+            ) : (
+              <>
+                <PrimaryButton testID="record-leave-continue-button" label="Continua a raccontare" onPress={resume} />
+                <PrimaryButton testID="record-leave-finish-button" label="Termina il racconto" variant="ghost" onPress={stopAndUpload} />
+              </>
+            )}
+            <PrimaryButton testID="record-leave-button" label="Esci senza salvare" variant="ghost" onPress={leave} />
+          </View>
+        ) : null}
+
         {phase === "uploading" ? (
           <Text style={styles.status} testID="record-uploading">
             Stiamo salvando il racconto, cifrato…
@@ -248,8 +295,8 @@ function RecordButton({
   }, [recording, pulse]);
 
   const ring = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
-  const disabled = phase === "uploading" || phase === "confirm" || phase === "upload-error";
-  const label = recording ? "Pausa" : phase === "paused" ? "Riprendi" : phase === "confirm" ? "In pausa" : "Inizia a registrare";
+  const disabled = !["ready", "recording", "paused"].includes(phase);
+  const label = recording ? "Pausa" : phase === "paused" ? "Riprendi" : phase === "confirm" || phase === "leave" ? "In pausa" : "Inizia a registrare";
   const icon = recording ? "pause" : "mic";
 
   return (

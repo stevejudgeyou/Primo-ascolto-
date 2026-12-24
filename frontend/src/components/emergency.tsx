@@ -3,9 +3,10 @@
 // Orari controllati sul web il 22/12/2026: vanno confermati con le associazioni prima del lancio.
 import Feather from "@react-native-vector-icons/feather";
 import { useRef, useState } from "react";
-import { Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { call } from "@/src/call";
 import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { Footer, PrimaryButton } from "@/src/components/ui";
@@ -71,7 +72,7 @@ function Numbers({
             testID={`emergency-call-${n.number.replace(/\s/g, "")}`}
             accessibilityRole="button"
             accessibilityLabel={`Chiama ${n.label}, ${n.number}`}
-            onPress={() => Linking.openURL(`tel:${n.number.replace(/\s/g, "")}`)}
+            onPress={() => call(n.number)}
             style={({ pressed }) => [styles.row, pressed && { opacity: 0.8 }]}
           >
             <Feather name="phone" size={20} color={colors.error} />
