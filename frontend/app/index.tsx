@@ -107,7 +107,10 @@ export default function Welcome() {
       {resume ? (
         <PrimaryButton testID="welcome-resume-button" label="Riprendi da dove eri" onPress={() => router.push(resume)} />
       ) : (
-        <PrimaryButton testID="welcome-start-button" label="Inizia" onPress={() => router.push("/onboarding/age")} />
+        <>
+          <PrimaryButton testID="welcome-start-button" label="Inizia" onPress={() => router.push("/onboarding/age")} />
+          <PrimaryButton testID="welcome-recover-button" label="Hai già un codice? Entra qui" variant="link" onPress={() => router.push("/recovery/enter")} />
+        </>
       )}
       <PrimaryButton testID="welcome-psy-button" label="Sei psicologa o psicologo? Entra qui" variant="link" onPress={() => router.push("/psy/login")} />
     </>
