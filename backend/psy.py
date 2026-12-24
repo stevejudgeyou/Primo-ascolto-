@@ -38,6 +38,7 @@ from mailer import EmailError, send_email
 from push import notify_later, remove_token, save_token, valid_token
 from ratelimit import per_ip
 from retention import delete_psychologist
+from booking import summary as booking_summary
 from story import Session, is_priority, request_status
 
 PSY_TOKEN_DAYS = 7
@@ -448,6 +449,7 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
             "mode": c.mode if c else None,
             "city": c.city if c else None,
             "max_budget_eur": c.max_budget_eur if c else None,
+            "booking": booking_summary(s.booking),
         }
 
     async def with_unread(item: dict, s: Session) -> dict:

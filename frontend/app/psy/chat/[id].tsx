@@ -9,6 +9,7 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { h1 } from "@/src/a11y";
 import { ApiError, api, setPsyToken } from "@/src/api";
 import { Bubbles, CHAT_POLL_MS, ChatMessage, Composer } from "@/src/components/chat";
+import { BookingLink, PsyBooking, psyLine } from "@/src/components/booking";
 import { ClinicalConsent, formatDate, openPdf } from "@/src/components/clinical-consent";
 import { ErrorText, Footer, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -37,6 +38,7 @@ export default function PsyChat() {
   const [error, setError] = useState("");
   // Consenso informato compilato dall'app
   const [cc, setCc] = useState<ClinicalConsent | null>(null);
+  const [booking, setBooking] = useState<PsyBooking | null>(null);
   const [ccBusy, setCcBusy] = useState(false);
   const [ccError, setCcError] = useState("");
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -46,6 +48,7 @@ export default function PsyChat() {
       api<Chat>(`/psy/requests/${id}/chat`, { auth: "psy" })
         .then(async (c) => {
           setChat(c);
+          setBooking(await api<PsyBooking>(`/psy/requests/${id}/booking`, { auth: "psy" }));
           setCc(await api<ClinicalConsent>(`/psy/requests/${id}/clinical-consent`, { auth: "psy" }));
         })
         .catch(async (e: any) => {
@@ -137,6 +140,14 @@ export default function PsyChat() {
         <Pressable testID="psy-chat-story-link" onPress={() => router.push({ pathname: "/psy/request/[id]", params: { id } })}>
           <Text style={styles.link}>Rileggi il racconto e la sintesi</Text>
         </Pressable>
+        {booking ? (
+          <BookingLink
+            testID="psy-chat-booking"
+            text={psyLine(booking)}
+            todo={booking.status === "none" || booking.status === "asked"}
+            onPress={() => router.push({ pathname: "/psy/booking/[id]", params: { id } })}
+          />
+        ) : null}
         {cc && cc.identity_shared ? (
           <View style={styles.ccCard} testID="psy-cc-card">
             <View style={styles.ccHead}>

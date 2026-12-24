@@ -23,6 +23,7 @@ from demo import demo_mode, prepare_env, seed_admin, web_dir
 from matching import seed_demo, seed_demo_enabled
 from models import Consent, Person, Signature, same_name
 from admin import build_router as build_admin_router
+from booking import build_router as build_booking_router, summary as booking_summary
 from chat import build_router as build_chat_router
 from clinical_consent import build_router as build_clinical_consent_router
 from psy import build_router as build_psy_router, psy_auth
@@ -229,7 +230,12 @@ async def get_me(person: Annotated[Person, Depends(current_person)]):
     st = request_status(s.match) if s else None
     opt = await change_option(db, s) if st else None
     data["request"] = (
-        {"status": st, "can_change": st in ("declined", "expired", "ended") or bool(opt and opt["allowed"])} if st else None
+        {
+            "status": st,
+            "can_change": st in ("declined", "expired", "ended") or bool(opt and opt["allowed"]),
+            "booking": booking_summary(s.booking) if st == "accepted" else None,
+        }
+        if st else None
     )
     # Chi apre l'app resta collegato: il token si rinnova a ogni apertura
     data["token"] = person_token(person.id, person.token_version)
@@ -327,6 +333,7 @@ api.include_router(build_story_router(db, current_person))
 api.include_router(build_psy_router(db, JWT_SECRET, JWT_ALG))
 api.include_router(build_admin_router(db, JWT_SECRET, JWT_ALG))
 api.include_router(build_chat_router(db, current_person, psy_auth(db, JWT_SECRET, JWT_ALG)))
+api.include_router(build_booking_router(db, current_person, psy_auth(db, JWT_SECRET, JWT_ALG)))
 api.include_router(build_supervision_router(db, psy_auth(db, JWT_SECRET, JWT_ALG)))
 api.include_router(build_clinical_consent_router(db, current_person, psy_auth(db, JWT_SECRET, JWT_ALG), JWT_SECRET, JWT_ALG))
 app.include_router(api)

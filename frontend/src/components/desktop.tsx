@@ -81,9 +81,9 @@ function Panel({ width, height }: { width: number; height: number }) {
 
 // ---------- la cornice ----------
 const PERSON = /^\/($|onboarding|story|account|recovery)/;
-const PSY_INSIDE = /^\/psy\/(requests|request|chat|profile|studio|supervision)/;
+const PSY_INSIDE = /^\/psy\/(requests|request|chat|booking|profile|studio|supervision)/;
 const MENU = [
-  { href: "/psy/requests", label: "Richieste", on: /^\/psy\/(requests|request|chat)/ },
+  { href: "/psy/requests", label: "Richieste", on: /^\/psy\/(requests|request|chat|booking)/ },
   { href: "/psy/supervision", label: "Supervisione", on: /^\/psy\/supervision/ },
   { href: "/psy/profile", label: "Il mio profilo", on: /^\/psy\/(profile|studio)/ },
 ] as const;

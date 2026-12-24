@@ -9,6 +9,7 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { Bubbles, CHAT_POLL_MS, ChatMessage, Composer } from "@/src/components/chat";
+import { BookingLink, PersonBooking, personLine } from "@/src/components/booking";
 import { ClinicalConsentStatus } from "@/src/components/clinical-consent";
 import { EmergencyScreen } from "@/src/components/emergency";
 import { usePanelTree } from "@/src/components/desktop";
@@ -32,6 +33,7 @@ export default function PersonChat() {
   const [error, setError] = useState("");
   const [ccStatus, setCcStatus] = useState<ClinicalConsentStatus>("none");
   const [change, setChange] = useState<ChangeOption | null>(null);
+  const [booking, setBooking] = useState<PersonBooking | null>(null);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const load = useCallback(async () => {
@@ -43,6 +45,7 @@ export default function PersonChat() {
     setSid(s.id);
     setChat(await api<Chat>(`/sessions/${s.id}/chat`, { auth: true }));
     setChange((await api<{ change: ChangeOption | null }>(`/sessions/${s.id}/match/change`, { auth: true })).change);
+    setBooking(await api<PersonBooking>(`/sessions/${s.id}/booking`, { auth: true }));
     setCcStatus((await api<{ status: ClinicalConsentStatus }>(`/sessions/${s.id}/clinical-consent`, { auth: true })).status);
   }, []);
 
@@ -88,12 +91,16 @@ export default function PersonChat() {
   }
 
   const first = !chat.identity_shared;
+  const bookingText = booking ? personLine(booking) : null;
   const needsIdentity = first && !chat.has_identity;
   return (
     <View style={styles.root} testID="chat-screen">
       <TopBar testID="chat-topbar" />
       <View style={styles.head}>
         <Text {...h1} style={styles.title}>{chat.psychologist_name}</Text>
+        {bookingText ? (
+          <BookingLink testID="chat-booking" text={bookingText} todo={booking?.status === "proposed"} onPress={() => router.push("/story/booking")} />
+        ) : null}
         {ccStatus !== "none" ? (
           <Pressable testID="chat-cc-banner" onPress={() => router.push("/story/clinical-consent")} style={[styles.cc, ccStatus === "to_sign" && styles.ccTodo]}>
             <Feather name="file-text" size={18} color={colors.onSurface} />

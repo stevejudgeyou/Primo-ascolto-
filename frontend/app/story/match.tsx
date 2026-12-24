@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 
 import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
+import { BookingLink, PersonBooking, personLine } from "@/src/components/booking";
 import { NotifyCard } from "@/src/components/notify-card";
 import { RecoveryCard } from "@/src/components/recovery-card";
 import { SessionEmergency } from "@/src/components/emergency";
@@ -31,6 +32,7 @@ export default function MatchScreen() {
 
   const [unread, setUnread] = useState(0);
   const [change, setChange] = useState<ChangeOption | null>(null);
+  const [booking, setBooking] = useState<PersonBooking | null>(null);
   const [changing, setChanging] = useState(false);
   const applySession = useCallback((s: StorySession) => {
     setSession(s);
@@ -38,6 +40,11 @@ export default function MatchScreen() {
       api<{ unread: number }>(`/sessions/${s.id}/chat/unread`, { auth: true })
         .then((d) => setUnread(d.unread))
         .catch(() => {});
+    if (s.match?.status === "accepted")
+      api<PersonBooking>(`/sessions/${s.id}/booking`, { auth: true })
+        .then(setBooking)
+        .catch(() => {});
+    else setBooking(null);
     if (s.match?.status === "accepted" || s.match?.status === "pending")
       api<{ change: ChangeOption | null }>(`/sessions/${s.id}/match/change`, { auth: true })
         .then((d) => setChange(d.change))
@@ -125,6 +132,7 @@ export default function MatchScreen() {
   // Step 9: richiesta in attesa o accettata
   if (chosen && (status === "pending" || status === "accepted")) {
     const pending = status === "pending";
+    const bookingText = booking ? personLine(booking) : null;
     return (
       <View style={styles.root} testID="match-chosen">
         <SessionEmergency session={session} moment="analysis" />
@@ -141,7 +149,7 @@ export default function MatchScreen() {
               <Text style={styles.small}>
                 {pending
                   ? `Abbiamo inviato il tuo racconto riletto, la sintesi e le tue preferenze. Ha tempo fino a ${fmtDate(match.expires_at)} per rispondere.`
-                  : "Ora potete scrivervi in chat per mettervi d'accordo sul primo colloquio."}
+                  : "Qui troverai gli orari per il primo incontro. Intanto potete scrivervi in chat."}
               </Text>
             </View>
           </View>
@@ -184,11 +192,16 @@ export default function MatchScreen() {
               <NotifyCard kind="person" testID="match-notify" />
             </>
           ) : (
+            <>
+            {bookingText ? (
+              <BookingLink testID="match-booking" text={bookingText} todo={booking?.status === "proposed"} onPress={() => router.push("/story/booking")} />
+            ) : null}
             <PrimaryButton
               testID="match-open-chat-button"
               label={unread ? `Apri la chat (${unread === 1 ? "1 nuovo messaggio" : `${unread} nuovi messaggi`})` : "Apri la chat"}
               onPress={() => router.push("/story/chat")}
             />
+            </>
           )}
           <RecoveryCard testID="match-recovery" />
           <Pressable testID="match-refresh-button" onPress={load} style={styles.link}>

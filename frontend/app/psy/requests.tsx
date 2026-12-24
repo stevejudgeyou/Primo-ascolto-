@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { h1, h2 } from "@/src/a11y";
 import { ApiError, api, setPsyToken } from "@/src/api";
 import { useWide } from "@/src/components/desktop";
+import { BookingSummary, psyLine } from "@/src/components/booking";
 import { NotifyCard } from "@/src/components/notify-card";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { ErrorText, TopBar } from "@/src/components/ui";
@@ -24,6 +25,7 @@ export type PsyRequest = {
   mode: string | null;
   city: string | null;
   max_budget_eur: number | null;
+  booking: BookingSummary | null; // il primo incontro, se se n'è già parlato
   unread: number;
   unread_risk: boolean;
 };
@@ -160,6 +162,11 @@ function RequestRow({ r, testID }: { r: PsyRequest; testID: string }) {
           {r.mode === "di persona" ? `Di persona a ${r.city}` : r.mode === "online" ? "Online" : "Online o di persona"}
           {r.max_budget_eur != null ? ` · fino a ${r.max_budget_eur} €` : ""}
         </Text>
+        {r.status === "accepted" ? (
+          <Text style={[own.meta, own.booking]} testID={`${testID}-booking`}>
+            {r.booking ? psyLine(r.booking) : "Primo incontro da fissare"}
+          </Text>
+        ) : null}
         {r.status === "pending" ? <Text style={own.meta}>Rispondi entro {fmtDate(r.expires_at)}</Text> : null}
       </View>
       <Feather name="chevron-right" size={20} color={colors.muted} />
@@ -187,6 +194,7 @@ const useStyles = makeStyles((c) => ({
   rowHead: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
   alias: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
   meta: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
+  booking: { fontWeight: "600", color: c.brandPrimary },
   priority: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: c.error },
   unread: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: c.brandPrimary },
   unreadText: { fontFamily: fonts.text, fontSize: fontSize.sm, fontWeight: "700", color: c.onBrandPrimary },

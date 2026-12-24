@@ -227,11 +227,10 @@ export default function PsyRequestDetail() {
   );
   const actions =
     d.status !== "pending" ? (
-      <PrimaryButton
-        testID="psy-open-chat-button"
-        label="Apri la chat"
-        onPress={() => router.push({ pathname: "/psy/chat/[id]", params: { id: d.id } })}
-      />
+      <>
+        <PrimaryButton testID="psy-open-booking-button" label="Il primo incontro" onPress={() => router.push({ pathname: "/psy/booking/[id]", params: { id: d.id } })} />
+        <PrimaryButton testID="psy-open-chat-button" label="Apri la chat" variant="ghost" onPress={() => router.push({ pathname: "/psy/chat/[id]", params: { id: d.id } })} />
+      </>
     ) : declining ? (
       <>
         <PrimaryButton testID="psy-decline-confirm-button" label="Conferma il rifiuto" loading={busy} onPress={() => respond("decline")} />

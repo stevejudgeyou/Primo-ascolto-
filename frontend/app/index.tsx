@@ -64,7 +64,9 @@ export default function Welcome() {
                 ? "/story"
                 : "/onboarding/done";
         setResume(next);
-        setUpdate(!!me.request?.can_change);
+        const meeting = me.request?.booking;
+        // Anche quando tocca alla persona scegliere un orario, o lo psicologo ha disdetto: qui senza dire di che si tratta
+        setUpdate(!!me.request?.can_change || meeting?.status === "proposed" || (meeting?.status === "cancelled" && meeting.by === "psy"));
         setSent(!!me.request);
         setDeletedAt(me.story_deleted_at);
         setOffline(false);

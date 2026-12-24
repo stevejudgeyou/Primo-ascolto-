@@ -44,6 +44,17 @@ NOTICES = {
         "body": "Hai un messaggio segnato come urgente. Aprilo appena puoi.",
         "url": "/psy/requests",
     },
+    "psy_booking_update": {
+        "title": "AscoltaMente",
+        "body": "Hai un aggiornamento su un incontro. Apri l'app per vederlo.",
+        "url": "/psy/requests",
+    },
+    # La persona ha cancellato il suo account: l'incontro non compare più nell'app
+    "psy_booking_gone": {
+        "title": "AscoltaMente",
+        "body": "Un incontro è stato annullato e non è più in elenco. Apri l'app per vedere quelli rimasti.",
+        "url": "/psy/requests",
+    },
     "person_update": {
         "title": "AscoltaMente",
         "body": "Hai un aggiornamento. Apri l'app per vederlo.",
