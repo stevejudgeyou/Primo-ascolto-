@@ -3,7 +3,7 @@ import time
 
 import requests
 
-from analysis import build_user_message, quote_found, verify
+from analysis import build_user_message, quote_found, response_text, verify
 from conftest import API
 from test_review_risk import text_story
 from test_story_api import new_person
@@ -26,6 +26,30 @@ def raw(**over):
     }
     base.update(over)
     return base
+
+
+class TestResponseText:
+    """Risposte di Mistral: stringa semplice oppure lista con "thinking" + "text" (modelli che ragionano)."""
+
+    def test_plain_string(self):
+        assert response_text(' {"a": 1} ') == '{"a": 1}'
+
+    def test_reasoning_chunks_keep_only_text(self):
+        content = [
+            {"type": "thinking", "thinking": [{"type": "text", "text": "La persona dice... {non JSON}"}]},
+            {"type": "text", "text": '{"sintesi": '},
+            {"type": "text", "text": "[]}"},
+        ]
+        assert response_text(content) == '{"sintesi": []}'
+
+    def test_code_fence_removed(self):
+        assert response_text('```json\n{"a": 1}\n```') == '{"a": 1}'
+
+    def test_unknown_content_rejected(self):
+        import pytest
+
+        with pytest.raises(TypeError):
+            response_text(None)
 
 
 class TestVerify:
