@@ -157,11 +157,29 @@ async def _call_mistral(parts: List[dict]) -> tuple[str, dict]:
         )
     if res.status_code != 200:
         raise AnalysisError(f"Mistral ha risposto {res.status_code}: {res.text[:300]}")
-    content = res.json()["choices"][0]["message"]["content"]
+    body = res.json()
     try:
-        return model, json.loads(content)
-    except json.JSONDecodeError as exc:
+        return body.get("model") or model, json.loads(response_text(body["choices"][0]["message"]["content"]))
+    except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
         raise AnalysisError("La risposta del modello non è JSON valido") from exc
+
+
+def response_text(content: Any) -> str:
+    """Il testo della risposta, senza il "ragionamento" del modello.
+
+    I modelli che ragionano (come Mistral Large 3 oggi) non restituiscono una stringa ma una lista di pezzi:
+    {"type": "thinking", ...} con il ragionamento e {"type": "text", "text": ...} con la risposta vera.
+    Teniamo solo i pezzi di testo. Togliamo anche l'eventuale cornice ```json ... ```.
+    """
+    if isinstance(content, list):
+        content = "".join(c.get("text") or "" for c in content if isinstance(c, dict) and c.get("type") == "text")
+    if not isinstance(content, str):
+        raise TypeError("contenuto della risposta non riconosciuto")
+    text = content.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1] if "\n" in text else ""
+        text = text.rsplit("```", 1)[0]
+    return text.strip()
 
 
 def _fake_output(parts: List[dict]) -> dict:
