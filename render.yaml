@@ -29,7 +29,7 @@ services:
         sync: false # almeno 12 caratteri
       - key: SEED_DEMO_PSYCHOLOGISTS
         value: "true"
-      - key: TRUST_PROXY # Render sta davanti al server: IP vero da X-Forwarded-For
+      - key: TRUST_PROXY # Render sta davanti al server: IP vero dalle intestazioni del proxy (vedi ratelimit.py)
         value: "true"
       - key: RATE_LIMIT_PER_IP
         value: "30"

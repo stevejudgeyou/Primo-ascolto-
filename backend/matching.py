@@ -5,7 +5,11 @@ Punteggio del PRD (decisioni di Stefano):
   modalità: +1 se lo psicologo la offre, -2 se no ("indifferente": nessun effetto)
   di persona nella stessa città: +1
   tariffa entro il budget: +1, sopra: -1 ("non so": nessun effetto)
-Parità: più temi in comune, poi tariffa più bassa, poi preferenza psicologa/psicologo.
+Parità: più temi in comune, poi tariffa più bassa.
+
+Prima del punteggio contano due richieste esplicite della persona: la stessa città (per chi vuole incontri
+di persona) e la preferenza psicologa/psicologo. Di solito viene prima la città; con il tema "violenza subita"
+viene prima la preferenza, perché per chi l'ha subita può decidere se riesce a parlarne o no.
 
 Prudenza: proponiamo solo psicologi attivi, verificati sull'Albo e con almeno un tema in comune.
 Gli psicologi "demo" sono finti e servono solo per provare l'app finché non arriva lo Step 8.
@@ -18,6 +22,8 @@ from pydantic import BaseModel, Field
 from analysis import THEMES
 
 MAX_PROPOSALS = 3
+VIOLENCE = "violenza subita"
+assert VIOLENCE in THEMES
 
 
 class Psychologist(BaseModel):
@@ -85,6 +91,12 @@ def score(choices, p: Psychologist) -> Proposal:
             points -= 1
             reasons.append(f"La tariffa ({p.fee_eur} € a seduta) è sopra il tuo budget.")
 
+    # Nessun punto: la preferenza conta nell'ordine (vedi rank). Se non è rispettata, la persona lo legge.
+    if choices.gender != "indifferente":
+        who = "una psicologa" if p.gender == "donna" else "uno psicologo"
+        wanted = "una psicologa" if choices.gender == "donna" else "uno psicologo"
+        reasons.append(f"È {who}, come preferivi." if p.gender == choices.gender else f"È {who}: avevi indicato {wanted}.")
+
     return Proposal(psychologist_id=p.id, score=points, shared_themes=shared, reasons=reasons)
 
 
@@ -101,7 +113,8 @@ def rank(choices, psychologists: List[Psychologist]) -> List[Proposal]:
         # (deciso da Stefano, 23/12/2026)
         same_city = "di persona" in p.modes and norm_city(p.city) != "" and norm_city(p.city) == norm_city(choices.city)
         far = choices.mode == "di persona" and not same_city
-        return (far, -pr.score, -len(pr.shared_themes), p.fee_eur, gender_miss, p.id)
+        first = (gender_miss, far) if VIOLENCE in choices.themes else (far, gender_miss)
+        return (*first, -pr.score, -len(pr.shared_themes), p.fee_eur, p.id)
 
     return sorted(proposals, key=key)[:MAX_PROPOSALS]
 

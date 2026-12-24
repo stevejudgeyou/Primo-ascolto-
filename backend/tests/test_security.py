@@ -16,7 +16,7 @@ from test_story_api import new_person
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import datacrypt  # noqa: E402
-from ratelimit import WINDOW_S, Limiter  # noqa: E402
+from ratelimit import WINDOW_S, Limiter, client_ip  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -143,6 +143,38 @@ class TestDatacrypt:
         assert datacrypt.unseal("in chiaro") == "in chiaro"
         o = datacrypt.seal_obj({"a": [1, "è"]})
         assert datacrypt.unseal_obj(o) == {"a": [1, "è"]}
+
+
+class TestClientIp:
+    """Chi chiama non può scegliersi l'indirizzo con cui viene contato."""
+
+    @staticmethod
+    def ip(*headers, host="10.0.0.1"):
+        from starlette.requests import Request
+
+        raw = [(k.encode(), v.encode()) for k, v in headers]
+        return client_ip(Request({"type": "http", "headers": raw, "client": (host, 1)}))
+
+    def test_forged_forwarded_for_is_ignored(self, monkeypatch):
+        monkeypatch.setenv("TRUST_PROXY", "true")
+        fake = [("x-forwarded-for", f"1.1.1.{i}, 203.0.113.9") for i in range(3)]
+        assert {self.ip(f) for f in fake} == {"203.0.113.9"}
+        assert self.ip(("x-forwarded-for", "1.1.1.1"), ("x-forwarded-for", "203.0.113.9")) == "203.0.113.9"
+        assert {self.ip(f, ("cf-connecting-ip", "198.51.100.7")) for f in fake} == {"198.51.100.7"}
+
+    def test_bad_values_fall_back(self, monkeypatch):
+        monkeypatch.setenv("TRUST_PROXY", "true")
+        assert self.ip(("cf-connecting-ip", "ciao"), ("x-forwarded-for", "203.0.113.9")) == "203.0.113.9"
+        assert self.ip(("x-forwarded-for", "ciao")) == "10.0.0.1"
+
+    def test_without_proxy_headers_do_not_count(self, monkeypatch):
+        monkeypatch.setenv("TRUST_PROXY", "false")
+        assert self.ip(("x-forwarded-for", "1.1.1.1"), ("cf-connecting-ip", "1.1.1.1")) == "10.0.0.1"
+
+    def test_ipv6_counted_by_network(self, monkeypatch):
+        monkeypatch.setenv("TRUST_PROXY", "true")
+        a, b, c = (self.ip(("cf-connecting-ip", v)) for v in ("2001:db8:1:2::1", "2001:db8:1:2:ffff::9", "2001:db8:1:3::1"))
+        assert a == b != c
 
 
 class TestLimiter:

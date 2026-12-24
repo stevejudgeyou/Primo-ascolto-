@@ -33,6 +33,8 @@ export default function Welcome() {
   // La home si apre sempre (anche con la freccia indietro o scrivendo l'indirizzo):
   // chi ha già iniziato trova "Riprendi da dove eri" invece di "Inizia".
   const [resume, setResume] = useState<Href | null>(null);
+  // Lo psicologo non risponde o non è disponibile: si può scegliere un altro
+  const [update, setUpdate] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -45,14 +47,17 @@ export default function Welcome() {
           const next: Href =
             !me.consent
               ? "/onboarding/consent"
-              : cs?.status === "recorded"
-                ? "/story/sent"
-                : cs
-                  ? cs.mode === "audio"
-                    ? "/story/record"
-                    : "/story/write"
-                  : "/onboarding/done";
+              : me.request
+                ? "/story/match"
+                : cs?.status === "recorded"
+                  ? "/story/sent"
+                  : cs
+                    ? cs.mode === "audio"
+                      ? "/story/record"
+                      : "/story/write"
+                    : "/onboarding/done";
           setResume(next);
+          setUpdate(!!me.request?.can_change);
         } catch {
           await setPersonToken(null);
         }
@@ -93,6 +98,12 @@ export default function Welcome() {
   );
   const buttons = (
     <>
+      {update ? (
+        <View style={styles.update} testID="welcome-update">
+          <Feather name="info" size={20} color={colors.onWarm} />
+          <Text style={styles.updateText}>C&apos;è un aggiornamento sulla tua richiesta.</Text>
+        </View>
+      ) : null}
       {resume ? (
         <PrimaryButton testID="welcome-resume-button" label="Riprendi da dove eri" onPress={() => router.push(resume)} />
       ) : (
@@ -150,6 +161,8 @@ const useStyles = makeStyles((c) => ({
     alignItems: "center",
     justifyContent: "center",
   },
+  update: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, backgroundColor: c.warm },
+  updateText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
   pointIconSmall: { width: 28, height: 28 },
   pointText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 22, color: c.onSurface },
 }));

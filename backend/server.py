@@ -27,7 +27,9 @@ from chat import build_router as build_chat_router
 from clinical_consent import build_router as build_clinical_consent_router
 from psy import build_router as build_psy_router, psy_auth
 from push import remove_token, save_token, valid_token
+from reminders import reminder_loop
 from retention import delete_person, job_enabled, nightly
+from story import Session, change_option, request_status
 from story import build_router as build_story_router
 from supervision import build_router as build_supervision_router
 
@@ -152,9 +154,10 @@ async def lifespan(app: FastAPI):
         await seed_demo(db)  # psicologi finti per provare l'app (Step 7)
     await seed_admin(db)  # solo nella versione di prova online
     # Step 12: controllo della conservazione dei dati, all'avvio e ogni notte
-    job = asyncio.create_task(nightly(db)) if job_enabled() else None
+    # e avviso alla persona quando lo psicologo non risponde
+    jobs = [asyncio.create_task(nightly(db)), asyncio.create_task(reminder_loop(db))] if job_enabled() else []
     yield
-    if job:
+    for job in jobs:
         job.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await job
@@ -199,9 +202,16 @@ async def create_person(data: PersonCreate):
 
 @api.get("/persons/me")
 async def get_me(person: Annotated[Person, Depends(current_person)]):
-    doc = await db.sessions.find_one({"person_id": person.id}, {"status": 1, "mode": 1}, sort=[("created_at", -1)])
+    doc = await db.sessions.find_one({"person_id": person.id}, sort=[("created_at", -1)])
     data = person_public(person)
     data["current_session"] = {"id": str(doc["_id"]), "status": doc["status"], "mode": doc["mode"]} if doc else None
+    # La richiesta allo psicologo: la home ci porta la persona e le dice se può scegliere un altro
+    s = Session.from_mongo(doc) if doc else None
+    st = request_status(s.match) if s else None
+    opt = await change_option(db, s) if st else None
+    data["request"] = (
+        {"status": st, "can_change": st in ("declined", "expired", "ended") or bool(opt and opt["allowed"])} if st else None
+    )
     # Chi apre l'app resta collegato: il token si rinnova a ogni apertura
     data["token"] = person_token(person.id)
     return data

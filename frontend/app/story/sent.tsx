@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
-import { api, setPersonToken } from "@/src/api";
+import { api } from "@/src/api";
 import { SessionEmergency } from "@/src/components/emergency";
 import { AccountLink, DeleteNotice } from "@/src/components/retention";
 import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
@@ -113,15 +113,6 @@ export default function StorySent() {
           label={s?.review?.confirmed_at ? "Vedi il racconto confermato" : "Rileggi il racconto"}
           disabled={parts.length === 0}
           onPress={() => router.push("/story/review")}
-        />
-        <PrimaryButton
-          testID="story-sent-reset-button"
-          label="Ricomincia (solo per prova)"
-          variant="ghost"
-          onPress={async () => {
-            await setPersonToken(null);
-            router.replace("/");
-          }}
         />
       </Footer>
     </View>
