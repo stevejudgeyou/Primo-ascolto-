@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { h1 } from "@/src/a11y";
 import { api, setPsyToken } from "@/src/api";
+import { Problems, Spot, useMissing } from "@/src/components/missing";
 import {
   EMPTY_PROFILE,
   Field,
@@ -13,7 +15,7 @@ import {
   PsyProfile,
   PsyProfileForm,
   profileBody,
-  profileValid,
+  profileProblems,
   useStyles as useFormStyles,
 } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
@@ -38,9 +40,15 @@ export default function PsyRegister() {
   }, []);
 
   const minPw = options?.min_password ?? 10;
-  const valid = profileValid(profile) && /\S+@\S+\.\S+/.test(email.trim()) && password.length >= minPw && privacy;
+  const problems: Problems = [];
+  if (!/\S+@\S+\.\S+/.test(email.trim())) problems.push(["email", "Scrivi un indirizzo email valido."]);
+  if (password.length < minPw) problems.push(["password", `La password deve avere almeno ${minPw} caratteri.`]);
+  problems.push(...profileProblems(profile));
+  if (!privacy) problems.push(["privacy", "Per creare il profilo serve il tuo consenso."]);
+  const missing = useMissing(problems);
 
   async function register() {
+    if (!missing.check()) return;
     setBusy(true);
     setError("");
     try {
@@ -68,56 +76,61 @@ export default function PsyRegister() {
   return (
     <View style={styles.root} testID="psy-register-screen">
       <TopBar testID="psy-register-topbar" />
-      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
+      <KeyboardAwareScrollView {...missing.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
         <Text style={styles.kicker}>AREA PSICOLOGI</Text>
-        <Text style={styles.title}>Crea il tuo profilo</Text>
+        <Text {...h1} style={styles.title}>Crea il tuo profilo</Text>
         <Text style={styles.body}>
           Prima di proporti alle persone controlliamo la tua iscrizione all&apos;Albo. Ti servono pochi minuti.
         </Text>
 
-        <Field label="Email">
-          <TextInput
-            testID="psy-email-input"
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            style={form.input}
-          />
-        </Field>
-        <Field label={`Password (almeno ${minPw} caratteri)`}>
-          <TextInput
-            testID="psy-password-input"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoComplete="new-password"
-            style={form.input}
-          />
-        </Field>
+        <Spot missing={missing} id="email">
+          <Field label="Email">
+            <TextInput
+              testID="psy-email-input"
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              style={form.input}
+            />
+          </Field>
+        </Spot>
+        <Spot missing={missing} id="password">
+          <Field label={`Password (almeno ${minPw} caratteri)`}>
+            <TextInput
+              testID="psy-password-input"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoComplete="new-password"
+              style={form.input}
+            />
+          </Field>
+        </Spot>
+        <PsyProfileForm value={profile} onChange={setProfile} options={options} missing={missing} />
 
-        <PsyProfileForm value={profile} onChange={setProfile} options={options} />
-
-        <Pressable
-          testID="psy-privacy-checkbox"
-          accessibilityRole="checkbox"
-          aria-checked={privacy}
-          onPress={() => setPrivacy((v) => !v)}
-          style={own.check}
-        >
-          <View style={[own.box, privacy && own.boxOn]}>
-            {privacy ? <Feather name="check" size={16} color={colors.onBrandPrimary} /> : null}
-          </View>
-          <Text style={[form.small, { flex: 1, color: colors.onSurface }]}>
-            Acconsento al trattamento dei miei dati professionali per verificare l&apos;iscrizione all&apos;Albo e per essere
-            proposto alle persone che usano AscoltaMente.
-          </Text>
-        </Pressable>
+        <Spot missing={missing} id="privacy">
+          <Pressable
+            testID="psy-privacy-checkbox"
+            accessibilityRole="checkbox"
+            aria-checked={privacy}
+            onPress={() => setPrivacy((v) => !v)}
+            style={own.check}
+          >
+            <View style={[own.box, privacy && own.boxOn]}>
+              {privacy ? <Feather name="check" size={16} color={colors.onBrandPrimary} /> : null}
+            </View>
+            <Text style={[form.small, { flex: 1, color: colors.onSurface }]}>
+              Acconsento al trattamento dei miei dati professionali per verificare l&apos;iscrizione all&apos;Albo e per essere
+              proposto alle persone che usano AscoltaMente.
+            </Text>
+          </Pressable>
+        </Spot>
         <ErrorText testID="psy-register-error" message={error} />
       </KeyboardAwareScrollView>
       <Footer>
-        <PrimaryButton testID="psy-register-button" label="Crea il profilo" disabled={!valid} loading={busy} onPress={register} />
+        <PrimaryButton testID="psy-register-button" label="Crea il profilo" loading={busy} onPress={register} />
       </Footer>
     </View>
   );

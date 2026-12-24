@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 
+import { h1 } from "@/src/a11y";
 import { api, getPsyToken, setPsyToken } from "@/src/api";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useStyles } from "@/src/components/psy-screen-styles";
@@ -44,7 +45,7 @@ export default function PsyLogin() {
       <TopBar testID="psy-login-topbar" />
       <ShortPage contentStyle={styles.content}>
         <Text style={styles.kicker}>AREA PSICOLOGI</Text>
-        <Text style={styles.title}>Entra nel tuo profilo</Text>
+        <Text {...h1} style={styles.title}>Entra nel tuo profilo</Text>
         <Field label="Email">
           <TextInput
             testID="psy-login-email-input"

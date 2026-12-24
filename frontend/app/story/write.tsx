@@ -9,6 +9,7 @@ import { ActivityIndicator, AppState, Pressable, Text, TextInput, View } from "r
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef, KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { h1, h2 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { EmergencyScreen } from "@/src/components/emergency";
 import { PromptTicker } from "@/src/components/prompt-ticker";
@@ -154,7 +155,7 @@ export default function WriteStory() {
       <View style={styles.header}>
         <SceneTree width={112} lights={false} growth={storyGrowth(parts.length / GROWN_AT)} testID={`write-tree-${Math.min(parts.length, GROWN_AT)}`} />
         <View style={styles.headerText}>
-          <Text style={styles.headerTitle}>Il tuo racconto</Text>
+          <Text {...h1} style={styles.headerTitle}>Il tuo racconto</Text>
           <Text style={styles.headerSub} testID="write-time-note">
             {timeUp
               ? "Hai usato tutto il tempo: invia l'ultima parte o premi Ho finito."
@@ -179,7 +180,7 @@ export default function WriteStory() {
         <ErrorText testID="write-error" message={error} />
         {confirm ? (
           <View style={styles.confirm} testID="write-confirm-panel">
-            <Text style={styles.confirmTitle}>Vuoi terminare il racconto?</Text>
+            <Text {...h2} style={styles.confirmTitle}>Vuoi terminare il racconto?</Text>
             <Text style={styles.hint}>Dopo l&apos;invio non potrai aggiungere altre parti. Nel prossimo passo potrai rileggere il testo.</Text>
             <PrimaryButton testID="write-confirm-send-button" label="Termina e invia" loading={finishing} onPress={finish} />
             <PrimaryButton testID="write-confirm-continue-button" label="Continua a scrivere" variant="ghost" onPress={() => setConfirm(false)} />

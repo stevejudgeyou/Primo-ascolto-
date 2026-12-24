@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { Footer, PrimaryButton } from "@/src/components/ui";
 import { StorySession } from "@/src/story";
@@ -23,6 +24,9 @@ export const SAFETY_QUESTION =
   "In questo periodo ti capita di pensare di farti del male o di non voler più vivere, oppure hai paura di qualcuno?";
 export const SAFETY_ANSWERS = { no: "No", yes: "Sì", skip: "Preferisco non rispondere" } as const;
 
+// Il nome della finestra per il lettore di schermo (solo nel browser)
+const NUMBERS_NAME = "Numeri di aiuto";
+
 type EmergencyProps = {
   onContinue: () => void;
   onStop?: () => void;
@@ -34,7 +38,7 @@ type EmergencyProps = {
 
 export function EmergencyScreen({ visible, ...props }: EmergencyProps & { visible: boolean }) {
   return (
-    <Modal visible={visible} animationType="fade" onRequestClose={props.onContinue}>
+    <Modal visible={visible} animationType="fade" {...{ "aria-label": NUMBERS_NAME }} onRequestClose={props.onContinue}>
       <Numbers {...props} />
     </Modal>
   );
@@ -57,7 +61,7 @@ function Numbers({
         <View style={styles.icon}>
           <Feather name="heart" size={26} color={colors.onError} />
         </View>
-        <Text style={styles.title}>Qualcuno può aiutarti, adesso.</Text>
+        <Text {...h1} style={styles.title}>Qualcuno può aiutarti, adesso.</Text>
         <Text style={styles.body}>{intro} Se ti senti in pericolo, chiama subito il 112 o uno di questi numeri.</Text>
         {/* Prima dei numeri: sui telefoni piccoli in fondo non si vedrebbe */}
         <Text style={styles.note}>{note}</Text>
@@ -99,7 +103,7 @@ function Question({ onAnswer }: { onAnswer: (a: Answer) => void }) {
             che sembrerebbe già scelto e partirebbe premendo Invio */}
         <View tabIndex={-1} style={{ gap: spacing.md, outlineStyle: "solid", outlineWidth: 0 }} testID="safety-question-text">
           <Text style={styles.body}>È una domanda che facciamo a tutti.</Text>
-          <Text style={styles.title}>{SAFETY_QUESTION}</Text>
+          <Text {...h1} style={styles.title}>{SAFETY_QUESTION}</Text>
         </View>
         <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
           {(["no", "yes", "skip"] as const).map((a) => (
@@ -152,7 +156,7 @@ export function SessionEmergency({ session, moment }: { session: StorySession | 
   }
 
   return (
-    <Modal visible={numbers || question} animationType="fade" onRequestClose={numbers ? close : () => {}}>
+    <Modal visible={numbers || question} animationType="fade" {...{ "aria-label": numbers ? NUMBERS_NAME : "Una domanda per te" }} onRequestClose={numbers ? close : () => {}}>
       {numbers ? (
         <Numbers
           onContinue={close}

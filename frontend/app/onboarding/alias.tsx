@@ -1,3 +1,4 @@
+import { h1 } from "@/src/a11y";
 import { HeadScene } from "@/src/components/head-scene";
 import { JOURNEY } from "@/src/components/tree";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
@@ -52,7 +53,7 @@ export default function Alias() {
     <View style={styles.root} testID="alias-screen">
       <TopBar progress={PROGRESS.alias} testID="alias-topbar" />
       <ShortPage contentStyle={styles.content}>
-        <Text style={styles.title}>Come vuoi che ti chiamiamo?</Text>
+        <Text {...h1} style={styles.title}>Come vuoi che ti chiamiamo?</Text>
         <Text style={styles.body}>Puoi usare un nome inventato. Lo vedrà solo lo psicologo a cui verrà assegnata la tua richiesta.</Text>
         <TextInput
           testID="alias-input"

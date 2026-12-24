@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { h1 } from "@/src/a11y";
 import { ApiError, api, setPsyToken } from "@/src/api";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
@@ -103,7 +104,7 @@ export default function PsyStudio() {
       <TopBar testID="psy-studio-topbar" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
         <Text style={styles.kicker}>AREA PSICOLOGI</Text>
-        <Text style={styles.title}>Dati per il consenso informato</Text>
+        <Text {...h1} style={styles.title}>Dati per il consenso informato</Text>
         <Text style={styles.body}>
           Li inserisci una volta sola. L&apos;app li usa, insieme ai dati della persona, per compilare il consenso informato e
           l&apos;informativa privacy: la persona deve solo leggere e firmare.

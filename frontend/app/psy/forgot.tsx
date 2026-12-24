@@ -3,6 +3,7 @@ import Feather from "@react-native-vector-icons/feather";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 
+import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useStyles } from "@/src/components/psy-screen-styles";
@@ -37,7 +38,7 @@ export default function PsyForgot() {
       <TopBar testID="psy-forgot-topbar" />
       <ShortPage contentStyle={styles.content}>
         <Text style={styles.kicker}>AREA PSICOLOGI</Text>
-        <Text style={styles.title}>Password dimenticata</Text>
+        <Text {...h1} style={styles.title}>Password dimenticata</Text>
         {sent ? (
           <View
             testID="psy-forgot-sent"

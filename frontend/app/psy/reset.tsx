@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 
+import { h1 } from "@/src/a11y";
 import { api, setPsyToken } from "@/src/api";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useStyles } from "@/src/components/psy-screen-styles";
@@ -41,7 +42,7 @@ export default function PsyReset() {
       <TopBar testID="psy-reset-topbar" />
       <ShortPage contentStyle={styles.content}>
         <Text style={styles.kicker}>AREA PSICOLOGI</Text>
-        <Text style={styles.title}>{done ? "Password cambiata" : "Scegli una nuova password"}</Text>
+        <Text {...h1} style={styles.title}>{done ? "Password cambiata" : "Scegli una nuova password"}</Text>
         {!token ? (
           <ErrorText testID="psy-reset-no-token" message="Il link non è completo. Aprilo di nuovo dall'email o chiedine uno nuovo." />
         ) : done ? (

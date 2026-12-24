@@ -6,6 +6,7 @@ import { ActivityIndicator, LogBox, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
+import { useBrowserAccessibility } from "@/src/a11y";
 import { DemoBanner } from "@/src/components/demo-banner";
 import { DesktopFrame } from "@/src/components/desktop";
 import { ErrorBoundary } from "@/src/components/error-boundary";
@@ -17,6 +18,7 @@ LogBox.ignoreAllLogs(true);
 
 export default function RootLayout() {
   const { colors } = useTheme();
+  useBrowserAccessibility();
   const [loaded] = useFonts({
     Lora: require("../assets/fonts/Lora.ttf"),
     "Lora-Italic": require("../assets/fonts/Lora-Italic.ttf"),

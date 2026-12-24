@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { Chips, Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
@@ -68,7 +69,7 @@ export default function AskSupervision() {
       <TopBar testID="sup-ask-topbar" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
         <Text style={styles.kicker}>RICHIESTA DI SUPERVISIONE</Text>
-        <Text style={styles.title}>{sup.name}</Text>
+        <Text {...h1} style={styles.title}>{sup.name}</Text>
         <View style={own.card}>
           <Text style={own.strong}>{sup.approach}</Text>
           <Text style={own.meta}>{sup.themes.join(", ")}</Text>

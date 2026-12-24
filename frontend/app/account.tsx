@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
+import { h1, h2 } from "@/src/a11y";
 import { api, setPersonToken } from "@/src/api";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { StorySession, fmtDay } from "@/src/story";
@@ -42,7 +43,7 @@ export default function AccountScreen() {
     <View style={styles.root} testID="account-screen">
       <TopBar testID="account-topbar" />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>Il mio account</Text>
+        <Text {...h1} style={styles.title}>Il mio account</Text>
 
         <Pressable testID="account-identity-link" onPress={() => router.push("/story/identity")} style={styles.row} accessibilityRole="link">
           <Feather name="user" size={20} color={colors.onBrandTertiary} />
@@ -63,7 +64,7 @@ export default function AccountScreen() {
         </Pressable>
 
         <View style={styles.box} testID="account-retention">
-          <Text style={styles.rowTitle}>Cosa conserviamo e per quanto</Text>
+          <Text {...h2} style={styles.rowTitle}>Cosa conserviamo e per quanto</Text>
           <Text style={styles.small}>
             • La registrazione audio la cancelliamo appena confermi il testo.
             {audio?.deleted_at ? ` La tua è stata cancellata il ${fmtDay(audio.deleted_at)}.` : ""}
@@ -76,7 +77,7 @@ export default function AccountScreen() {
         </View>
 
         <View style={styles.danger} testID="account-delete-box">
-          <Text style={styles.rowTitle}>Cancella il mio account</Text>
+          <Text {...h2} style={styles.rowTitle}>Cancella il mio account</Text>
           <Text style={styles.small}>
             Cancelliamo subito e per sempre il racconto, l&apos;analisi, la chat e i tuoi dati personali. Non si può annullare.
             Lo psicologo che hai scelto non vedrà più la tua richiesta né la chat.

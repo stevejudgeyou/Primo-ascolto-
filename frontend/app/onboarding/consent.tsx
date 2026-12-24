@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 
+import { h1, h2 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { isSigned, NO_SIGNATURE, SignatureField } from "@/src/components/signature-field";
 import { SignatureValue } from "@/src/components/signature-pad";
@@ -80,7 +81,7 @@ export default function ConsentScreen() {
       ) : (
         <>
           <ScrollView contentContainerStyle={styles.content} scrollEnabled={!drawing}>
-            <Text style={styles.title}>{title}</Text>
+            <Text {...h1} style={styles.title}>{title}</Text>
             <Text style={styles.version} testID="consent-version">
               Versione del testo {doc.version}
             </Text>
@@ -89,7 +90,7 @@ export default function ConsentScreen() {
                 const [head, ...rest] = p.split("\n");
                 return rest.length ? (
                   <View key={i} style={{ gap: spacing.xs }}>
-                    <Text style={styles.paraHead}>{head}</Text>
+                    <Text {...h2} style={styles.paraHead}>{head}</Text>
                     <Text style={styles.para}>{rest.join("\n")}</Text>
                   </View>
                 ) : (

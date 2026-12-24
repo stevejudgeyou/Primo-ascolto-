@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
+import { h1, h2 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { SessionEmergency } from "@/src/components/emergency";
 import { AccountLink, DeleteNotice } from "@/src/components/retention";
@@ -63,7 +64,7 @@ export default function StorySent() {
           <View style={styles.icon}>
             <Feather name="check" size={28} color={colors.onBrandTertiary} />
           </View>
-          <Text style={styles.title}>Il tuo racconto è stato salvato.</Text>
+          <Text {...h1} style={styles.title}>Il tuo racconto è stato salvato.</Text>
           {s ? (
             <View style={styles.card} testID="story-sent-summary">
               <Text style={styles.cardLabel}>
@@ -93,7 +94,7 @@ export default function StorySent() {
 
         {parts.length > 0 ? (
           <View style={{ gap: spacing.sm }} testID="story-transcript">
-            <Text style={styles.sectionTitle}>Il tuo racconto, in parti</Text>
+            <Text {...h2} style={styles.sectionTitle}>Il tuo racconto, in parti</Text>
             <Text style={styles.small}>Con &quot;Rileggi&quot; puoi correggere parole e togliere le parti che non vuoi condividere.</Text>
             {parts.map((p) => (
               <View key={p.idx} style={styles.part} testID={`story-transcript-part-${p.idx}`}>

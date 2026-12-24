@@ -5,6 +5,7 @@ import { reloadAppAsync } from "expo";
 import { Component, type ErrorInfo, type PropsWithChildren, useState } from "react";
 import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 
+import { h1 } from "@/src/a11y";
 import { makeStyles } from "@/src/theme";
 
 type ErrorBoundaryState = { error: Error | null };
@@ -47,7 +48,7 @@ function ErrorFallback({ error, resetError }: { error: Error; resetError: () => 
   return (
     <View style={styles.container} testID="error-fallback">
       <View style={styles.content}>
-        <Text style={styles.title}>Qualcosa non ha funzionato</Text>
+        <Text {...h1} style={styles.title}>Qualcosa non ha funzionato</Text>
         <Text style={styles.message}>Ricarica l&apos;app per continuare.</Text>
         {__DEV__ ? <Text style={styles.devMessage}>{error.message}</Text> : null}
         <Pressable

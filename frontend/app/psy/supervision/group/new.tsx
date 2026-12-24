@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { Chips, Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
@@ -81,7 +82,7 @@ export default function NewGroup() {
       <TopBar testID="sup-group-new-topbar" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
         <Text style={styles.kicker}>SUPERVISIONE DI GRUPPO</Text>
-        <Text style={styles.title}>Conduci un gruppo</Text>
+        <Text {...h1} style={styles.title}>Conduci un gruppo</Text>
         <Field label="Titolo">
           <TextInput testID="sup-group-title-input" value={title} onChangeText={setTitle} maxLength={120} style={form.input} />
         </Field>

@@ -3,6 +3,8 @@ import Feather from "@react-native-vector-icons/feather";
 import { cloneElement, isValidElement, ReactNode } from "react";
 import { Pressable, Text, TextInput, TextInputProps, View } from "react-native";
 
+import { h2 } from "@/src/a11y";
+import { Missing, Problems, Spot } from "@/src/components/missing";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export type PsyMode = "online" | "di persona";
@@ -32,21 +34,19 @@ export const EMPTY_PROFILE: PsyProfile = {
 };
 const MAX_THEMES = 10;
 
-export function profileValid(p: PsyProfile): boolean {
+/** Che cosa manca nel profilo, nell'ordine della pagina (vedi missing.tsx). */
+export function profileProblems(p: PsyProfile): Problems {
+  const out: Problems = [];
   const fee = Number(p.fee);
-  return (
-    p.name.trim().length >= 2 &&
-    p.gender !== null &&
-    p.albo_number.trim().length > 0 &&
-    p.albo_region !== null &&
-    p.themes.length > 0 &&
-    p.modes.length > 0 &&
-    (!p.modes.includes("di persona") || p.city.trim().length > 0) &&
-    p.fee.trim() !== "" &&
-    Number.isInteger(fee) &&
-    fee >= 0 &&
-    fee <= 1000
-  );
+  if (p.name.trim().length < 2) out.push(["name", "Scrivi il tuo nome e cognome."]);
+  if (!p.gender) out.push(["gender", "Scegli una delle due voci."]);
+  if (!p.albo_number.trim()) out.push(["albo_number", "Scrivi il numero di iscrizione."]);
+  if (!p.albo_region) out.push(["albo_region", "Scegli il tuo Ordine regionale."]);
+  if (!p.themes.length) out.push(["themes", "Scegli almeno un tema."]);
+  if (!p.modes.length) out.push(["modes", "Scegli come lavori."]);
+  if (p.modes.includes("di persona") && !p.city.trim()) out.push(["city", "Scrivi la città in cui ricevi."]);
+  if (!p.fee.trim() || !Number.isInteger(fee) || fee < 0 || fee > 1000) out.push(["fee", "Scrivi la tariffa, da 0 a 1000 euro."]);
+  return out;
 }
 
 export function profileBody(p: PsyProfile) {
@@ -81,10 +81,12 @@ export function PsyProfileForm({
   value,
   onChange,
   options,
+  missing,
 }: {
   value: PsyProfile;
   onChange: (p: PsyProfile) => void;
   options: PsyOptions;
+  missing: Missing;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -94,73 +96,86 @@ export function PsyProfileForm({
 
   return (
     <View style={{ gap: spacing.md }}>
-      <Text style={styles.section}>Chi sei</Text>
-      <Field label="Nome e cognome, come vuoi che appaia">
-        <TextInput
-          testID="psy-name-input"
-          value={value.name}
-          onChangeText={(name) => set({ name })}
-          placeholder="Es. Dott.ssa Maria Rossi"
-          placeholderTextColor={colors.muted}
-          maxLength={80}
-          style={styles.input}
+      <Text {...h2} style={styles.section}>Chi sei</Text>
+      <Spot missing={missing} id="name">
+        <Field label="Nome e cognome, come vuoi che appaia">
+          <TextInput
+            testID="psy-name-input"
+            value={value.name}
+            onChangeText={(name) => set({ name })}
+            placeholder="Es. Dott.ssa Maria Rossi"
+            placeholderTextColor={colors.muted}
+            maxLength={80}
+            style={styles.input}
+          />
+        </Field>
+      </Spot>
+      <Spot missing={missing} id="gender">
+        <Chips
+          testID="psy-gender"
+          label="Psicologa o psicologo"
+          items={[
+            { value: "donna", label: "Psicologa" },
+            { value: "uomo", label: "Psicologo" },
+          ]}
+          isOn={(v) => value.gender === v}
+          onPress={(v) => set({ gender: v as "donna" | "uomo" })}
         />
-      </Field>
-      <Chips
-        testID="psy-gender"
-        label="Psicologa o psicologo"
-        items={[
-          { value: "donna", label: "Psicologa" },
-          { value: "uomo", label: "Psicologo" },
-        ]}
-        isOn={(v) => value.gender === v}
-        onPress={(v) => set({ gender: v as "donna" | "uomo" })}
-      />
+      </Spot>
 
-      <Text style={styles.section}>Iscrizione all&apos;Albo</Text>
+      <Text {...h2} style={styles.section}>Iscrizione all&apos;Albo</Text>
       <Text style={styles.small}>La controlliamo a mano prima di proporti alle persone.</Text>
-      <Field label="Numero di iscrizione">
-        <TextInput
-          testID="psy-albo-number-input"
-          value={value.albo_number}
-          onChangeText={(albo_number) => set({ albo_number })}
-          placeholderTextColor={colors.muted}
-          autoCapitalize="characters"
-          maxLength={20}
-          style={styles.input}
-        />
-      </Field>
+      <Spot missing={missing} id="albo_number">
+        <Field label="Numero di iscrizione">
+          <TextInput
+            testID="psy-albo-number-input"
+            value={value.albo_number}
+            onChangeText={(albo_number) => set({ albo_number })}
+            placeholderTextColor={colors.muted}
+            autoCapitalize="characters"
+            maxLength={20}
+            style={styles.input}
+          />
+        </Field>
+      </Spot>
       <Text style={styles.label}>Ordine regionale</Text>
-      <Chips
-        testID="psy-region"
-        label="Ordine regionale"
-        items={options.regions.map((r) => ({ value: r, label: r }))}
-        isOn={(v) => value.albo_region === v}
-        onPress={(v) => set({ albo_region: v })}
-      />
+      <Spot missing={missing} id="albo_region" above>
+        <Chips
+          testID="psy-region"
+          label="Ordine regionale"
+          items={options.regions.map((r) => ({ value: r, label: r }))}
+          isOn={(v) => value.albo_region === v}
+          onPress={(v) => set({ albo_region: v })}
+        />
+      </Spot>
 
-      <Text style={styles.section}>Di cosa ti occupi</Text>
+      <Text {...h2} style={styles.section}>Di cosa ti occupi</Text>
       <Text style={styles.small}>Fino a {MAX_THEMES} temi. Servono per proporti alle persone giuste.</Text>
-      <Chips
-        testID="psy-theme"
-        label="Di cosa ti occupi"
-        items={options.themes.map((t) => ({ value: t, label: t }))}
-        isOn={(v) => value.themes.includes(v)}
-        onPress={(v) => set({ themes: toggle(value.themes, v, MAX_THEMES) })}
-      />
+      <Spot missing={missing} id="themes" above>
+        <Chips
+          testID="psy-theme"
+          label="Di cosa ti occupi"
+          items={options.themes.map((t) => ({ value: t, label: t }))}
+          isOn={(v) => value.themes.includes(v)}
+          onPress={(v) => set({ themes: toggle(value.themes, v, MAX_THEMES) })}
+        />
+      </Spot>
 
-      <Text style={styles.section}>Come lavori</Text>
-      <Chips
-        testID="psy-mode"
-        label="Come lavori"
-        items={[
-          { value: "online", label: "Online" },
-          { value: "di persona", label: "Di persona" },
-        ]}
-        isOn={(v) => value.modes.includes(v as PsyMode)}
-        onPress={(v) => set({ modes: toggle(value.modes, v as PsyMode) })}
-      />
+      <Text {...h2} style={styles.section}>Come lavori</Text>
+      <Spot missing={missing} id="modes">
+        <Chips
+          testID="psy-mode"
+          label="Come lavori"
+          items={[
+            { value: "online", label: "Online" },
+            { value: "di persona", label: "Di persona" },
+          ]}
+          isOn={(v) => value.modes.includes(v as PsyMode)}
+          onPress={(v) => set({ modes: toggle(value.modes, v as PsyMode) })}
+        />
+      </Spot>
       {value.modes.includes("di persona") ? (
+      <Spot missing={missing} id="city">
         <Field label="Città in cui ricevi">
           <TextInput
             testID="psy-city-input"
@@ -172,17 +187,20 @@ export function PsyProfileForm({
             style={styles.input}
           />
         </Field>
+      </Spot>
       ) : null}
-      <Field label="Tariffa a seduta (€)">
-        <TextInput
-          testID="psy-fee-input"
-          value={value.fee}
-          onChangeText={(v) => set({ fee: v.replace(/[^0-9]/g, "") })}
-          keyboardType="number-pad"
-          maxLength={4}
-          style={styles.input}
-        />
-      </Field>
+      <Spot missing={missing} id="fee">
+        <Field label="Tariffa a seduta (€)">
+          <TextInput
+            testID="psy-fee-input"
+            value={value.fee}
+            onChangeText={(v) => set({ fee: v.replace(/[^0-9]/g, "") })}
+            keyboardType="number-pad"
+            maxLength={4}
+            style={styles.input}
+          />
+        </Field>
+      </Spot>
       <Field label="Due righe su di te (facoltativo)">
         <TextInput
           testID="psy-bio-input"

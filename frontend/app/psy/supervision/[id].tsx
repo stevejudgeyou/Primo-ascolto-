@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
+import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { Bubbles, CHAT_POLL_MS, ChatMessage, Composer } from "@/src/components/chat";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
@@ -91,7 +92,7 @@ export default function SupervisionRequest() {
   const head = (
     <View style={{ gap: spacing.sm }}>
       <Text style={styles.kicker}>{asSupervisor ? "TI CHIEDE UNA SUPERVISIONE" : "HAI CHIESTO UNA SUPERVISIONE"}</Text>
-      <Text style={styles.title}>{req.other_name}</Text>
+      <Text {...h1} style={styles.title}>{req.other_name}</Text>
       <View style={[styles.status, accepted && styles.statusOk]} testID={`sup-req-status-${req.status}`}>
         <Text style={styles.strong}>{STATUS_LABEL[req.status]}</Text>
         {req.status === "pending" ? (

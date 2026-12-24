@@ -5,6 +5,7 @@ import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
+import { h1, h2 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { EmergencyScreen, SessionEmergency } from "@/src/components/emergency";
 import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
@@ -132,7 +133,7 @@ export default function Review() {
       <EmergencyScreen visible={editRisk} onContinue={closeEditRisk} continueLabel="Ho capito, continua" />
       <TopBar progress={locked ? PROGRESS.reviewConfirmed : PROGRESS.review} testID="review-topbar" />
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>{locked ? "Racconto confermato" : "Rileggi il tuo racconto"}</Text>
+        <Text {...h1} style={styles.title}>{locked ? "Racconto confermato" : "Rileggi il tuo racconto"}</Text>
         <Text style={styles.body}>
           {locked
             ? "Grazie. Ora prepariamo una sintesi con le tue parole, per scegliere lo psicologo più adatto."
@@ -229,7 +230,7 @@ export default function Review() {
         <ErrorText testID="review-error" message={error} />
         {confirm ? (
           <View style={styles.confirm} testID="review-confirm-panel">
-            <Text style={styles.confirmTitle}>Confermi il racconto?</Text>
+            <Text {...h2} style={styles.confirmTitle}>Confermi il racconto?</Text>
             <Text style={styles.small}>
               Restano {kept} {kept === 1 ? "parte" : "parti"}. Dopo la conferma non potrai più modificarlo.
               {audioMode ? " La registrazione audio verrà cancellata: resta solo il testo." : ""}

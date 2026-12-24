@@ -269,6 +269,9 @@ export function Tree({
       }}
       style={{ width, height, overflow: "hidden" }}
       testID={testID}
+      // Decorativo: né il lettore di schermo né il tasto Tab ci si fermano
+      aria-hidden
+      tabIndex={-1}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >

@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppState, Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 
+import { h1, h2 } from "@/src/a11y";
 import { api, API_BASE, getPersonToken } from "@/src/api";
 import { PromptTicker } from "@/src/components/prompt-ticker";
 import { SceneTree } from "@/src/components/desktop";
@@ -156,7 +157,7 @@ export default function RecordStory() {
             rovescia, il limite dei 15 minuti compare solo negli ultimi 3 */}
         <View style={styles.timerWrap}>
           <SceneTree width={150} lights={false} growth={storyGrowth(elapsedS / RECORD_GROWN_S)} testID="record-tree" />
-          <Text style={styles.timerLabel}>{phase === "paused" || phase === "confirm" ? "In pausa" : phase === "recording" ? "Ti ascoltiamo" : "Il tuo racconto"}</Text>
+          <Text {...h1} style={styles.timerLabel}>{phase === "paused" || phase === "confirm" ? "In pausa" : phase === "recording" ? "Ti ascoltiamo" : "Il tuo racconto"}</Text>
           <Text style={styles.timer} testID="record-timer">
             {fmt(elapsedS)}
           </Text>
@@ -168,7 +169,7 @@ export default function RecordStory() {
         {phase === "checking" ? null : phase === "permission" || phase === "blocked" ? (
           <View style={styles.permCard} testID="record-permission-card">
             <Feather name="mic" size={22} color={colors.brandPrimary} />
-            <Text style={styles.permTitle}>Serve il microfono</Text>
+            <Text {...h2} style={styles.permTitle}>Serve il microfono</Text>
             <Text style={styles.permText}>
               {phase === "blocked"
                 ? "L'accesso al microfono è stato negato. Puoi attivarlo nelle impostazioni del telefono, oppure scrivere il tuo racconto."
@@ -198,7 +199,7 @@ export default function RecordStory() {
 
         {phase === "confirm" ? (
           <View style={styles.confirm} testID="record-confirm-panel">
-            <Text style={styles.confirmTitle}>Vuoi terminare il racconto?</Text>
+            <Text {...h2} style={styles.confirmTitle}>Vuoi terminare il racconto?</Text>
             <Text style={styles.permText}>Dopo l&apos;invio non potrai aggiungere altro audio. Nel prossimo passo potrai rileggere il testo.</Text>
             <PrimaryButton testID="record-confirm-send-button" label="Termina e invia" onPress={stopAndUpload} />
             <PrimaryButton testID="record-confirm-continue-button" label="Continua a raccontare" variant="ghost" onPress={resume} />

@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 
+import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fmtDay } from "@/src/story";
@@ -50,7 +51,7 @@ export default function RecoveryCode() {
     <View style={styles.root} testID="recovery-screen">
       <TopBar testID="recovery-topbar" />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>{code ? "Conserva questo codice" : "Codice per cambiare telefono"}</Text>
+        <Text {...h1} style={styles.title}>{code ? "Conserva questo codice" : "Codice per cambiare telefono"}</Text>
         {code ? (
           <>
             <View style={styles.codeBox} aria-live="polite">
