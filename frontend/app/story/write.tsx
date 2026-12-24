@@ -181,8 +181,8 @@ export default function WriteStory() {
         {confirm ? (
           <View style={styles.confirm} testID="write-confirm-panel">
             <Text {...h2} style={styles.confirmTitle}>Vuoi terminare il racconto?</Text>
-            <Text style={styles.hint}>Dopo l&apos;invio non potrai aggiungere altre parti. Nel prossimo passo potrai rileggere il testo.</Text>
-            <PrimaryButton testID="write-confirm-send-button" label="Termina e invia" loading={finishing} onPress={finish} />
+            <Text style={styles.hint}>Poi non potrai aggiungere altre parti, ma potrai rileggere e togliere quello che vuoi. Nessuno psicologo lo legge finché non lo scegli tu.</Text>
+            <PrimaryButton testID="write-confirm-send-button" label="Termina il racconto" loading={finishing} onPress={finish} />
             <PrimaryButton testID="write-confirm-continue-button" label="Continua a scrivere" variant="ghost" onPress={() => setConfirm(false)} />
           </View>
         ) : null}

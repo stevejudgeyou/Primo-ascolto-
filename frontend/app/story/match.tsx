@@ -140,7 +140,7 @@ export default function MatchScreen() {
               <Text style={styles.stateTitle}>{pending ? "Richiesta inviata" : "Richiesta accettata"}</Text>
               <Text style={styles.small}>
                 {pending
-                  ? `Abbiamo inviato il tuo racconto riletto e le tue preferenze. Ha tempo fino a ${fmtDate(match.expires_at)} per rispondere.`
+                  ? `Abbiamo inviato il tuo racconto riletto, la sintesi e le tue preferenze. Ha tempo fino a ${fmtDate(match.expires_at)} per rispondere.`
                   : "Ora potete scrivervi in chat per mettervi d'accordo sul primo colloquio."}
               </Text>
             </View>
@@ -284,7 +284,7 @@ export default function MatchScreen() {
         {confirming ? (
           <View style={{ gap: spacing.sm }} testID="match-confirm-box">
             <Text style={styles.small}>
-              Confermi {selectedName}? Gli invieremo {session.mode === "audio" ? "la trascrizione riletta del tuo audio" : "il tuo racconto riletto"} e le tue preferenze. Avrà 48 ore per rispondere.
+              Confermi {selectedName}? Riceverà {session.mode === "audio" ? "la trascrizione riletta del tuo audio" : "il tuo racconto riletto"}, la sintesi fatta dall&apos;intelligenza artificiale e le tue preferenze. Per la tua sicurezza vedrà anche la tua risposta alla nostra domanda e se ti abbiamo mostrato i numeri di aiuto. Avrà 48 ore per rispondere.
             </Text>
             <PrimaryButton testID="match-confirm-choose-button" label="Sì, confermo" loading={busy} onPress={choose} />
             <PrimaryButton testID="match-cancel-choose-button" label="Torna indietro" variant="ghost" onPress={() => setConfirming(false)} />

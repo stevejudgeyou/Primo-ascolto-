@@ -73,6 +73,7 @@ export default function AccountScreen() {
             • Se nessuno psicologo accetta entro 30 giorni, cancelliamo racconto, analisi e account.
             {session?.delete_at ? ` Per te: il ${fmtDay(session.delete_at)}.` : ""}
           </Text>
+          <Text style={styles.small}>• Se uno psicologo accetta, racconto e chat restano finché non cancelli il tuo account.</Text>
           <Text style={styles.small}>• I tuoi dati personali sono cifrati e li vede solo lo psicologo a cui li condividi.</Text>
         </View>
 
@@ -80,7 +81,8 @@ export default function AccountScreen() {
           <Text {...h2} style={styles.rowTitle}>Cancella il mio account</Text>
           <Text style={styles.small}>
             Cancelliamo subito e per sempre il racconto, l&apos;analisi, la chat e i tuoi dati personali. Non si può annullare.
-            Lo psicologo che hai scelto non vedrà più la tua richiesta né la chat.
+            Lo psicologo che hai scelto non vedrà più la tua richiesta né la chat. Se hai firmato il suo consenso informato, può averne già
+            scaricato una copia: quella non possiamo cancellarla noi.
           </Text>
           {confirming ? (
             <View style={{ gap: spacing.sm }}>

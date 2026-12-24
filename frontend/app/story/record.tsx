@@ -200,15 +200,15 @@ export default function RecordStory() {
         {phase === "confirm" ? (
           <View style={styles.confirm} testID="record-confirm-panel">
             <Text {...h2} style={styles.confirmTitle}>Vuoi terminare il racconto?</Text>
-            <Text style={styles.permText}>Dopo l&apos;invio non potrai aggiungere altro audio. Nel prossimo passo potrai rileggere il testo.</Text>
-            <PrimaryButton testID="record-confirm-send-button" label="Termina e invia" onPress={stopAndUpload} />
+            <Text style={styles.permText}>Poi non potrai aggiungere altro audio, ma potrai rileggere il testo e togliere quello che vuoi. Nessuno psicologo lo legge finché non lo scegli tu.</Text>
+            <PrimaryButton testID="record-confirm-send-button" label="Termina il racconto" onPress={stopAndUpload} />
             <PrimaryButton testID="record-confirm-continue-button" label="Continua a raccontare" variant="ghost" onPress={resume} />
           </View>
         ) : null}
 
         {phase === "uploading" ? (
           <Text style={styles.status} testID="record-uploading">
-            Invio cifrato del racconto in corso…
+            Stiamo salvando il racconto, cifrato…
           </Text>
         ) : null}
         <ErrorText testID="record-error" message={error} />

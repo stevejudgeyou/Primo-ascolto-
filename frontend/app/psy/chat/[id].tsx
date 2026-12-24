@@ -153,7 +153,7 @@ export default function PsyChat() {
             ) : null}
             {cc.status === "none" && cc.studio_complete ? (
               <>
-                <Text style={styles.small}>L&apos;app lo compila con i tuoi dati e quelli della persona: lei deve solo firmarlo.</Text>
+                <Text style={styles.small}>L&apos;app lo compila con i tuoi dati e quelli della persona: lei lo legge e, se è d&apos;accordo, lo firma.</Text>
                 <Pressable testID="psy-cc-send" disabled={ccBusy} onPress={() => ccAction("")}>
                   <Text style={styles.ccLink}>{ccBusy ? "Invio..." : "Invia il consenso da firmare"}</Text>
                 </Pressable>
@@ -165,7 +165,7 @@ export default function PsyChat() {
                   Inviato il {formatDate(cc.prepared_at)}. In attesa della firma.
                 </Text>
                 <Pressable testID="psy-cc-resend" disabled={ccBusy} onPress={() => ccAction("")}>
-                  <Text style={styles.ccLink}>Rinvia con i dati dello studio aggiornati</Text>
+                  <Text style={styles.ccLink}>Invia di nuovo con i dati dello studio aggiornati</Text>
                 </Pressable>
               </>
             ) : null}
