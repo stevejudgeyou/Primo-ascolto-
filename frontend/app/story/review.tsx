@@ -23,6 +23,7 @@ export default function Review() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [tried, setTried] = useState(false); // ha toccato "Confermo" quando non si poteva ancora
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
   const [analysis, setAnalysis] = useState<StorySession["analysis"]>(null);
@@ -78,23 +79,39 @@ export default function Review() {
   }
 
   async function patch(idx: number, body: { text?: string; excluded?: boolean }) {
-    if (!sessionId) return;
+    if (!sessionId) return false;
     setBusy(idx);
     setError("");
     try {
       const { risk, ...updated } = await api<ReviewPart & { risk: boolean }>(`/sessions/${sessionId}/review/parts/${idx}`, { method: "PATCH", auth: true, body });
       setParts((ps) => ps!.map((p) => (p.idx === idx ? updated : p)));
-      setEditing(null);
+      // Chiude solo la correzione appena salvata: se ne è aperta un'altra, il testo scritto lì resta
+      setEditing((cur) => (cur === idx ? null : cur));
       if (risk) setEditRisk(true);
+      return true;
     } catch (e: any) {
       setError(e.message);
+      return false;
     } finally {
       setBusy(null);
     }
   }
 
+  // Una correzione alla volta: aprendone un'altra, quella già scritta si salva da sola
+  async function startEdit(p: ReviewPart) {
+    const open = parts?.find((x) => x.idx === editing);
+    if (open) {
+      if (!draft.trim()) return setTried(true);
+      if (draft !== open.text && !(await patch(open.idx, { text: draft }))) return;
+    }
+    setConfirm(false);
+    setTried(false);
+    setEditing(p.idx);
+    setDraft(p.text);
+  }
+
   async function doConfirm() {
-    if (!sessionId) return;
+    if (!sessionId || editing !== null) return;
     setConfirming(true);
     setError("");
     try {
@@ -126,6 +143,13 @@ export default function Review() {
 
   const locked = !!confirmedAt;
   const kept = parts.filter((p) => !p.excluded).length;
+  // Dopo la conferma il testo non si cambia più: prima va chiusa la correzione aperta
+  const blocked =
+    editing !== null
+      ? "Hai una correzione aperta: tocca Salva o Annulla, poi conferma."
+      : kept === 0
+        ? "Hai tolto tutte le parti: rimettine almeno una."
+        : "";
 
   return (
     <View style={styles.root} testID="review-screen">
@@ -203,10 +227,8 @@ export default function Review() {
                           testID={`review-part-${p.idx}-edit`}
                           icon="edit-2"
                           label="Correggi"
-                          onPress={() => {
-                            setEditing(p.idx);
-                            setDraft(p.text);
-                          }}
+                          disabled={busy !== null}
+                          onPress={() => startEdit(p)}
                         />
                       ) : null}
                       <SmallButton
@@ -228,7 +250,7 @@ export default function Review() {
         })}
 
         <ErrorText testID="review-error" message={error} />
-        {confirm ? (
+        {confirm && !blocked ? (
           <View style={styles.confirm} testID="review-confirm-panel">
             <Text {...h2} style={styles.confirmTitle}>Confermi il racconto?</Text>
             <Text style={styles.small}>
@@ -244,16 +266,20 @@ export default function Review() {
         {locked && analysis && analysis.status !== "pending" ? (
           <PrimaryButton testID="review-next-button" label="Continua: temi e preferenze" onPress={() => router.push("/story/choices")} />
         ) : null}
-        {!locked && !confirm ? (
-          <PrimaryButton
-            testID="review-confirm-button"
-            label="Confermo il racconto"
-            disabled={kept === 0 || editing !== null}
-            onPress={() => {
-              setConfirm(true);
-              setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
-            }}
-          />
+        {!locked && (!confirm || blocked) ? (
+          <>
+            <ErrorText testID="review-blocked" message={tried ? blocked : ""} />
+            <PrimaryButton
+              testID="review-confirm-button"
+              label="Confermo il racconto"
+              onPress={() => {
+                if (blocked) return setTried(true);
+                setTried(false);
+                setConfirm(true);
+                setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+              }}
+            />
+          </>
         ) : null}
       </Footer>
     </View>

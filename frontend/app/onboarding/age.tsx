@@ -9,6 +9,7 @@ import { Pressable, Text, View } from "react-native";
 import { getPersonToken } from "@/src/api";
 
 import { ShortPage } from "@/src/components/desktop";
+import { Spot, useMissing } from "@/src/components/missing";
 import { Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -16,6 +17,7 @@ export default function AgeGate() {
   const styles = useStyles();
   const { colors } = useTheme();
   const [checked, setChecked] = useState(false);
+  const missing = useMissing(checked ? [] : [["age", "Per continuare, tocca qui sopra per dichiarare che hai almeno 18 anni."]]);
 
   // A person already has a session: the welcome screen routes them to the right step
   useEffect(() => {
@@ -31,22 +33,24 @@ export default function AgeGate() {
           Il servizio è riservato a persone maggiorenni. Se hai meno di 18 anni puoi parlare con un adulto di fiducia o chiamare il
           Telefono Azzurro al 19696.
         </Text>
-        <Pressable
-          testID="age-confirm-checkbox"
-          accessibilityRole="checkbox"
-          aria-checked={checked}
-          onPress={() => setChecked((v) => !v)}
-          style={[styles.check, checked && styles.checkOn]}
-        >
-          <View style={[styles.box, checked && styles.boxOn]}>
-            {checked ? <Feather name="check" size={16} color={colors.onBrandPrimary} /> : null}
-          </View>
-          <Text style={styles.checkText}>Dichiaro di avere almeno 18 anni</Text>
-        </Pressable>
+        <Spot missing={missing} id="age">
+          <Pressable
+            testID="age-confirm-checkbox"
+            accessibilityRole="checkbox"
+            aria-checked={checked}
+            onPress={() => setChecked((v) => !v)}
+            style={[styles.check, checked && styles.checkOn]}
+          >
+            <View style={[styles.box, checked && styles.boxOn]}>
+              {checked ? <Feather name="check" size={16} color={colors.onBrandPrimary} /> : null}
+            </View>
+            <Text style={styles.checkText}>Dichiaro di avere almeno 18 anni</Text>
+          </Pressable>
+        </Spot>
         <HeadScene growth={JOURNEY.onboarding} testID="age-tree" />
       </ShortPage>
       <Footer ground emergencyID="age-emergency-112">
-        <PrimaryButton testID="age-continue-button" label="Continua" disabled={!checked} onPress={() => router.push({ pathname: "/onboarding/alias", params: { adult: "1" } })} />
+        <PrimaryButton testID="age-continue-button" label="Continua" onPress={() => missing.check() && router.push({ pathname: "/onboarding/alias", params: { adult: "1" } })} />
       </Footer>
     </View>
   );

@@ -175,6 +175,8 @@ DEMO_PSYCHOLOGISTS = [
           ["online"], None, 60, "Profilo di prova. Solo online."),
     _demo(8, "Dott. Andrea Demo", "uomo", ["solitudine e relazioni sociali", "cambiamenti di vita", "figli e genitorialità"],
           ["online", "di persona"], "Napoli", 40, "Profilo di prova. Cambiamenti e relazioni."),
+    _demo(9, "Dott.ssa Agata Demo", "donna", ["ansia e preoccupazioni", "sonno", "stress da lavoro o studio", "autostima", "relazione di coppia"],
+          ["online", "di persona"], "Catania", 55, "Profilo di prova. Ansia, sonno e relazioni."),
 ]
 
 

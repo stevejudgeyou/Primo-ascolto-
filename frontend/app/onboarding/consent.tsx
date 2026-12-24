@@ -6,6 +6,7 @@ import { h1, h2 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { isSigned, NO_SIGNATURE, SignatureField } from "@/src/components/signature-field";
 import { SignatureValue } from "@/src/components/signature-pad";
+import { Spot, useMissing } from "@/src/components/missing";
 import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -21,6 +22,7 @@ export default function ConsentScreen() {
   const [drawing, setDrawing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const missing = useMissing(isSigned(sig) ? [] : [["signature", "Manca la firma: disegnala nel riquadro oppure firma scrivendo il nome."]]);
 
   async function load() {
     setLoadError("");
@@ -48,7 +50,7 @@ export default function ConsentScreen() {
   }
 
   async function submit() {
-    if (!doc) return;
+    if (!doc || !missing.check()) return;
     setSaving(true);
     setError("");
     try {
@@ -80,7 +82,7 @@ export default function ConsentScreen() {
         </View>
       ) : (
         <>
-          <ScrollView contentContainerStyle={styles.content} scrollEnabled={!drawing}>
+          <ScrollView {...missing.scroll} contentContainerStyle={styles.content} scrollEnabled={!drawing}>
             <Text {...h1} style={styles.title}>{title}</Text>
             <Text style={styles.version} testID="consent-version">
               Versione del testo {doc.version}
@@ -100,7 +102,9 @@ export default function ConsentScreen() {
                 );
               })}
             </View>
-            <SignatureField testID="consent-signature" value={sig} onChange={changeSig} onDrawingChange={setDrawing} signer={alias} />
+            <Spot missing={missing} id="signature">
+              <SignatureField testID="consent-signature" value={sig} onChange={changeSig} onDrawingChange={setDrawing} signer={alias} />
+            </Spot>
             <ErrorText testID="consent-error" message={error} />
             <Text style={styles.small}>Data, ora e versione del testo verranno salvate insieme alla firma.</Text>
           </ScrollView>
@@ -108,7 +112,6 @@ export default function ConsentScreen() {
             <PrimaryButton
               testID="consent-accept-button"
               label="Accetto e firmo"
-              disabled={!isSigned(sig)}
               loading={saving}
               onPress={submit}
             />

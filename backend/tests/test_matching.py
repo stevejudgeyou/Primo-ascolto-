@@ -41,7 +41,12 @@ class TestScore:
 
     def test_demo_ranking(self):
         ids = [pr.psychologist_id for pr in rank(ChoicesIn(**OK), DEMO)]
-        assert ids == ["demo-01", "demo-04", "demo-02"]
+        assert ids == ["demo-01", "demo-04", "demo-09"]
+
+    def test_demo_catania(self):
+        """La prova parte da Catania: chi la cerca lì deve trovare qualcuno, con i temi del racconto finto."""
+        first = rank(C(mode="di persona", city="catania"), DEMO)[0]
+        assert first.psychologist_id == "demo-09" and "Riceve di persona a Catania." in first.reasons
 
 
 class TestRank:
@@ -99,7 +104,7 @@ class TestMatchApi:
         assert r.status_code == 200, r.text
         m = r.json()["match"]
         ids = [p["psychologist"]["id"] for p in m["proposals"]]
-        assert ids == ["demo-01", "demo-04", "demo-02"] and m["chosen_id"] is None
+        assert ids == ["demo-01", "demo-04", "demo-09"] and m["chosen_id"] is None
         first = m["proposals"][0]
         assert first["psychologist"]["demo"] is True and first["reasons"] and "score" not in first
         assert requests.post(f"{API}/sessions/{sid}/match/choose", json={"psychologist_id": "demo-05"}, headers=h).status_code == 400
