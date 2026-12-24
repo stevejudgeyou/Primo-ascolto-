@@ -8,7 +8,7 @@ import {
   useAudioRecorderState,
 } from "expo-audio";
 import { router, usePreventRemove } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 
@@ -41,6 +41,20 @@ export default function RecordStory() {
   const [uploadFailed, setUploadFailed] = useState(false); // audio finito ma non ancora arrivato al server
   const leaveNow = useRef<(() => void) | null>(null);
   const recorded = useRef<{ uri: string; duration: number } | null>(null);
+
+  // Appena la registrazione parte la pagina scorre quel tanto che basta per mostrare gli spunti (richiesta di Stefano):
+  // sui telefoni restavano sotto lo schermo. Non scorre più del necessario, così tempo e Pausa restano in vista.
+  const view = useRef({ top: 0, height: 0 });
+  const prompts = useRef({ y: 0, height: 0 });
+  const showPrompts = useCallback(() => {
+    const y = prompts.current.y + prompts.current.height + spacing.md - view.current.height;
+    if (view.current.height && y > view.current.top) scrollRef.current?.scrollTo({ y, animated: true });
+  }, []);
+  useEffect(() => {
+    if (phase !== "recording") return;
+    const t = setTimeout(showPrompts, 150); // dopo che è comparso "Ho finito", che toglie spazio alla pagina
+    return () => clearTimeout(t);
+  }, [phase, showPrompts]);
 
   const elapsedS = Math.min(MAX_STORY_S, (state.durationMillis ?? 0) / 1000);
   const remainingS = MAX_STORY_S - elapsedS;
@@ -181,7 +195,17 @@ export default function RecordStory() {
   return (
     <View style={styles.root} testID="record-screen">
       <TopBar progress={PROGRESS.story} testID="record-topbar" />
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.content}
+        onLayout={(e) => {
+          view.current.height = e.nativeEvent.layout.height;
+        }}
+        onScroll={(e) => {
+          view.current.top = e.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={32}
+      >
         {/* Revisione grafica (dicembre 2026): l'albero cresce mentre la persona parla; niente conto alla
             rovescia, il limite dei 15 minuti compare solo negli ultimi 3 */}
         <View style={styles.timerWrap}>
@@ -222,7 +246,16 @@ export default function RecordStory() {
         ) : (
           <>
             <RecordButton phase={phase} onStart={start} onPause={pause} onResume={resume} />
-            <PromptTicker elapsedS={elapsedS} testID="record-prompts" />
+            <View
+              onLayout={(e) => {
+                const { y, height } = e.nativeEvent.layout;
+                const grown = height > prompts.current.height;
+                prompts.current = { y, height };
+                if (grown && phase === "recording") showPrompts(); // uno spunto più lungo del precedente
+              }}
+            >
+              <PromptTicker elapsedS={elapsedS} testID="record-prompts" />
+            </View>
           </>
         )}
 
