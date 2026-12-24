@@ -9,6 +9,7 @@
 | Psicologo | il messaggio fa scattare il controllo del pericolo | "Hai un messaggio segnato come urgente. Aprilo appena puoi." |
 | Persona | lo psicologo accetta o rifiuta la richiesta | "Hai un aggiornamento. Apri l'app per vederlo." |
 | Persona | può scegliere un altro psicologo: 48 ore senza risposta, o non è più disponibile (solo tra le 9 e le 21) | "Hai un aggiornamento. Apri l'app per vederlo." |
+| Persona | non apre l'app da 11 mesi: dopo 12 l'account si cancella (solo tra le 9 e le 21) | "Non apri l'app da molto tempo. Aprila se vuoi tenere il tuo account." |
 | Persona | lo psicologo scrive in chat | "Hai un nuovo messaggio. Apri l'app per leggerlo." |
 
 Regole di riservatezza:

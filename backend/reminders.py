@@ -16,6 +16,7 @@ from typing import Optional
 from zoneinfo import ZoneInfo
 
 from push import notify
+from retention import UNUSED_DAYS, UNUSED_NOTICE_DAYS
 from story import REQUEST_HOURS, Session, change_option, request_status
 
 logger = logging.getLogger(__name__)
@@ -71,11 +72,30 @@ async def remind(db, at: Optional[datetime] = None) -> int:
     return sent
 
 
+async def remind_unused(db, at: Optional[datetime] = None) -> int:
+    """Avvisa una volta, 30 giorni prima, chi sta per perdere l'account perché non lo usa (vedi retention.sweep)."""
+    at = at or datetime.now(timezone.utc)
+    if not daytime(at):
+        return 0
+    sent = 0
+    limit = (at - timedelta(days=UNUSED_DAYS - UNUSED_NOTICE_DAYS)).isoformat()
+    query = {"last_seen_at": {"$lt": limit}, "unused_notice_at": None, "push_tokens.0": {"$exists": True}}
+    async for p in db.persons.find(query, {"_id": 1}):
+        if await db.sessions.find_one({"person_id": str(p["_id"])}, {"_id": 1}):
+            continue
+        res = await db.persons.update_one({"_id": p["_id"], **query}, {"$set": {"unused_notice_at": at.isoformat()}})
+        if res.modified_count:
+            await notify(db, "person", str(p["_id"]), "person_unused")
+            sent += 1
+    return sent
+
+
 async def reminder_loop(db) -> None:
     """Gira per sempre. Un errore non ferma i giri successivi."""
     while True:
         try:
             await remind(db)
+            await remind_unused(db)
         except Exception:  # noqa: BLE001
             logger.exception("Controllo degli avvisi fallito")
         await asyncio.sleep(EVERY_S)

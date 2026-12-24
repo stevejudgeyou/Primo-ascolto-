@@ -74,8 +74,8 @@ export default function AccountScreen() {
             {session?.delete_at ? ` Per te: il ${fmtDay(session.delete_at)}.` : ""}
           </Text>
           <Text style={styles.small}>• Se uno psicologo accetta, racconto e chat restano finché non cancelli il tuo account.</Text>
-          <Text style={styles.small}>• Il tuo account resta anche dopo: puoi raccontare di nuovo quando vuoi, o cancellarlo qui sotto.</Text>
-          <Text style={styles.small}>• Se non apri l&apos;app per un anno, per rientrare ti serve il codice.</Text>
+          <Text style={styles.small}>• Il tuo account resta anche dopo: puoi raccontare di nuovo quando vuoi. Se però non apri l&apos;app per 12 mesi, cancelliamo anche quello. Ogni volta che la apri, i 12 mesi ripartono.</Text>
+          <Text style={styles.small}>• Se uno psicologo ti ha accettato, dopo 12 mesi l&apos;account resta, ma per rientrare ti serve il codice.</Text>
           <Text style={styles.small}>• I tuoi dati personali sono cifrati e li vede solo lo psicologo a cui li condividi.</Text>
         </View>
 
