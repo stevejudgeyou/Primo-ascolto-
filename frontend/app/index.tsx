@@ -1,17 +1,18 @@
 import Feather from "@react-native-vector-icons/feather";
-import { Href, router } from "expo-router";
-import { useEffect, useState } from "react";
+import { Href, router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { h1 } from "@/src/a11y";
-import { api, getPersonToken, setPersonToken } from "@/src/api";
+import { h1, h2 } from "@/src/a11y";
+import { api, ApiError, getPersonToken, setPersonToken } from "@/src/api";
+import { IS_DEMO } from "@/src/components/demo-banner";
 import { usePanelTree, useWide } from "@/src/components/desktop";
 import { HeadScene } from "@/src/components/head-scene";
 import { LogoMark } from "@/src/components/logo";
 import { JOURNEY } from "@/src/components/tree";
-import { EmergencyLine, Footer, PrimaryButton } from "@/src/components/ui";
+import { EmergencyLine, ErrorText, Footer, PrimaryButton } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 const POINTS = [
@@ -36,36 +37,57 @@ export default function Welcome() {
   const [resume, setResume] = useState<Href | null>(null);
   // Lo psicologo non risponde o non è disponibile: si può scegliere un altro
   const [update, setUpdate] = useState(false);
+  const [sent, setSent] = useState(false);
+  // Il server non risponde: l'accesso resta sul telefono, si può riprovare
+  const [offline, setOffline] = useState(false);
+  const [restarting, setRestarting] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      const token = await getPersonToken();
-      if (token) {
-        try {
-          const me = await api("/persons/me", { auth: true });
-          if (me.token) await setPersonToken(me.token); // resta collegato finché usa l'app
-          const cs = me.current_session;
-          const next: Href =
-            !me.consent
-              ? "/onboarding/consent"
-              : me.request
-                ? "/story/match"
-                : cs?.status === "recorded"
-                  ? "/story/sent"
-                  : cs
-                    ? cs.mode === "audio"
-                      ? "/story/record"
-                      : "/story/write"
-                    : "/onboarding/done";
-          setResume(next);
-          setUpdate(!!me.request?.can_change);
-        } catch {
+  const load = useCallback(async () => {
+    const token = await getPersonToken();
+    if (!token) {
+      setResume(null);
+      setUpdate(false);
+      setOffline(false);
+    } else {
+      try {
+        const me = await api("/persons/me", { auth: true });
+        if (me.token) await setPersonToken(me.token); // resta collegato finché usa l'app
+        const next: Href =
+          !me.consent
+            ? "/onboarding/consent"
+            : me.step
+              ? `/story/${me.step as "record" | "write" | "sent" | "review" | "choices" | "match"}`
+              : "/onboarding/done";
+        setResume(next);
+        setUpdate(!!me.request?.can_change);
+        setSent(!!me.request);
+        setOffline(false);
+      } catch (e) {
+        // Solo se l'accesso non vale più si dimentica: con la rete assente la persona perderebbe il racconto
+        if (e instanceof ApiError && e.status === 401) {
           await setPersonToken(null);
-        }
+          setResume(null);
+          setUpdate(false);
+          setOffline(false);
+        } else setOffline(true);
       }
-      setChecking(false);
-    })();
+    }
+    setChecking(false);
   }, []);
+
+  // Ogni volta che si torna qui: il punto a cui riprendere può essere cambiato
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  // Solo nella versione di prova: questo dispositivo dimentica la prova e si riparte da "Inizia"
+  async function restart() {
+    await setPersonToken(null);
+    setRestarting(false);
+    await load();
+  }
 
   if (checking) {
     return (
@@ -105,8 +127,31 @@ export default function Welcome() {
           <Text style={styles.updateText}>C&apos;è un aggiornamento sulla tua richiesta.</Text>
         </View>
       ) : null}
-      {resume ? (
-        <PrimaryButton testID="welcome-resume-button" label="Riprendi da dove eri" onPress={() => router.push(resume)} />
+      {offline ? (
+        <>
+          <ErrorText testID="welcome-offline" message="Non riusciamo a collegarci. Quello che hai già salvato resta: riprova tra poco." />
+          <PrimaryButton
+            testID="welcome-retry-button"
+            label="Riprova"
+            onPress={() => {
+              setChecking(true);
+              load();
+            }}
+          />
+        </>
+      ) : restarting ? (
+        <>
+          <Text {...h2} style={styles.ask}>Questa prova non si potrà più riaprire da qui. Vuoi ricominciare da capo?</Text>
+          <PrimaryButton testID="welcome-restart-confirm-button" label="Sì, ricomincia" onPress={restart} />
+          <PrimaryButton testID="welcome-restart-cancel-button" label="No, torna indietro" variant="ghost" onPress={() => setRestarting(false)} />
+        </>
+      ) : resume ? (
+        <>
+          <PrimaryButton testID="welcome-resume-button" label={sent ? "Vai alla tua richiesta" : "Riprendi da dove eri"} onPress={() => router.push(resume)} />
+          {IS_DEMO ? (
+            <PrimaryButton testID="welcome-restart-button" label="Ricomincia da capo (solo in prova)" variant="link" onPress={() => setRestarting(true)} />
+          ) : null}
+        </>
       ) : (
         <>
           <PrimaryButton testID="welcome-start-button" label="Inizia" onPress={() => router.push("/onboarding/age")} />
@@ -167,6 +212,7 @@ const useStyles = makeStyles((c) => ({
   },
   update: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, backgroundColor: c.warm },
   updateText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
+  ask: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
   pointIconSmall: { width: 28, height: 28 },
   pointText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 22, color: c.onSurface },
 }));
