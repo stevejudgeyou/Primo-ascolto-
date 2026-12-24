@@ -33,6 +33,10 @@ class SponsorIn(BaseModel):
     months: int = Field(ge=1, le=12)
 
 
+class PsychotherapistIn(BaseModel):
+    confirmed: bool
+
+
 class LoginIn(BaseModel):
     email: str = Field(max_length=120)
     password: str = Field(max_length=200)
@@ -55,6 +59,8 @@ def psy_admin_view(d: dict) -> dict:
         "city": d.get("city"),
         "fee_eur": d.get("fee_eur"),
         "albo_verified": d.get("albo_verified", False),
+        "psychotherapist": d.get("psychotherapist", False),
+        "psychotherapist_verified": d.get("psychotherapist_verified", False),
         "verified_at": d.get("verified_at"),
         "active": d.get("active", True),
         "created_at": d.get("created_at"),
@@ -113,6 +119,8 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
     ):
         q = {"demo": False, "albo_verified": status == "verified"}
         items = [psy_admin_view(d) async for d in db.psychologists.find(q).sort("created_at", 1)]
+        # In cima chi aspetta il controllo del titolo di psicoterapeuta
+        items.sort(key=lambda p: not p["psychotherapist"] or p["psychotherapist_verified"])
         return {"psychologists": items, "albo_url": ALBO_URL, "sponsor_eur_month": SPONSOR_EUR_MONTH}
 
     async def set_verified(psy_id: str, verified: bool) -> dict:
@@ -135,6 +143,21 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
     @router.post("/psychologists/{psy_id}/revoke")
     async def revoke(psy_id: str, admin: Annotated[dict, Depends(current_admin)]):
         return await set_verified(psy_id, False)
+
+    @router.post("/psychologists/{psy_id}/psychotherapist")
+    async def psychotherapist(psy_id: str, data: PsychotherapistIn, admin: Annotated[dict, Depends(current_admin)]):
+        """Esito del controllo sull'Albo. Se non risulta, si toglie anche la dichiarazione."""
+        if not ObjectId.is_valid(psy_id):
+            raise HTTPException(404, "Psicologo non trovato")
+        update = {"psychotherapist_verified": data.confirmed}
+        if not data.confirmed:
+            update["psychotherapist"] = False
+        res = await db.psychologists.find_one_and_update(
+            {"_id": ObjectId(psy_id), "demo": False, "psychotherapist": True}, {"$set": update}, return_document=True
+        )
+        if not res:
+            raise HTTPException(409, "Questo profilo non dichiara di essere psicoterapeuta")
+        return psy_admin_view(res)
 
     @router.post("/psychologists/{psy_id}/sponsor")
     async def sponsor(psy_id: str, data: SponsorIn, admin: Annotated[dict, Depends(current_admin)]):
@@ -205,6 +228,9 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
                 "pending": await db.psychologists.count_documents({"demo": False, "albo_verified": False}),
                 "verified": await db.psychologists.count_documents({"demo": False, "albo_verified": True}),
                 "active": await db.psychologists.count_documents({"demo": False, "albo_verified": True, "active": True}),
+                "psychotherapists_to_check": await db.psychologists.count_documents(
+                    {"demo": False, "psychotherapist": True, "psychotherapist_verified": {"$ne": True}}
+                ),
             },
             "alerts": alerts,
             "alert_hours": ALERT_HOURS,

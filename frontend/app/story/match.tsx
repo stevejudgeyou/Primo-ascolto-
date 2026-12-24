@@ -367,6 +367,11 @@ function Card({ p, selected, onPress, testID }: { p: MatchProposal; selected?: b
               <Text style={styles.verifiedText}>{ps.gender === "donna" ? "Verificata" : "Verificato"} sull&apos;Albo</Text>
             </View>
           ) : null}
+          {ps.albo_verified && ps.psychotherapist ? (
+            <Text style={styles.small} testID={`${testID}-psychotherapist`}>
+              Anche psicoterapeuta: ha una specializzazione in più, per fare psicoterapia.
+            </Text>
+          ) : null}
         </View>
         {onPress ? <Feather name={selected ? "check-circle" : "circle"} size={22} color={selected ? colors.brandPrimary : colors.borderStrong} /> : null}
       </View>

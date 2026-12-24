@@ -53,6 +53,7 @@ export type Psychologist = {
   fee_eur: number;
   bio: string;
   albo_verified: boolean;
+  psychotherapist?: boolean; // controllato sull'Albo; manca nelle proposte salvate prima di dicembre 2026
   demo: boolean;
 };
 export type MatchProposal = { psychologist: Psychologist; shared_themes: string[]; reasons: string[] };

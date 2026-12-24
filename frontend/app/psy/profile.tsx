@@ -23,7 +23,7 @@ import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { forgetPush } from "@/src/notifications";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
-type Me = { albo_number: string; albo_region: string; email: string; albo_verified: boolean; active: boolean; name: string };
+type Me = { psychotherapist: boolean; psychotherapist_verified: boolean; albo_number: string; albo_region: string; email: string; albo_verified: boolean; active: boolean; name: string };
 
 export default function PsyProfileScreen() {
   const styles = useScreenStyles();
@@ -161,6 +161,11 @@ export default function PsyProfileScreen() {
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={own.statusTitle}>{status.title}</Text>
             <Text style={own.statusText}>{status.text}</Text>
+            {me.psychotherapist ? (
+              <Text style={own.statusText} testID="psy-psychotherapist-status">
+                {me.psychotherapist_verified ? "Psicoterapeuta: verificato, le persone lo vedono." : "Psicoterapeuta: da verificare, le persone non lo vedono ancora."}
+              </Text>
+            ) : null}
           </View>
         </View>
 

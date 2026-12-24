@@ -8,9 +8,10 @@ from pymongo import MongoClient
 
 import admin_psy
 from conftest import API
+from test_choices import confirmed_story
 from test_chat import IDENTITY, accepted_pair
 from test_psy import auth, register
-from test_requests import pause, story_to, verified_psy
+from test_requests import THEME, pause, story_to, verified_psy
 from test_story_api import new_person
 
 ADMIN_EMAIL, ADMIN_PW = "test_admin@example.com", "password-admin-di-prova"
@@ -65,6 +66,43 @@ class TestAdminPsychologists:
         assert d["albo_verified"] is False
         assert requests.post(f"{API}/admin/psychologists/demo-01/verify", headers=a).status_code == 404
         requests.patch(f"{API}/psy/me", json={"active": False}, headers=auth(r.json()["token"]))
+
+    def test_psychotherapist_shown_only_after_check(self):
+        """Lo dichiara lo psicologo, ma le persone lo vedono solo dopo il controllo sull'Albo."""
+        a = admin()
+        h, pid = verified_psy()
+        url = f"{API}/admin/psychologists/{pid}/psychotherapist"
+        to_check = lambda: requests.get(f"{API}/admin/stats", headers=a).json()["psychologists"]["psychotherapists_to_check"]  # noqa: E731
+
+        def shown():
+            p = new_person("TEST_Psicoter")
+            sid = confirmed_story(p)
+            requests.put(f"{API}/sessions/{sid}/choices", json={"themes": [THEME], "mode": "online", "max_budget_eur": None}, headers=p)
+            m = requests.post(f"{API}/sessions/{sid}/match", headers=p).json()["match"]
+            return [x["psychologist"]["psychotherapist"] for x in m["proposals"] if x["psychologist"]["id"] == pid]
+
+        try:
+            assert requests.post(url, json={"confirmed": True}, headers=a).status_code == 409  # non lo dichiara
+            before = to_check()
+            d = requests.patch(f"{API}/psy/me", json={"psychotherapist": True}, headers=h).json()
+            assert d["psychotherapist"] is True and d["psychotherapist_verified"] is False
+            assert d["albo_verified"] is True  # l'iscrizione all'Albo resta verificata
+            assert to_check() == before + 1
+            assert shown() == [False]
+            # non può confermarsi da solo
+            requests.patch(f"{API}/psy/me", json={"psychotherapist_verified": True}, headers=h)
+            assert requests.get(f"{API}/psy/me", headers=h).json()["psychotherapist_verified"] is False
+            assert requests.post(url, json={"confirmed": True}, headers=h).status_code == 401
+            assert requests.post(url, json={"confirmed": True}, headers=a).json()["psychotherapist_verified"] is True
+            assert shown() == [True]
+            # la conferma resta se cambia altro, cade se cambia il nome o l'Albo
+            assert requests.patch(f"{API}/psy/me", json={"fee_eur": 1}, headers=h).json()["psychotherapist_verified"] is True
+            d = requests.patch(f"{API}/psy/me", json={"albo_number": "77777"}, headers=h).json()
+            assert d["psychotherapist"] is True and d["psychotherapist_verified"] is False
+            d = requests.post(url, json={"confirmed": False}, headers=a).json()
+            assert d["psychotherapist"] is False and d["psychotherapist_verified"] is False
+        finally:
+            pause(h)
 
 
 class TestAdminStats:
