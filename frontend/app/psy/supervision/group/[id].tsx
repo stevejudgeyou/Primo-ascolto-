@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
+import { h1, h2 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { Bubbles, CHAT_POLL_MS, ChatMessage, Composer } from "@/src/components/chat";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
@@ -105,7 +106,7 @@ export default function GroupScreen() {
   const head = (
     <View style={{ gap: spacing.sm }}>
       <Text style={styles.kicker}>SUPERVISIONE DI GRUPPO</Text>
-      <Text style={styles.title}>{g.title}</Text>
+      <Text {...h1} style={styles.title}>{g.title}</Text>
       {cancelled ? (
         <View style={[styles.state, styles.stateOff]} testID="sup-group-cancelled">
           <Text style={styles.strong}>Gruppo annullato</Text>
@@ -193,7 +194,7 @@ export default function GroupScreen() {
               </Pressable>
             )
           ) : null}
-          <Text style={styles.sectionTitle}>Chat del gruppo</Text>
+          <Text {...h2} style={styles.sectionTitle}>Chat del gruppo</Text>
           <Bubbles messages={msgs.map(toBubble)} me="psy" empty="Nessun messaggio. Qui potete scambiarvi il link o i dettagli dell'incontro." />
         </ScrollView>
         {!cancelled ? (

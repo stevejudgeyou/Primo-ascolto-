@@ -1,4 +1,5 @@
 import Feather from "@react-native-vector-icons/feather";
+import { h1 } from "@/src/a11y";
 import { HeadScene } from "@/src/components/head-scene";
 import { JOURNEY } from "@/src/components/tree";
 import { router } from "expo-router";
@@ -46,7 +47,7 @@ export default function ChooseMode() {
     <View style={styles.root} testID="story-mode-screen">
       <TopBar progress={PROGRESS.storyMode} testID="story-mode-topbar" />
       <ShortPage contentStyle={styles.content}>
-        <Text style={styles.title}>Come preferisci raccontare?</Text>
+        <Text {...h1} style={styles.title}>Come preferisci raccontare?</Text>
         <Text style={styles.body}>
           Hai fino a 15 minuti. Racconta quello che vuoi: sullo schermo troverai degli spunti, ma non sei obbligato a seguirli.
         </Text>

@@ -4,6 +4,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
+import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { ClinicalConsent, ConsentParagraphs, formatDate, openPdf } from "@/src/components/clinical-consent";
 import { isSigned, NO_SIGNATURE, SignatureField } from "@/src/components/signature-field";
@@ -93,7 +94,7 @@ export default function ClinicalConsentScreen() {
     <View style={styles.root} testID="cc-screen">
       <TopBar testID="cc-topbar" />
       <ScrollView contentContainerStyle={styles.content} scrollEnabled={!drawing}>
-        <Text style={styles.title}>Consenso informato</Text>
+        <Text {...h1} style={styles.title}>Consenso informato</Text>
         <Text style={styles.body}>
           {signed
             ? `Hai firmato il ${formatDate(cc.signed_at)}. Puoi scaricarne una copia quando vuoi.`

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
+import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { Bubbles, CHAT_POLL_MS, ChatMessage, Composer } from "@/src/components/chat";
 import { ClinicalConsentStatus } from "@/src/components/clinical-consent";
@@ -92,7 +93,7 @@ export default function PersonChat() {
     <View style={styles.root} testID="chat-screen">
       <TopBar testID="chat-topbar" />
       <View style={styles.head}>
-        <Text style={styles.title}>{chat.psychologist_name}</Text>
+        <Text {...h1} style={styles.title}>{chat.psychologist_name}</Text>
         {ccStatus !== "none" ? (
           <Pressable testID="chat-cc-banner" onPress={() => router.push("/story/clinical-consent")} style={[styles.cc, ccStatus === "to_sign" && styles.ccTodo]}>
             <Feather name="file-text" size={18} color={colors.onSurface} />

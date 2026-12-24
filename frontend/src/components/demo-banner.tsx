@@ -12,7 +12,7 @@ export function DemoBanner() {
   const insets = useSafeAreaInsets();
   if (!IS_DEMO) return null;
   return (
-    <View style={[styles.bar, { paddingTop: insets.top + spacing.xs }]} testID="demo-banner" accessibilityRole="alert">
+    <View style={[styles.bar, { paddingTop: insets.top + spacing.xs }]} testID="demo-banner">
       <Text style={styles.text}>
         Versione di prova: usa solo dati inventati. Non è un servizio attivo. In caso di emergenza chiama il 112.
       </Text>

@@ -4,6 +4,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
+import { h1, h2 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { ErrorText, TopBar } from "@/src/components/ui";
@@ -59,7 +60,7 @@ export default function SupervisionHome() {
       <TopBar testID="sup-home-topbar" />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.kicker}>AREA PSICOLOGI</Text>
-        <Text style={styles.title}>Supervisione tra colleghi</Text>
+        <Text {...h1} style={styles.title}>Supervisione tra colleghi</Text>
         <Text style={styles.body}>
           Chiedi una supervisione a un collega verificato sull&apos;Albo, o offrila tu. Non inserire mai dati che rendono riconoscibile il
           paziente.
@@ -79,14 +80,14 @@ export default function SupervisionHome() {
           <>
             {open.length ? (
               <>
-                <Text style={own.section}>Le mie richieste</Text>
+                <Text {...h2} style={own.section}>Le mie richieste</Text>
                 {open.map((r, i) => (
                   <RequestRow key={r.id} r={r} testID={`sup-request-${i}`} />
                 ))}
               </>
             ) : null}
 
-            <Text style={own.section}>Trova un supervisore</Text>
+            <Text {...h2} style={own.section}>Trova un supervisore</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
               {[null, ...themes].map((t) => (
                 <Pressable
@@ -129,7 +130,7 @@ export default function SupervisionHome() {
                 </Pressable>
               ))
             )}
-            <Text style={own.section}>Supervisione di gruppo</Text>
+            <Text {...h2} style={own.section}>Supervisione di gruppo</Text>
             {groups?.mine.map((g, i) => (
               <GroupRow key={g.id} g={g} testID={`sup-mygroup-${i}`} />
             ))}

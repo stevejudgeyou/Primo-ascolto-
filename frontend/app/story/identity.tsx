@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
+import { Spot, useMissing } from "@/src/components/missing";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { usePanelTree } from "@/src/components/desktop";
@@ -46,6 +48,10 @@ export default function IdentityScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const missing = useMissing(
+    FIELDS.filter((f) => data && !data[f.key].trim()).map((f): [string, string] => [f.key, `Manca: ${f.label.replace(/ \(.*/, "").toLowerCase().replace("cap", "CAP")}.`]),
+  );
+
   useEffect(() => {
     api<{ identity: Identity | null }>("/persons/me/identity", { auth: true })
       .then((d) => setData(d.identity ?? EMPTY))
@@ -53,7 +59,7 @@ export default function IdentityScreen() {
   }, []);
 
   async function save() {
-    if (!data) return;
+    if (!data || !missing.check()) return;
     setBusy(true);
     setError("");
     try {
@@ -75,33 +81,34 @@ export default function IdentityScreen() {
     );
   }
 
-  const complete = FIELDS.every((f) => data[f.key].trim().length > 0);
   return (
     <View style={styles.root} testID="identity-screen">
       <TopBar testID="identity-topbar" />
-      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
-        <Text style={styles.title}>I miei dati</Text>
+      <KeyboardAwareScrollView {...missing.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
+        <Text {...h1} style={styles.title}>I miei dati</Text>
         <Text style={styles.body}>
           Servono allo psicologo per prenderti in carico e per la fattura. Li salviamo cifrati e li vede solo lo psicologo che hai
           scelto, quando glieli condividi.
         </Text>
         <View style={{ gap: spacing.md }}>
           {FIELDS.map((f) => (
-            <Field key={f.key} label={f.label}>
-              <TextInput
-                testID={`identity-${f.key}-input`}
-                value={data[f.key]}
-                onChangeText={(v) => setData({ ...data, [f.key]: v })}
-                style={form.input}
-                {...f.props}
-              />
-            </Field>
+            <Spot key={f.key} missing={missing} id={f.key}>
+              <Field label={f.label}>
+                <TextInput
+                  testID={`identity-${f.key}-input`}
+                  value={data[f.key]}
+                  onChangeText={(v) => setData({ ...data, [f.key]: v })}
+                  style={form.input}
+                  {...f.props}
+                />
+              </Field>
+            </Spot>
           ))}
         </View>
         <ErrorText testID="identity-error" message={error} />
       </KeyboardAwareScrollView>
       <Footer emergencyID="identity-emergency-112">
-        <PrimaryButton testID="identity-save-button" label="Salva i miei dati" disabled={!complete} loading={busy} onPress={save} />
+        <PrimaryButton testID="identity-save-button" label="Salva i miei dati" loading={busy} onPress={save} />
       </Footer>
     </View>
   );

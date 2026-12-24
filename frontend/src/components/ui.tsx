@@ -1,8 +1,8 @@
 import Feather from "@react-native-vector-icons/feather";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { ReactNode } from "react";
-import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from "react-native";
+import { ReactNode, useEffect } from "react";
+import { AccessibilityInfo, ActivityIndicator, Linking, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { usePanelTree, useWide } from "@/src/components/desktop";
@@ -111,7 +111,7 @@ export function TopBar({ progress, back = true, testID }: { progress?: number; b
   return (
     <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]} testID={testID}>
       {back ? (
-        <Pressable testID={`${testID}-back`} hitSlop={12} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={styles.backBtn} accessibilityLabel="Indietro">
+        <Pressable testID={`${testID}-back`} hitSlop={12} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Indietro">
           <Feather name="arrow-left" size={22} color={colors.onSurface} />
         </Pressable>
       ) : null}
@@ -159,11 +159,16 @@ export function EmergencyLine({ testID, full }: { testID: string; full?: boolean
   );
 }
 
+/** Un errore: il lettore di schermo lo legge appena compare. */
 export function ErrorText({ message, testID }: { message: string; testID: string }) {
   const styles = useStyles();
+  useEffect(() => {
+    // Su iPhone non esiste un modo per dichiararlo: va annunciato a mano
+    if (message && Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(message);
+  }, [message]);
   if (!message) return null;
   return (
-    <Text testID={testID} style={styles.error}>
+    <Text testID={testID} style={styles.error} role="alert" accessibilityLiveRegion="assertive">
       {message}
     </Text>
   );

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Switch, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { Chips, Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
@@ -75,11 +76,12 @@ export default function SupervisionOffer() {
       <TopBar testID="sup-offer-topbar" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
         <Text style={styles.kicker}>SUPERVISIONE</Text>
-        <Text style={styles.title}>Offro supervisione</Text>
+        <Text {...h1} style={styles.title}>Offro supervisione</Text>
         <View style={own.switchRow}>
           <Text style={[own.strong, { flex: 1 }]}>Mostrami ai colleghi come supervisore</Text>
           <Switch
             testID="sup-offer-active-switch"
+            aria-label="Mostrami ai colleghi come supervisore"
             value={offer.active}
             onValueChange={(v) => set({ active: v })}
             trackColor={{ true: colors.brandPrimary, false: colors.borderStrong }}

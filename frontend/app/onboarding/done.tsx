@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
+import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { HeadScene } from "@/src/components/head-scene";
 import { JOURNEY } from "@/src/components/tree";
@@ -32,7 +33,7 @@ export default function Done() {
           <View style={styles.icon}>
             <Feather name="check" size={28} color={colors.onBrandTertiary} />
           </View>
-          <Text style={styles.title} testID="done-greeting">
+          <Text {...h1} style={styles.title} testID="done-greeting">
             Grazie{me ? `, ${me.alias}` : ""}.
           </Text>
           <Text style={styles.body}>Il consenso è firmato. Quando vuoi, puoi iniziare a raccontare.</Text>

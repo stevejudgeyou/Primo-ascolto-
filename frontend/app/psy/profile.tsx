@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, Switch, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { h1, h2 } from "@/src/a11y";
 import { ApiError, api, setPsyToken } from "@/src/api";
+import { useMissing } from "@/src/components/missing";
 import {
   Field,
   PsyOptions,
@@ -13,7 +15,7 @@ import {
   PsyProfileForm,
   profileBody,
   profileFromApi,
-  profileValid,
+  profileProblems,
   useStyles as useFormStyles,
 } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
@@ -65,6 +67,8 @@ export default function PsyProfileScreen() {
       }
     })();
   }, []);
+
+  const missing = useMissing(profile ? profileProblems(profile) : []);
 
   async function patch(body: object, okMsg: string) {
     setBusy(true);
@@ -147,9 +151,9 @@ export default function PsyProfileScreen() {
   return (
     <View style={styles.root} testID="psy-profile-screen">
       <TopBar testID="psy-profile-topbar" />
-      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
+      <KeyboardAwareScrollView {...missing.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
         <Text style={styles.kicker}>AREA PSICOLOGI</Text>
-        <Text style={styles.title}>Il mio profilo</Text>
+        <Text {...h1} style={styles.title}>Il mio profilo</Text>
         <Text style={styles.body}>{me.email}</Text>
 
         <View style={[own.status, !me.albo_verified && own.statusPending]} testID="psy-profile-status">
@@ -164,6 +168,7 @@ export default function PsyProfileScreen() {
           <Text style={[own.statusTitle, { flex: 1 }]}>Ricevo nuove persone</Text>
           <Switch
             testID="psy-active-switch"
+            aria-label="Ricevo nuove persone"
             value={me.active}
             disabled={busy}
             onValueChange={(v) => patch({ active: v }, v ? "Profilo riattivato." : "Profilo in pausa.")}
@@ -181,6 +186,7 @@ export default function PsyProfileScreen() {
             setNotice("");
           }}
           options={options}
+          missing={missing}
         />
         <Text style={own.hint}>Se cambi nome, numero o Ordine dell&apos;Albo, il profilo torna in verifica.</Text>
         {notice ? (
@@ -200,7 +206,7 @@ export default function PsyProfileScreen() {
         </Pressable>
 
         <View style={own.box} testID="psy-password-box">
-          <Text style={own.statusTitle}>Cambia password</Text>
+          <Text {...h2} style={own.statusTitle}>Cambia password</Text>
           {changingPw ? (
             <View style={{ gap: spacing.sm }}>
               <Text style={own.statusText}>Verrai scollegato dagli altri dispositivi. Su questo resti dentro.</Text>
@@ -246,7 +252,7 @@ export default function PsyProfileScreen() {
         </View>
 
         <View style={own.danger} testID="psy-delete-box">
-          <Text style={own.statusTitle}>Cancella il mio account</Text>
+          <Text {...h2} style={own.statusTitle}>Cancella il mio account</Text>
           <Text style={own.statusText}>
             Cancelliamo il profilo e le chat. Le persone che ti hanno scelto potranno scegliere un altro professionista. Prima
             salva ciò che ti serve per la tua documentazione: dopo non potremo recuperare nulla.
@@ -286,9 +292,9 @@ export default function PsyProfileScreen() {
           <PrimaryButton
             testID="psy-profile-save-button"
             label="Salva le modifiche"
-            disabled={!dirty || !profileValid(profile)}
+            disabled={!dirty}
             loading={busy}
-            onPress={() => (me.albo_verified && needsCheck ? setConfirmVerify(true) : save())}
+            onPress={() => missing.check() && (me.albo_verified && needsCheck ? setConfirmVerify(true) : save())}
           />
         )}
       </Footer>

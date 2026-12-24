@@ -4,6 +4,7 @@ import Feather from "@react-native-vector-icons/feather";
 import { useEffect, useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
 
+import { h2 } from "@/src/a11y";
 import { PrimaryButton } from "@/src/components/ui";
 import { enablePush, PushKind, PushStatus, pushStatus, refreshPush } from "@/src/notifications";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -54,7 +55,7 @@ export function NotifyCard({ kind, testID }: { kind: PushKind; testID: string })
     <View style={styles.box} testID={testID}>
       <View style={styles.row}>
         <Feather name="bell" size={18} color={colors.brandPrimary} />
-        <Text style={styles.title}>{t.title}</Text>
+        <Text {...h2} style={styles.title}>{t.title}</Text>
       </View>
       <Text style={styles.body}>{t.body}</Text>
       {status === "denied" ? (

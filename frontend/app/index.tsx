@@ -5,6 +5,7 @@ import { ActivityIndicator, ScrollView, Text, useWindowDimensions, View } from "
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { h1 } from "@/src/a11y";
 import { api, getPersonToken, setPersonToken } from "@/src/api";
 import { usePanelTree, useWide } from "@/src/components/desktop";
 import { HeadScene } from "@/src/components/head-scene";
@@ -80,7 +81,7 @@ export default function Welcome() {
         <LogoMark size={28} />
         <Text style={styles.kicker}>AscoltaMente · il primo ascolto</Text>
       </View>
-      <Text style={[styles.title, wide && styles.titleWide]}>
+      <Text {...h1} style={[styles.title, wide && styles.titleWide]}>
         {"Un primo passo,\nal tuo ritmo."}
       </Text>
       <Text style={styles.lead}>

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { h1, h2 } from "@/src/a11y";
 import { ApiError, api, setPsyToken } from "@/src/api";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { useWide } from "@/src/components/desktop";
@@ -97,7 +98,7 @@ export default function PsyRequestDetail() {
       <View style={styles.root} testID="psy-request-done">
         <TopBar testID="psy-request-topbar" />
         <View style={styles.content}>
-          <Text style={styles.title}>Fatto.</Text>
+          <Text {...h1} style={styles.title}>Fatto.</Text>
           <Text style={styles.body}>{done}</Text>
         </View>
         <Footer>
@@ -245,7 +246,7 @@ export default function PsyRequestDetail() {
   const head = (
     <View style={{ gap: spacing.md, flexShrink: 1 }}>
       <Text style={styles.kicker}>{d.status === "pending" ? "RICHIESTA IN ATTESA" : "RICHIESTA ACCETTATA"}</Text>
-      <Text style={styles.title}>{d.alias}</Text>
+      <Text {...h1} style={styles.title}>{d.alias}</Text>
       {d.status === "pending" ? <Text style={styles.body}>Rispondi entro {fmtDate(d.expires_at)}.</Text> : null}
     </View>
   );
@@ -295,7 +296,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   const own = useStyles();
   return (
     <View style={own.section}>
-      <Text style={own.sectionTitle}>{title}</Text>
+      <Text {...h2} style={own.sectionTitle}>{title}</Text>
       {children}
     </View>
   );

@@ -5,6 +5,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from "react-native";
 
+import { h1, h2 } from "@/src/a11y";
 import { ApiError, api, setAdminToken } from "@/src/api";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { ErrorText, PrimaryButton } from "@/src/components/ui";
@@ -126,7 +127,7 @@ export default function AdminHome() {
     <View style={styles.root} testID="admin-screen">
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: spacing["3xl"] }]}>
         <Text style={styles.kicker}>PANNELLO</Text>
-        <Text style={styles.title}>AscoltaMente</Text>
+        <Text {...h1} style={styles.title}>AscoltaMente</Text>
 
         {stats.alerts.length ? (
           <View style={own.alert} testID="admin-alerts">
@@ -163,7 +164,7 @@ export default function AdminHome() {
           <Stat label="Psicologi attivi" value={stats.psychologists.active} />
         </View>
 
-        <Text style={own.section}>Psicologi</Text>
+        <Text {...h2} style={own.section}>Psicologi</Text>
         <View style={own.tabs}>
           {(["pending", "verified"] as const).map((t) => (
             <Pressable

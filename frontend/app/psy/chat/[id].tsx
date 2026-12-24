@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
+import { h1 } from "@/src/a11y";
 import { ApiError, api, setPsyToken } from "@/src/api";
 import { Bubbles, CHAT_POLL_MS, ChatMessage, Composer } from "@/src/components/chat";
 import { ClinicalConsent, formatDate, openPdf } from "@/src/components/clinical-consent";
@@ -111,7 +112,7 @@ export default function PsyChat() {
     <View style={styles.root} testID="psy-chat-screen">
       <TopBar testID="psy-chat-topbar" />
       <View style={styles.head}>
-        <Text style={styles.title}>{idn ? `${idn.first_name} ${idn.last_name}` : chat.alias}</Text>
+        <Text {...h1} style={styles.title}>{idn ? `${idn.first_name} ${idn.last_name}` : chat.alias}</Text>
         {idn ? (
           <Pressable testID="psy-chat-identity-toggle" onPress={() => setShowId((v) => !v)} style={styles.idToggle}>
             <Feather name="user" size={16} color={colors.brandPrimary} />

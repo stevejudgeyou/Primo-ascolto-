@@ -6,6 +6,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
+import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { NotifyCard } from "@/src/components/notify-card";
 import { RecoveryCard } from "@/src/components/recovery-card";
@@ -144,7 +145,7 @@ export default function MatchScreen() {
               </Text>
             </View>
           </View>
-          <Text style={styles.title}>{chosen.psychologist.name}</Text>
+          <Text {...h1} style={styles.title}>{chosen.psychologist.name}</Text>
           {/* La scheda è quella di quando è stato proposto: se la verifica non vale più, non va mostrata */}
           <Card
             p={change?.reason === "unavailable" ? { ...chosen, psychologist: { ...chosen.psychologist, albo_verified: false } } : chosen}
@@ -214,7 +215,7 @@ export default function MatchScreen() {
         <TopBar progress={PROGRESS.match} testID="match-topbar" />
         <ScrollView contentContainerStyle={styles.content}>
           {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} byPerson={match.ended_by === "person"} /> : null}
-          <Text style={styles.title}>Per ora non abbiamo trovato lo psicologo giusto.</Text>
+          <Text {...h1} style={styles.title}>Per ora non abbiamo trovato lo psicologo giusto.</Text>
           <Text style={styles.body}>
             {retry
               ? "Non ci sono altre opzioni con le tue scelte di adesso. Puoi provare a cambiare temi o preferenze."
@@ -237,7 +238,7 @@ export default function MatchScreen() {
       <TopBar progress={PROGRESS.match} testID="match-topbar" />
       <ScrollView contentContainerStyle={styles.content}>
         {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} byPerson={match.ended_by === "person"} /> : null}
-        <Text style={styles.title}>
+        <Text {...h1} style={styles.title}>
           {retry || !isAiChoice
             ? "Scegli un'altra opzione"
             : first.psychologist.gender === "donna"

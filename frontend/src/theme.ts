@@ -15,7 +15,7 @@ const light = {
   onSurfaceTertiary: "#1E2320",
   surfaceInverse: "#1E2320",
   onSurfaceInverse: "#F9F8F6",
-  muted: "#6D736F",
+  muted: "#5D635F", // contrasto di almeno 4,8 anche sui riquadri verdi e caldi
 
   brand: "#4A5D4E",
   onBrand: "#FFFFFF",

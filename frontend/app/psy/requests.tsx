@@ -4,6 +4,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
+import { h1, h2 } from "@/src/a11y";
 import { ApiError, api, setPsyToken } from "@/src/api";
 import { useWide } from "@/src/components/desktop";
 import { NotifyCard } from "@/src/components/notify-card";
@@ -72,7 +73,7 @@ export default function PsyRequests() {
       <TopBar testID="psy-requests-topbar" />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.kicker}>AREA PSICOLOGI</Text>
-        <Text style={styles.title}>Richieste</Text>
+        <Text {...h1} style={styles.title}>Richieste</Text>
         {wide ? null : ( // su computer c'è il menu in alto
           <>
             <Pressable testID="psy-requests-profile-link" onPress={() => router.push("/psy/profile")} style={own.profileLink}>
@@ -91,21 +92,21 @@ export default function PsyRequests() {
           error ? <ErrorText testID="psy-requests-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />
         ) : pendingProfile ? (
           <View style={own.empty} testID="psy-requests-not-verified">
-            <Text style={own.emptyTitle}>Profilo in verifica</Text>
+            <Text {...h2} style={own.emptyTitle}>Profilo in verifica</Text>
             <Text style={styles.body}>Riceverai le richieste dopo il controllo della tua iscrizione all&apos;Albo.</Text>
           </View>
         ) : items.length === 0 ? (
           <View style={own.empty} testID="psy-requests-empty">
-            <Text style={own.emptyTitle}>Nessuna richiesta, per ora.</Text>
+            <Text {...h2} style={own.emptyTitle}>Nessuna richiesta, per ora.</Text>
             <Text style={styles.body}>Quando una persona ti sceglie, la trovi qui. Hai 48 ore per rispondere.</Text>
           </View>
         ) : (
           <>
-            {pending.length ? <Text style={own.section}>In attesa di risposta</Text> : null}
+            {pending.length ? <Text {...h2} style={own.section}>In attesa di risposta</Text> : null}
             {pending.map((r, i) => (
               <RequestRow key={r.id} r={r} testID={`psy-request-${i}`} />
             ))}
-            {accepted.length ? <Text style={own.section}>Accettate</Text> : null}
+            {accepted.length ? <Text {...h2} style={own.section}>Accettate</Text> : null}
             {accepted.map((r, i) => (
               <RequestRow key={r.id} r={r} testID={`psy-accepted-${i}`} />
             ))}

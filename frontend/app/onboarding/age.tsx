@@ -1,4 +1,5 @@
 import Feather from "@react-native-vector-icons/feather";
+import { h1 } from "@/src/a11y";
 import { HeadScene } from "@/src/components/head-scene";
 import { JOURNEY } from "@/src/components/tree";
 import { router } from "expo-router";
@@ -25,7 +26,7 @@ export default function AgeGate() {
     <View style={styles.root} testID="age-screen">
       <TopBar progress={PROGRESS.age} testID="age-topbar" />
       <ShortPage contentStyle={styles.content}>
-        <Text style={styles.title}>Hai almeno 18 anni?</Text>
+        <Text {...h1} style={styles.title}>Hai almeno 18 anni?</Text>
         <Text style={styles.body}>
           Il servizio è riservato a persone maggiorenni. Se hai meno di 18 anni puoi parlare con un adulto di fiducia o chiamare il
           Telefono Azzurro al 19696.

@@ -6,8 +6,10 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { h1, h2 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { SessionEmergency } from "@/src/components/emergency";
+import { Problems, Spot, useMissing } from "@/src/components/missing";
 import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { Choices, Gender, Mode, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -80,10 +82,15 @@ export default function ChoicesScreen() {
   const needsCity = mode === "di persona";
   const budgetNum = budget.trim() ? Number(budget) : null;
   const budgetOk = budgetNum === null || (Number.isInteger(budgetNum) && budgetNum >= 0 && budgetNum <= 1000);
-  const valid = themes.length > 0 && mode !== null && (!needsCity || city.trim().length > 0) && budgetOk;
+  const problems: Problems = [];
+  if (!themes.length) problems.push(["themes", "Scegli almeno un tema."]);
+  if (!mode) problems.push(["mode", "Scegli come preferisci fare gli incontri. Se per te è uguale, tocca \"Indifferente\"."]);
+  if (needsCity && !city.trim()) problems.push(["city", "Scrivi la città per gli incontri di persona."]);
+  if (!budgetOk) problems.push(["budget", "Scrivi una cifra fino a 1000 euro, oppure lascia vuoto."]);
+  const missing = useMissing(problems);
 
   async function save() {
-    if (!sessionId || !valid) return;
+    if (!sessionId || !missing.check()) return;
     setSaving(true);
     setError("");
     try {
@@ -131,8 +138,8 @@ export default function ChoicesScreen() {
     <View style={styles.root} testID="choices-screen">
       <SessionEmergency session={session} moment="analysis" />
       <TopBar progress={PROGRESS.choices} testID="choices-topbar" />
-      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
-        <Text style={styles.title}>Di cosa vuoi parlare?</Text>
+      <KeyboardAwareScrollView {...missing.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
+        <Text {...h1} style={styles.title}>Di cosa vuoi parlare?</Text>
         {suggested.length ? (
           <View style={styles.fromStory} testID="choices-suggested">
             <Text style={styles.fromStoryText}>Dal tuo racconto. Tocca per togliere o rimettere.</Text>
@@ -146,52 +153,60 @@ export default function ChoicesScreen() {
               ? `Scegli i temi di cui vorresti parlare con lo psicologo, al massimo ${MAX_THEMES}.`
               : `Puoi aggiungerne ${left === 1 ? "ancora uno" : `altri ${left}`}.`}
         </Text>
-        <View style={{ gap: spacing.lg }} testID="choices-themes">
-          {groups.map((g) => {
-            const rest = g.themes.filter((t) => !suggested.includes(t));
-            return rest.length ? (
-              <View key={g.title} style={{ gap: spacing.sm }}>
-                <Text style={styles.group}>{g.title}</Text>
-                <View style={styles.chips}>{rest.map(chip)}</View>
-              </View>
-            ) : null;
-          })}
-        </View>
+        <Spot missing={missing} id="themes" above>
+          <View style={{ gap: spacing.lg }} testID="choices-themes">
+            {groups.map((g) => {
+              const rest = g.themes.filter((t) => !suggested.includes(t));
+              return rest.length ? (
+                <View key={g.title} style={{ gap: spacing.sm }}>
+                  <Text {...h2} style={styles.group}>{g.title}</Text>
+                  <View style={styles.chips}>{rest.map(chip)}</View>
+                </View>
+              ) : null;
+            })}
+          </View>
+        </Spot>
 
-        <Text style={styles.section}>Come preferisci fare gli incontri?</Text>
-        <Segmented testID="choices-mode" label="Come preferisci fare gli incontri?" options={MODE_LABELS} value={mode} onChange={(v) => { setMode(v); setSaved(false); }} />
+        <Text {...h2} style={styles.section}>Come preferisci fare gli incontri?</Text>
+        <Spot missing={missing} id="mode">
+          <Segmented testID="choices-mode" label="Come preferisci fare gli incontri?" options={MODE_LABELS} value={mode} onChange={(v) => { setMode(v); setSaved(false); }} />
+        </Spot>
         {needsCity ? (
-          <TextInput
-            testID="choices-city-input"
-            aria-label="In che città?"
-            value={city}
-            onChangeText={(v) => { setCity(v); setSaved(false); }}
-            placeholder="In che città?"
-            placeholderTextColor={colors.muted}
-            maxLength={60}
-            autoCapitalize="words"
-            style={styles.input}
-          />
+          <Spot missing={missing} id="city">
+            <TextInput
+              testID="choices-city-input"
+              aria-label="In che città?"
+              value={city}
+              onChangeText={(v) => { setCity(v); setSaved(false); }}
+              placeholder="In che città?"
+              placeholderTextColor={colors.muted}
+              maxLength={60}
+              autoCapitalize="words"
+              style={styles.input}
+            />
+          </Spot>
         ) : null}
 
-        <Text style={styles.section}>Quanto puoi spendere al massimo a seduta?</Text>
-        <View style={styles.budgetRow}>
-          <TextInput
-            testID="choices-budget-input"
-            aria-label="Quanto puoi spendere al massimo a seduta, in euro. Lascia vuoto se non lo sai"
-            value={budget}
-            onChangeText={(v) => { setBudget(v.replace(/[^0-9]/g, "")); setSaved(false); }}
-            placeholder="Non so"
-            placeholderTextColor={colors.muted}
-            keyboardType="number-pad"
-            maxLength={4}
-            style={[styles.input, { flex: 1 }]}
-          />
-          <Text style={styles.euro}>€</Text>
-        </View>
+        <Text {...h2} style={styles.section}>Quanto puoi spendere al massimo a seduta?</Text>
+        <Spot missing={missing} id="budget">
+          <View style={styles.budgetRow}>
+            <TextInput
+              testID="choices-budget-input"
+              aria-label="Quanto puoi spendere al massimo a seduta, in euro. Lascia vuoto se non lo sai"
+              value={budget}
+              onChangeText={(v) => { setBudget(v.replace(/[^0-9]/g, "")); setSaved(false); }}
+              placeholder="Non so"
+              placeholderTextColor={colors.muted}
+              keyboardType="number-pad"
+              maxLength={4}
+              style={[styles.input, { flex: 1 }]}
+            />
+            <Text style={styles.euro}>€</Text>
+          </View>
+        </Spot>
         <Text style={styles.small}>Lascia vuoto se non lo sai.</Text>
 
-        <Text style={styles.section}>Preferisci una psicologa o uno psicologo?</Text>
+        <Text {...h2} style={styles.section}>Preferisci una psicologa o uno psicologo?</Text>
         <Text style={styles.small}>Facoltativo. Se scegli, ti proponiamo prima chi corrisponde alla tua preferenza.</Text>
         <Segmented testID="choices-gender" label="Preferisci una psicologa o uno psicologo?" options={GENDER_LABELS} value={gender} onChange={(v) => { setGender(v); setSaved(false); }} />
 
@@ -204,7 +219,7 @@ export default function ChoicesScreen() {
         ) : null}
       </KeyboardAwareScrollView>
       <Footer emergencyID="choices-emergency-112">
-        <PrimaryButton testID="choices-save-button" label="Conferma le mie scelte" disabled={!valid} loading={saving} onPress={save} />
+        <PrimaryButton testID="choices-save-button" label="Conferma le mie scelte" loading={saving} onPress={save} />
       </Footer>
     </View>
   );

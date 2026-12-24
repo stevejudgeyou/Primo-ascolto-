@@ -5,6 +5,7 @@ import { Text, TextInput, View } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { h1 } from "@/src/a11y";
 import { api, getPersonToken, setPersonToken } from "@/src/api";
 import { ShortPage } from "@/src/components/desktop";
 import { HeadScene } from "@/src/components/head-scene";
@@ -48,7 +49,7 @@ export default function EnterCode() {
     <View style={styles.root} testID="recover-screen">
       <TopBar testID="recover-topbar" />
       <ShortPage contentStyle={styles.content}>
-        <Text style={styles.title}>Scrivi il tuo codice</Text>
+        <Text {...h1} style={styles.title}>Scrivi il tuo codice</Text>
         <Text style={styles.body}>È quello che hai conservato: 16 lettere e numeri. Dopo, il vecchio telefono non potrà più entrare.</Text>
         <TextInput
           testID="recover-input"

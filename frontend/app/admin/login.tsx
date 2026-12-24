@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 
+import { h1 } from "@/src/a11y";
 import { api, getAdminToken, setAdminToken } from "@/src/api";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useStyles } from "@/src/components/psy-screen-styles";
@@ -42,7 +43,7 @@ export default function AdminLogin() {
       <TopBar testID="admin-login-topbar" />
       <ShortPage contentStyle={styles.content}>
         <Text style={styles.kicker}>PANNELLO</Text>
-        <Text style={styles.title}>Accesso riservato</Text>
+        <Text {...h1} style={styles.title}>Accesso riservato</Text>
         <Field label="Email">
           <TextInput testID="admin-email-input" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" style={form.input} />
         </Field>
