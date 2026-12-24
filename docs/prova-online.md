@@ -12,7 +12,7 @@ Serve per far provare l'app dal browser (anche dal telefono) senza installare nu
 
 Con `DEMO_MODE=true` (vedi `backend/demo.py`):
 - trascrizione, analisi IA, email e notifiche sono finte: il server **non parte** se una di queste è vera;
-- ci sono gli 8 psicologi finti per provare la scelta;
+- ci sono i 9 psicologi finti (uno a Catania) per provare la scelta;
 - i motori di ricerca non indicizzano il sito;
 - l'accesso al pannello admin si crea da solo con l'email e la password che inserisci su Render.
 

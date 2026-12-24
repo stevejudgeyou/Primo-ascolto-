@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { ClinicalConsent, ConsentParagraphs, formatDate, openPdf } from "@/src/components/clinical-consent";
+import { Spot, useMissing } from "@/src/components/missing";
 import { isSigned, NO_SIGNATURE, SignatureField } from "@/src/components/signature-field";
 import { SignatureValue } from "@/src/components/signature-pad";
 import { usePanelTree } from "@/src/components/desktop";
@@ -26,6 +27,7 @@ export default function ClinicalConsentScreen() {
   const [drawing, setDrawing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const missing = useMissing(isSigned(sig) ? [] : [["signature", "Manca la firma: disegnala nel riquadro oppure firma scrivendo il nome."]]);
 
   const load = useCallback(async () => {
     const s = await api<StorySession | null>("/sessions/current", { auth: true });
@@ -46,7 +48,7 @@ export default function ClinicalConsentScreen() {
   }
 
   async function sign() {
-    if (!sid || !cc) return;
+    if (!sid || !cc || !missing.check()) return;
     setBusy(true);
     setError("");
     try {
@@ -93,7 +95,7 @@ export default function ClinicalConsentScreen() {
   return (
     <View style={styles.root} testID="cc-screen">
       <TopBar testID="cc-topbar" />
-      <ScrollView contentContainerStyle={styles.content} scrollEnabled={!drawing}>
+      <ScrollView {...missing.scroll} contentContainerStyle={styles.content} scrollEnabled={!drawing}>
         <Text {...h1} style={styles.title}>Consenso informato</Text>
         <Text style={styles.body}>
           {signed
@@ -123,7 +125,9 @@ export default function ClinicalConsentScreen() {
                 dichiarazione precompilata).
               </Text>
             </Pressable>
-            <SignatureField testID="cc-signature" value={sig} onChange={changeSig} onDrawingChange={setDrawing} signer={cc.signer_name} />
+            <Spot missing={missing} id="signature">
+              <SignatureField testID="cc-signature" value={sig} onChange={changeSig} onDrawingChange={setDrawing} signer={cc.signer_name} />
+            </Spot>
             <Text style={styles.small}>Data, ora e versione del modulo verranno salvate insieme alla firma.</Text>
           </>
         )}
@@ -136,7 +140,7 @@ export default function ClinicalConsentScreen() {
             <PrimaryButton testID="cc-back-button" label="Torna alla chat" variant="ghost" onPress={() => router.replace("/story/chat")} />
           </View>
         ) : (
-          <PrimaryButton testID="cc-sign-button" label="Ho letto, firmo" disabled={!isSigned(sig)} loading={busy} onPress={sign} />
+          <PrimaryButton testID="cc-sign-button" label="Ho letto, firmo" loading={busy} onPress={sign} />
         )}
       </Footer>
     </View>

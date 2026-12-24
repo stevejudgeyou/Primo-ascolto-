@@ -51,7 +51,24 @@ export function pageTitle(path: string) {
 export function useBrowserAccessibility() {
   const path = usePathname();
   useEffect(() => {
-    if (Platform.OS === "web") document.title = pageTitle(path);
+    if (Platform.OS !== "web") return;
+    document.title = pageTitle(path);
+    // Tornando indietro, alcuni browser sul telefono rimettono nella barra il nome della pagina appena chiusa
+    // (visto su Brave per Android). Il valore uguale verrebbe ignorato, quindi prima si svuota.
+    let timer: ReturnType<typeof setTimeout>;
+    const again = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        document.title = "";
+        document.title = pageTitle(path);
+      }, 150);
+    };
+    window.addEventListener("popstate", again);
+    again();
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("popstate", again);
+    };
   }, [path]);
 
   // Caselle e scelte rispondono a Invio ma non alla barra spaziatrice, che è il tasto che ci si aspetta

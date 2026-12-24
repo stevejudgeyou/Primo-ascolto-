@@ -231,6 +231,9 @@ export default function MatchScreen() {
     );
   }
 
+  // Ha chiesto incontri di persona e nessuna delle proposte riceve nella sua città: si dice subito, in alto
+  const city = session.choices?.mode === "di persona" ? session.choices.city : null;
+  const nobodyNear = !!city && !available.some((p) => p.reasons.some((r) => r.startsWith("Riceve di persona a ")));
   const isAiChoice = first.psychologist.id === match.proposals[0]?.psychologist.id;
   return (
     <View style={styles.root} testID="match-screen">
@@ -241,11 +244,17 @@ export default function MatchScreen() {
         <Text {...h1} style={styles.title}>
           {retry || !isAiChoice
             ? "Scegli un'altra opzione"
+            : nobodyNear
+              ? `Non abbiamo ancora trovato nessuno a ${city}`
             : first.psychologist.gender === "donna"
               ? "Una psicologa adatta a te"
               : "Uno psicologo adatto a te"}
         </Text>
-        <Text style={styles.body}>In base ai temi e alle preferenze che hai confermato.</Text>
+        <Text style={styles.body} testID="match-intro">
+          {nobodyNear
+            ? `${retry || !isAiChoice ? `Tra le opzioni rimaste nessuno riceve a ${city}. ` : ""}Ti proponiamo chi si occupa dei tuoi temi ma riceve in un'altra città o solo online. Puoi scegliere tra queste persone, oppure cambiare le tue preferenze.`
+            : "In base ai temi e alle preferenze che hai confermato."}
+        </Text>
         <Card p={first} selected={selected === first.psychologist.id} onPress={() => setSelected(first.psychologist.id)} testID="match-first" />
 
         {others.length ? (

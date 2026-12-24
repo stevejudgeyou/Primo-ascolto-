@@ -168,9 +168,10 @@ def _whole(body: dict) -> List[Segment]:
 
 def _fake_segments(duration_s: float) -> List[Segment]:
     lines = [
-        "Questa è una trascrizione di prova.",
-        "Nessun audio è stato inviato a un servizio esterno.",
-        "Per la trascrizione vera imposta TRANSCRIBE_PROVIDER e la chiave del fornitore.",
+        # Lo legge chi prova l'app: deve capire che non sono le sue parole. Niente frasi di pericolo (vedi risk.py)
+        "Racconto inventato: nella versione di prova la tua voce non viene trascritta.",
+        "Da qualche mese dormo male e la mattina mi sveglio senza energie.",
+        "Al lavoro sono sempre in ansia, e a casa non riesco a parlarne con nessuno.",
     ]
     step = max(duration_s, 3) / len(lines)
     return [Segment(start=i * step, end=(i + 1) * step, text=t) for i, t in enumerate(lines)]
