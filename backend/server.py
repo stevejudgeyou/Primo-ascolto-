@@ -11,11 +11,11 @@ from typing import Annotated, List, Optional
 import jwt
 from bson import ObjectId
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
-from pymongo import ASCENDING, DESCENDING, AsyncMongoClient, IndexModel
+from pymongo import ASCENDING, DESCENDING, AsyncMongoClient, IndexModel, ReturnDocument
 from starlette.middleware.cors import CORSMiddleware
 
 from consent_text import CONSENT_TEXT, CONSENT_VERSION
@@ -27,6 +27,8 @@ from chat import build_router as build_chat_router
 from clinical_consent import build_router as build_clinical_consent_router
 from psy import build_router as build_psy_router, psy_auth
 from push import remove_token, save_token, valid_token
+from ratelimit import per_ip
+from recovery import fingerprint, new_code
 from reminders import reminder_loop
 from retention import delete_person, job_enabled, nightly
 from story import Session, change_option, request_status
@@ -44,7 +46,11 @@ JWT_ALG = "HS256"
 PERSON_TOKEN_DAYS = 30
 
 INDEXES: dict[str, list[IndexModel]] = {
-    "persons": [IndexModel([("created_at", ASCENDING)], name="created_at")],
+    "persons": [
+        IndexModel([("created_at", ASCENDING)], name="created_at"),
+        IndexModel([("recovery.hash", ASCENDING)], name="recovery_unique", unique=True,
+                   partialFilterExpression={"recovery.hash": {"$type": "string"}}),
+    ],
     "admins": [IndexModel([("email", ASCENDING)], name="email_unique", unique=True)],
     "messages": [IndexModel([("session_id", ASCENDING), ("created_at", ASCENDING)], name="session_created")],
     "supervision_requests": [
@@ -90,6 +96,10 @@ class DeleteIn(BaseModel):
     confirm: bool
 
 
+class RecoverIn(BaseModel):
+    code: str = Field(min_length=1, max_length=60)
+
+
 class PushTokenIn(BaseModel):
     token: str = Field(min_length=1, max_length=200)
 
@@ -110,17 +120,19 @@ def person_public(p: Person) -> dict:
         "age_confirmed_at": p.age_confirmed_at,
         "created_at": p.created_at,
         "consent": p.consent.model_dump() if p.consent else None,
+        "recovery_code_at": p.recovery.created_at if p.recovery else None,  # quando l'ha creato, mai il codice
     }
 
 
 bearer = HTTPBearer(auto_error=False)
 
 
-def person_token(person_id: str) -> str:
+def person_token(person_id: str, version: int = 0) -> str:
     return jwt.encode(
         {
             "sub": person_id,
             "role": "person",
+            "tv": version,
             "iat": datetime.now(timezone.utc),
             "exp": datetime.now(timezone.utc) + timedelta(days=PERSON_TOKEN_DAYS),
         },
@@ -139,6 +151,8 @@ async def current_person(
         if payload.get("role") != "person":
             raise ValueError
         doc = await db.persons.find_one({"_id": ObjectId(payload["sub"])})
+        if doc and doc.get("token_version", 0) != payload.get("tv", 0):
+            doc = None  # è rientrata da un altro telefono con il codice
     except Exception:
         doc = None
     if not doc:
@@ -213,7 +227,7 @@ async def get_me(person: Annotated[Person, Depends(current_person)]):
         {"status": st, "can_change": st in ("declined", "expired", "ended") or bool(opt and opt["allowed"])} if st else None
     )
     # Chi apre l'app resta collegato: il token si rinnova a ogni apertura
-    data["token"] = person_token(person.id)
+    data["token"] = person_token(person.id, person.token_version)
     return data
 
 
@@ -224,6 +238,36 @@ async def delete_me(data: DeleteIn, person: Annotated[Person, Depends(current_pe
         raise HTTPException(400, "Conferma la cancellazione")
     await delete_person(db, person.id)
     return {"ok": True}
+
+
+@api.post("/persons/me/recovery-code")
+async def create_recovery_code(response: Response, person: Annotated[Person, Depends(current_person)]):
+    """Crea il codice per rientrare da un altro telefono (vedi recovery.py). Si vede solo in questa risposta."""
+    code = new_code()
+    ts = now_iso()
+    res = await db.persons.update_one(
+        {"_id": ObjectId(person.id)}, {"$set": {"recovery": {"hash": fingerprint(code), "created_at": ts}}}
+    )
+    if res.matched_count == 0:
+        raise HTTPException(401, "Sessione non valida")
+    response.headers["Cache-Control"] = "no-store"
+    return {"code": code, "created_at": ts}
+
+
+@api.post("/persons/recover", dependencies=[Depends(per_ip("person-recover"))])
+async def recover(data: RecoverIn, response: Response):
+    """Rientra con il codice. Gli altri dispositivi escono e non ricevono più avvisi."""
+    h = fingerprint(data.code)
+    doc = h and await db.persons.find_one_and_update(
+        {"recovery.hash": h},
+        {"$inc": {"token_version": 1}, "$set": {"push_tokens": []}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if not doc:
+        # Stessa risposta per codice sbagliato, sostituito o di un account cancellato
+        raise HTTPException(404, "Codice non valido. Controlla di averlo scritto come l'hai salvato.")
+    response.headers["Cache-Control"] = "no-store"
+    return {"token": person_token(str(doc["_id"]), doc["token_version"])}
 
 
 @api.put("/persons/me/push-token")

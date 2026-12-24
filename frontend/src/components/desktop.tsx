@@ -80,7 +80,7 @@ function Panel({ width, height }: { width: number; height: number }) {
 }
 
 // ---------- la cornice ----------
-const PERSON = /^\/($|onboarding|story|account)/;
+const PERSON = /^\/($|onboarding|story|account|recovery)/;
 const PSY_INSIDE = /^\/psy\/(requests|request|chat|profile|studio|supervision)/;
 const MENU = [
   { href: "/psy/requests", label: "Richieste", on: /^\/psy\/(requests|request|chat)/ },

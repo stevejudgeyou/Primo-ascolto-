@@ -47,8 +47,16 @@ class Consent(BaseModel):
     signed_at: str  # ISO, server time
 
 
+class Recovery(BaseModel):
+    """Codice per rientrare da un altro telefono: qui c'è solo l'impronta (vedi recovery.py)."""
+    hash: str
+    created_at: str
+
+
 class Person(BaseDocument):
     alias: str
     age_confirmed_at: str
     created_at: str
     consent: Optional[Consent] = None
+    recovery: Optional[Recovery] = None
+    token_version: int = 0  # cresce quando si rientra con il codice: gli accessi di prima non valgono più

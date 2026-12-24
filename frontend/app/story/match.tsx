@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 
 import { api } from "@/src/api";
 import { NotifyCard } from "@/src/components/notify-card";
+import { RecoveryCard } from "@/src/components/recovery-card";
 import { SessionEmergency } from "@/src/components/emergency";
 import { AccountLink, DeleteNotice } from "@/src/components/retention";
 import { SceneTree, useWide } from "@/src/components/desktop";
@@ -188,6 +189,7 @@ export default function MatchScreen() {
               onPress={() => router.push("/story/chat")}
             />
           )}
+          <RecoveryCard testID="match-recovery" />
           <Pressable testID="match-refresh-button" onPress={load} style={styles.link}>
             <Text style={styles.linkText}>Aggiorna</Text>
           </Pressable>

@@ -53,6 +53,15 @@ export default function AccountScreen() {
           <Feather name="chevron-right" size={20} color={colors.muted} />
         </Pressable>
 
+        <Pressable testID="account-recovery-link" onPress={() => router.push("/recovery")} style={styles.row} accessibilityRole="link">
+          <Feather name="key" size={20} color={colors.onBrandTertiary} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>Codice per cambiare telefono</Text>
+            <Text style={styles.small}>Ti serve per ritrovare racconto e chat se cambi o perdi il telefono.</Text>
+          </View>
+          <Feather name="chevron-right" size={20} color={colors.muted} />
+        </Pressable>
+
         <View style={styles.box} testID="account-retention">
           <Text style={styles.rowTitle}>Cosa conserviamo e per quanto</Text>
           <Text style={styles.small}>
