@@ -8,6 +8,7 @@ Il conteggio sta nella memoria del server: basta per un solo server (come la ver
 Con più server servirà un archivio condiviso.
 RATE_LIMIT_PER_IP=0 spegne il limite (solo per i test automatici).
 """
+import ipaddress
 import os
 import time
 from collections import defaultdict, deque
@@ -27,12 +28,36 @@ def limit() -> int:
 
 
 def client_ip(request: Request) -> str:
-    # Su Render (e dietro qualsiasi proxy) l'indirizzo vero è il primo di X-Forwarded-For
+    """L'indirizzo di chi chiama. Dietro un proxy il primo valore di X-Forwarded-For NON va usato: può
+    scriverlo chi chiama, e cambiandolo a ogni tentativo aggirerebbe il limite.
+
+    Su Render davanti al server c'è Cloudflare, che scrive l'indirizzo vero in CF-Connecting-IP.
+    Senza Cloudflare vale l'ultimo valore di X-Forwarded-For, quello aggiunto dal proxy più vicino a noi.
+    """
     if os.environ.get("TRUST_PROXY", "").lower() == "true":
-        fwd = request.headers.get("x-forwarded-for", "")
-        if fwd:
-            return fwd.split(",")[0].strip()
-    return request.client.host if request.client else "?"
+        cf = same_network(request.headers.get("cf-connecting-ip", ""))
+        if cf:
+            return cf
+        # Più intestazioni con lo stesso nome valgono come una sola lista
+        last = same_network(",".join(request.headers.getlist("x-forwarded-for")).split(",")[-1])
+        if last:
+            return last
+    host = request.client.host if request.client else "?"
+    return same_network(host) or host
+
+
+def same_network(value: str) -> str | None:
+    """Indirizzo controllato, o None. Un IPv6 vale per tutta la sua rete /64: chi ha una connessione di
+    casa ne ha miliardi e potrebbe usarne uno nuovo a ogni tentativo."""
+    try:
+        ip = ipaddress.ip_address(value.strip())
+    except ValueError:
+        return None
+    if ip.version == 6:
+        if ip.ipv4_mapped:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network((int(ip), 64), strict=False))
+    return str(ip)
 
 
 class Limiter:

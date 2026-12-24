@@ -8,6 +8,7 @@
 | Psicologo | la persona scrive in chat | "Hai un nuovo messaggio. Apri l'app per leggerlo." |
 | Psicologo | il messaggio fa scattare il controllo del pericolo | "Hai un messaggio segnato come urgente. Aprilo appena puoi." |
 | Persona | lo psicologo accetta o rifiuta la richiesta | "Hai un aggiornamento. Apri l'app per vederlo." |
+| Persona | può scegliere un altro psicologo: 48 ore senza risposta, o non è più disponibile (solo tra le 9 e le 21) | "Hai un aggiornamento. Apri l'app per vederlo." |
 | Persona | lo psicologo scrive in chat | "Hai un nuovo messaggio. Apri l'app per leggerlo." |
 
 Regole di riservatezza:

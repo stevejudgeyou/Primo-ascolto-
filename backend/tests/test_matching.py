@@ -54,10 +54,26 @@ class TestRank:
         c = C(themes=["sonno", "famiglia"], mode="online")  # a: 3+1=4, b: 6-2=4
         assert [pr.psychologist_id for pr in rank(c, ps)] == ["b", "a"]
 
-    def test_tie_lower_fee_then_gender(self):
-        ps = [P("a", fee_eur=70, gender="donna"), P("b", fee_eur=50, gender="uomo"), P("c", fee_eur=50, gender="donna")]
-        assert [pr.psychologist_id for pr in rank(C(gender="donna"), ps)] == ["c", "b", "a"]
-        assert [pr.psychologist_id for pr in rank(C(gender="uomo"), ps)] == ["b", "c", "a"]
+    def test_gender_preference_before_price_and_score(self):
+        ps = [P("a", fee_eur=70, gender="donna"), P("b", fee_eur=50, gender="uomo", themes=["sonno", "famiglia"]),
+              P("c", fee_eur=50, gender="donna")]
+        c = dict(themes=["sonno", "famiglia"], max_budget_eur=60)
+        assert [pr.psychologist_id for pr in rank(C(gender="donna", **c), ps)] == ["c", "a", "b"]
+        assert [pr.psychologist_id for pr in rank(C(gender="uomo", **c), ps)] == ["b", "c", "a"]
+        assert [pr.psychologist_id for pr in rank(C(**c), ps)] == ["b", "c", "a"]  # indifferente: decide il punteggio
+
+    def test_gender_preference_explained(self):
+        reasons = lambda g, p: score(C(gender=g), P("x", gender=p)).reasons[-1]  # noqa: E731
+        assert reasons("donna", "donna") == "È una psicologa, come preferivi."
+        assert reasons("donna", "uomo") == "È uno psicologo: avevi indicato una psicologa."
+        assert "preferivi" not in reasons("indifferente", "uomo") and "indicato" not in reasons("indifferente", "uomo")
+
+    def test_city_before_gender_except_for_violence(self):
+        base = dict(themes=["sonno", "violenza subita"], modes=["online", "di persona"])
+        ps = [P("vicino", gender="uomo", city="Bologna", **base), P("lontana", gender="donna", city="Torino", **base)]
+        c = dict(mode="di persona", city="Bologna", gender="donna")
+        assert rank(C(themes=["sonno"], **c), ps)[0].psychologist_id == "vicino"
+        assert rank(C(themes=["sonno", "violenza subita"], **c), ps)[0].psychologist_id == "lontana"
 
     def test_same_city_first_when_in_person(self):
         ps = [P("torino", themes=["sonno", "famiglia"], modes=["online", "di persona"], city="Torino", fee_eur=40),

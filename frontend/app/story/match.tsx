@@ -329,9 +329,10 @@ function initials(name: string) {
 
 /** Un'icona per ogni motivo. Quelli che non corrispondono a ciò che la persona ha chiesto devono notarsi. */
 function reasonIcon(r: string) {
-  if (/^Non fa|solo sedute online|, ma a |sopra il tuo budget/.test(r)) return "info";
+  if (/^Non fa|solo sedute online|, ma a |sopra il tuo budget|avevi indicato/.test(r)) return "info";
   if (r.startsWith("Si occupa")) return "heart";
   if (r.startsWith("La tariffa")) return "tag";
+  if (r.includes("come preferivi")) return "user-check";
   return r.includes("online") ? "video" : "map-pin";
 }
 

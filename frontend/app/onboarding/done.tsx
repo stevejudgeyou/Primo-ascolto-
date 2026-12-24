@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
-import { api, setPersonToken } from "@/src/api";
+import { api } from "@/src/api";
 import { HeadScene } from "@/src/components/head-scene";
 import { JOURNEY } from "@/src/components/tree";
 import { ShortPage } from "@/src/components/desktop";
@@ -50,15 +50,6 @@ export default function Done() {
       </ShortPage>
       <Footer ground emergencyID="done-emergency-112">
         <PrimaryButton testID="done-start-story-button" label="Inizia a raccontare" onPress={() => router.push("/story")} />
-        <PrimaryButton
-          testID="done-reset-button"
-          label="Ricomincia (solo per prova)"
-          variant="ghost"
-          onPress={async () => {
-            await setPersonToken(null);
-            router.replace("/");
-          }}
-        />
       </Footer>
     </View>
   );

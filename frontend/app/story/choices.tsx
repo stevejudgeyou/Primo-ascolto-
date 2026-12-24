@@ -192,7 +192,7 @@ export default function ChoicesScreen() {
         <Text style={styles.small}>Lascia vuoto se non lo sai.</Text>
 
         <Text style={styles.section}>Preferisci una psicologa o uno psicologo?</Text>
-        <Text style={styles.small}>Facoltativo. Lo useremo solo per scegliere tra due professionisti ugualmente adatti.</Text>
+        <Text style={styles.small}>Facoltativo. Se scegli, ti proponiamo prima chi corrisponde alla tua preferenza.</Text>
         <Segmented testID="choices-gender" label="Preferisci una psicologa o uno psicologo?" options={GENDER_LABELS} value={gender} onChange={(v) => { setGender(v); setSaved(false); }} />
 
         <ErrorText testID="choices-error" message={error} />
