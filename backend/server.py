@@ -31,7 +31,7 @@ from ratelimit import per_ip
 from recovery import fingerprint, new_code
 from reminders import reminder_loop
 from retention import delete_person, job_enabled, nightly
-from story import Session, change_option, request_status
+from story import Session, change_option, request_status, resume_step
 from story import build_router as build_story_router
 from supervision import build_router as build_supervision_router
 
@@ -150,12 +150,14 @@ async def current_person(
         payload = jwt.decode(creds.credentials, JWT_SECRET, algorithms=[JWT_ALG])
         if payload.get("role") != "person":
             raise ValueError
-        doc = await db.persons.find_one({"_id": ObjectId(payload["sub"])})
-        if doc and doc.get("token_version", 0) != payload.get("tv", 0):
-            doc = None  # è rientrata da un altro telefono con il codice
+        person_id, version = ObjectId(payload["sub"]), payload.get("tv", 0)
     except Exception:
-        doc = None
-    if not doc:
+        raise HTTPException(401, "Sessione non valida") from None
+    # Fuori dal try: se il database non risponde è un errore 500, non un 401,
+    # perché con un 401 l'app dimentica l'accesso e la persona perderebbe il racconto
+    doc = await db.persons.find_one({"_id": person_id})
+    # Versione diversa: è rientrata da un altro telefono con il codice
+    if not doc or doc.get("token_version", 0) != version:
         raise HTTPException(401, "Sessione non valida")
     return Person.from_mongo(doc)
 
@@ -221,6 +223,7 @@ async def get_me(person: Annotated[Person, Depends(current_person)]):
     data["current_session"] = {"id": str(doc["_id"]), "status": doc["status"], "mode": doc["mode"]} if doc else None
     # La richiesta allo psicologo: la home ci porta la persona e le dice se può scegliere un altro
     s = Session.from_mongo(doc) if doc else None
+    data["step"] = resume_step(s) if s else None
     st = request_status(s.match) if s else None
     opt = await change_option(db, s) if st else None
     data["request"] = (

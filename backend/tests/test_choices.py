@@ -39,6 +39,25 @@ class TestChoices:
         c = r.json()["choices"]
         assert c["city"] is None and c["max_budget_eur"] is None and c["gender"] == "indifferente"
 
+    def test_resume_step(self):
+        """"Riprendi da dove eri" porta al punto giusto, non sempre all'inizio della rilettura."""
+        h = new_person("TEST_Resume")
+        step = lambda: requests.get(f"{API}/persons/me", headers=h).json()["step"]
+        assert step() is None
+        requests.post(f"{API}/sessions", json={"mode": "audio"}, headers=h)
+        assert step() == "record"
+        requests.post(f"{API}/sessions", json={"mode": "text"}, headers=h)
+        assert step() == "write"
+        sid, _ = text_story(h, ["Dormo male da mesi."])
+        assert step() == "sent"
+        requests.post(f"{API}/sessions/{sid}/review", headers=h)
+        assert step() == "review"
+        requests.post(f"{API}/sessions/{sid}/review/confirm", headers=h)
+        wait_analysis(h)
+        assert step() == "choices"
+        requests.put(f"{API}/sessions/{sid}/choices", json=OK, headers=h)
+        assert step() == "match"
+
     def test_validation(self):
         h = new_person("TEST_ChoicesBad")
         sid = confirmed_story(h)

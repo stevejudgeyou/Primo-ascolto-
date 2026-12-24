@@ -278,6 +278,18 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def resume_step(s: Session) -> str:
+    """A che punto è il racconto: "Riprendi da dove eri" porta lì."""
+    if s.status == "draft":
+        return "write" if s.mode == "text" else "record"
+    if not s.review:
+        return "sent"
+    if s.choices:
+        return "match"
+    # Finché l'analisi non è pronta si resta su Rileggi: lì si aspetta o si riprova
+    return "choices" if s.review.confirmed_at and s.analysis and s.analysis.status == "done" else "review"
+
+
 def session_public(s: Session) -> dict:
     return {
         "id": s.id,
