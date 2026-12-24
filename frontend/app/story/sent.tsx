@@ -21,7 +21,14 @@ export default function StorySent() {
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState("");
 
-  const load = useCallback(() => api<StorySession>("/sessions/current", { auth: true }).then(setS), []);
+  const load = useCallback(
+    () =>
+      api<StorySession | null>("/sessions/current", { auth: true }).then((cur) => {
+        if (cur) setS(cur);
+        else router.replace("/"); // racconto cancellato dopo 30 giorni: la home lo spiega
+      }),
+    [],
+  );
 
   useEffect(() => {
     load().catch(() => router.replace("/"));

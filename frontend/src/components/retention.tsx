@@ -20,7 +20,7 @@ export function DeleteNotice({ deleteAt, testID }: { deleteAt: string | null; te
       <Text style={styles.text}>
         {soon ? <Text style={styles.strong}>Attenzione: </Text> : null}
         Per proteggere i tuoi dati, se nessuno psicologo accetta la tua richiesta entro il{" "}
-        <Text style={styles.strong}>{fmtDay(deleteAt)}</Text> cancelleremo il racconto e il tuo account.
+        <Text style={styles.strong}>{fmtDay(deleteAt)}</Text> cancelleremo il racconto. Il tuo account resta.
       </Text>
     </View>
   );

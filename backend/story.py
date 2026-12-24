@@ -874,7 +874,7 @@ def build_router(db, current_person) -> APIRouter:
     return router
 
 
-STORY_DAYS = 30  # senza psicologo che accetta, dopo 30 giorni si cancella tutto
+STORY_DAYS = 30  # senza psicologo che accetta, dopo 30 giorni si cancella il racconto (l'account resta)
 GRACE_DAYS = 7  # dopo un rifiuto o una scadenza, almeno 7 giorni per scegliere ancora
 
 

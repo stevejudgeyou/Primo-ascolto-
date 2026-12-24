@@ -40,7 +40,7 @@ export type StorySession = {
   } | null;
   choices: Choices | null;
   match: Match | null;
-  delete_at: string | null; // Step 12: senza psicologo che accetta, tutto si cancella in questa data
+  delete_at: string | null; // Step 12: senza psicologo che accetta, il racconto si cancella in questa data
 };
 
 export type Psychologist = {

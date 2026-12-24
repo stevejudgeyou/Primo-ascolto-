@@ -11,8 +11,10 @@ import { IS_DEMO } from "@/src/components/demo-banner";
 import { usePanelTree, useWide } from "@/src/components/desktop";
 import { HeadScene } from "@/src/components/head-scene";
 import { LogoMark } from "@/src/components/logo";
+import { AccountLink } from "@/src/components/retention";
 import { JOURNEY } from "@/src/components/tree";
 import { EmergencyLine, ErrorText, Footer, PrimaryButton } from "@/src/components/ui";
+import { fmtDay } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 const POINTS = [
@@ -38,6 +40,7 @@ export default function Welcome() {
   // Lo psicologo non risponde o non è disponibile: si può scegliere un altro
   const [update, setUpdate] = useState(false);
   const [sent, setSent] = useState(false);
+  const [deletedAt, setDeletedAt] = useState<string | null>(null); // racconto cancellato dopo 30 giorni, account rimasto
   // Il server non risponde: l'accesso resta sul telefono, si può riprovare
   const [offline, setOffline] = useState(false);
   const [restarting, setRestarting] = useState(false);
@@ -57,10 +60,13 @@ export default function Welcome() {
             ? "/onboarding/consent"
             : me.step
               ? `/story/${me.step as "record" | "write" | "sent" | "review" | "choices" | "match"}`
-              : "/onboarding/done";
+              : me.story_deleted_at
+                ? "/story"
+                : "/onboarding/done";
         setResume(next);
         setUpdate(!!me.request?.can_change);
         setSent(!!me.request);
+        setDeletedAt(me.story_deleted_at);
         setOffline(false);
       } catch (e) {
         // Solo se l'accesso non vale più si dimentica: con la rete assente la persona perderebbe il racconto
@@ -127,6 +133,15 @@ export default function Welcome() {
           <Text style={styles.updateText}>C&apos;è un aggiornamento sulla tua richiesta.</Text>
         </View>
       ) : null}
+      {resume && deletedAt && !offline && !restarting ? (
+        <View style={styles.update} testID="welcome-story-deleted">
+          <Feather name="info" size={20} color={colors.onWarm} />
+          <Text style={styles.updateText}>
+            Il {fmtDay(deletedAt)} abbiamo cancellato il tuo racconto, per proteggere i tuoi dati. Il tuo account c&apos;è ancora: quando vuoi
+            puoi raccontare di nuovo.
+          </Text>
+        </View>
+      ) : null}
       {offline ? (
         <>
           <ErrorText testID="welcome-offline" message="Non riusciamo a collegarci. Quello che hai già salvato resta: riprova tra poco." />
@@ -147,7 +162,8 @@ export default function Welcome() {
         </>
       ) : resume ? (
         <>
-          <PrimaryButton testID="welcome-resume-button" label={sent ? "Vai alla tua richiesta" : "Riprendi da dove eri"} onPress={() => router.push(resume)} />
+          <PrimaryButton testID="welcome-resume-button" label={deletedAt ? "Inizia un nuovo racconto" : sent ? "Vai alla tua richiesta" : "Riprendi da dove eri"} onPress={() => router.push(resume)} />
+          {deletedAt ? <AccountLink testID="welcome-account-link" /> : null}
           {IS_DEMO ? (
             <PrimaryButton testID="welcome-restart-button" label="Ricomincia da capo (solo in prova)" variant="link" onPress={() => setRestarting(true)} />
           ) : null}

@@ -70,10 +70,12 @@ export default function AccountScreen() {
             {audio?.deleted_at ? ` La tua è stata cancellata il ${fmtDay(audio.deleted_at)}.` : ""}
           </Text>
           <Text style={styles.small}>
-            • Se nessuno psicologo accetta entro 30 giorni, cancelliamo racconto, analisi e account.
+            • Se nessuno psicologo accetta entro 30 giorni, cancelliamo racconto, analisi e richieste.
             {session?.delete_at ? ` Per te: il ${fmtDay(session.delete_at)}.` : ""}
           </Text>
           <Text style={styles.small}>• Se uno psicologo accetta, racconto e chat restano finché non cancelli il tuo account.</Text>
+          <Text style={styles.small}>• Il tuo account resta anche dopo: puoi raccontare di nuovo quando vuoi, o cancellarlo qui sotto.</Text>
+          <Text style={styles.small}>• Se non apri l&apos;app per un anno, per rientrare ti serve il codice.</Text>
           <Text style={styles.small}>• I tuoi dati personali sono cifrati e li vede solo lo psicologo a cui li condividi.</Text>
         </View>
 

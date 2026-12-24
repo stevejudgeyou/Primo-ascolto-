@@ -3,6 +3,7 @@ import asyncio
 import os
 from datetime import datetime, timedelta, timezone
 
+import jwt
 import requests
 from bson import ObjectId
 from pymongo import AsyncMongoClient, MongoClient
@@ -78,15 +79,23 @@ class TestStoryRetention:
         created = datetime.fromisoformat(db.sessions.find_one({"_id": ObjectId(sid)})["created_at"])
         assert datetime.fromisoformat(d["delete_at"]) == created + timedelta(days=30)
 
-    def test_old_unaccepted_story_deleted_with_account(self):
+    def test_old_unaccepted_story_deleted_account_stays(self):
         h = new_person("TEST_RetOld")
         sid, _ = text_story(h, ["Racconto vecchio."])
         pid = person_id(h)
         db.sessions.update_one({"_id": ObjectId(sid)}, {"$set": {"created_at": ago(31)}})
         assert run_sweep()["stories"] >= 1
         assert db.sessions.find_one({"_id": ObjectId(sid)}) is None
-        assert db.persons.find_one({"_id": ObjectId(pid)}) is None
-        assert requests.get(f"{API}/persons/me", headers=h).status_code == 401
+        # l'account resta, anche se è vecchio e anche ai controlli delle notti dopo
+        db.persons.update_one({"_id": ObjectId(pid)}, {"$set": {"created_at": ago(31)}})
+        run_sweep()
+        me = requests.get(f"{API}/persons/me", headers=h).json()
+        assert me["id"] == pid and me["consent"] and me["step"] is None and me["story_deleted_at"]
+        # si può raccontare di nuovo, senza rifare il consenso
+        r = requests.post(f"{API}/sessions", json={"mode": "text"}, headers=h)
+        assert r.status_code in (200, 201) and r.json()["id"] != sid
+        me = requests.get(f"{API}/persons/me", headers=h).json()
+        assert me["step"] == "write" and me["story_deleted_at"] is None
 
     def test_recent_story_kept(self):
         h = new_person("TEST_RetNew")
@@ -191,4 +200,6 @@ class TestTokenRenewal:
     def test_me_returns_fresh_token(self):
         h = new_person("TEST_RetToken")
         tok = requests.get(f"{API}/persons/me", headers=h).json()["token"]
+        # l'accesso dura quanto serve per ritrovare l'account, non 30 giorni come il racconto
+        assert jwt.decode(tok, options={"verify_signature": False})["exp"] > (datetime.now(timezone.utc) + timedelta(days=360)).timestamp()
         assert tok and requests.get(f"{API}/persons/me", headers={"Authorization": f"Bearer {tok}"}).status_code == 200

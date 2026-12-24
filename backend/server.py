@@ -43,7 +43,7 @@ client = AsyncMongoClient(os.environ["MONGO_URL"], tz_aware=True)
 db = client[os.environ["DB_NAME"]]
 JWT_SECRET = os.environ["JWT_SECRET"]
 JWT_ALG = "HS256"
-PERSON_TOKEN_DAYS = 30
+PERSON_TOKEN_DAYS = 365  # dall'ultima apertura dell'app: senza email né password, scaduto questo si rientra solo con il codice
 
 INDEXES: dict[str, list[IndexModel]] = {
     "persons": [
@@ -224,6 +224,8 @@ async def get_me(person: Annotated[Person, Depends(current_person)]):
     # La richiesta allo psicologo: la home ci porta la persona e le dice se può scegliere un altro
     s = Session.from_mongo(doc) if doc else None
     data["step"] = resume_step(s) if s else None
+    # Nessun racconto perché l'abbiamo cancellato noi: la home lo dice e propone di iniziarne un altro
+    data["story_deleted_at"] = None if s else person.story_deleted_at
     st = request_status(s.match) if s else None
     opt = await change_option(db, s) if st else None
     data["request"] = (

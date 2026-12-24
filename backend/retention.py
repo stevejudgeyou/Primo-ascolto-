@@ -3,10 +3,10 @@
 Regole (decise con Stefano, dicembre 2026):
 - Audio: si cancella appena la persona conferma il testo in "Rileggi" (vedi story.confirm_review).
   Il controllo notturno cancella anche quelli rimasti per errore.
-- Racconto non accettato: se nessuno psicologo accetta entro 30 giorni, si cancella tutto
-  (racconto, trascrizione, analisi, scelte, dati personali e account). Dopo un rifiuto o una
-  scadenza restano almeno 7 giorni per scegliere ancora (vedi story.story_delete_at).
-  La persona vede la data nell'app.
+- Racconto non accettato: se nessuno psicologo accetta entro 30 giorni, si cancellano racconto,
+  trascrizione, analisi, scelte, richieste e chat. Dopo un rifiuto o una scadenza restano almeno
+  7 giorni per scegliere ancora (vedi story.story_delete_at). La persona vede la data nell'app.
+  L'account resta (deciso da Stefano, 24/12/2026): la home lo dice e si può raccontare di nuovo.
 - Persona che non ha mai iniziato un racconto: account cancellato dopo 30 giorni.
 - La persona e lo psicologo possono cancellare il loro account quando vogliono.
 
@@ -93,17 +93,19 @@ async def sweep(db, at: Optional[datetime] = None) -> dict:
         await drop_audio(db, Session.from_mongo(doc))
         out["audio"] += 1
 
-    # 2. Racconti che nessuno psicologo ha accettato: si cancella tutto, account compreso
+    # 2. Racconti che nessuno psicologo ha accettato: si cancella il racconto con tutto ciò che contiene, non l'account
     old = (at - timedelta(days=STORY_DAYS)).isoformat()
     async for doc in db.sessions.find({"created_at": {"$lt": old}, "match.status": {"$ne": "accepted"}}):
         s = Session.from_mongo(doc)
         when = story_delete_at(s)
         if when and datetime.fromisoformat(when) <= at:
-            await delete_person(db, s.person_id)
+            # Prima il segno sull'account, poi la cancellazione: senza, il punto 3 lo prenderebbe per uno mai usato
+            await db.persons.update_one({"_id": ObjectId(s.person_id)}, {"$set": {"story_deleted_at": at.isoformat()}})
+            await delete_session(db, doc)
             out["stories"] += 1
 
-    # 3. Account senza racconto da più di 30 giorni
-    async for p in db.persons.find({"created_at": {"$lt": old}}, {"_id": 1}):
+    # 3. Account che non hanno mai avuto un racconto, dopo 30 giorni
+    async for p in db.persons.find({"created_at": {"$lt": old}, "story_deleted_at": None}, {"_id": 1}):
         if not await db.sessions.find_one({"person_id": str(p["_id"])}, {"_id": 1}):
             await db.persons.delete_one({"_id": p["_id"]})
             out["persons"] += 1
