@@ -14,25 +14,26 @@
 // - `bloom`: l'albero fiorisce quando lo psicologo accetta la richiesta.
 // - Quando cambia schermata l'albero riparte da dove era rimasto e cresce piano
 //   (1,8 secondi). Con "riduci movimento" attivo sul telefono cambia senza animazione.
-// - A dicembre ha le palline e, quando è grande, lucine che si accendono e
-//   spengono piano (ciclo di 4 secondi, mai lampeggi).
-// - `leaves`: se si tocca l'albero si scuote e scendono foglioline verde vivo che
-//   si posano sulla testa (circa 3 secondi). Ogni tocco fa cadere foglie nuove in
+// - Dal 1° dicembre all'8 gennaio ha palline, stella e fili di lucine (vedi christmas.tsx).
+// - `leaves`: se si tocca l'albero si scuote e scendono foglioline uguali a quelle
+//   della chioma (stessa forma, stessi tre verdi, stessa grandezza), che si posano sulla testa (circa 3 secondi). Ogni tocco fa cadere foglie nuove in
 //   punti a caso, senza fermare quelle già in volo. Con "riduci movimento" non
 //   succede nulla.
 // - Se la persona torna indietro o esce, l'albero resta com'era: non "perde" mai nulla.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Image, Pressable, useWindowDimensions } from "react-native";
+import { Image, Pressable, useWindowDimensions, View } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withDelay,
-  withRepeat,
   withSequence,
   withTiming,
 } from "react-native-reanimated";
+import Svg, { Path } from "react-native-svg";
+
+import { type Crown, Garland, isChristmas, Star } from "@/src/components/christmas";
 
 /** Quanto è cresciuto l'albero in ogni tappa del percorso della persona. */
 export const JOURNEY = {
@@ -80,7 +81,7 @@ const PLAIN = [
   require("@/assets/tree/g19.png"),
   require("@/assets/tree/g20.png"),
 ];
-// A dicembre: le palline compaiono quando la chioma è aperta (dalla tappa 0).
+// A Natale: le palline compaiono quando la chioma è aperta (dalla tappa 0).
 const FESTIVE_FROM = 0;
 const FESTIVE = [
   require("@/assets/tree/x00.png"),
@@ -131,26 +132,43 @@ export const PIVOT_X = 0.546;
 const PIVOT_Y = 0.677;
 // Cima della calotta (in proporzione all'altezza): lì si posano le foglioline.
 const DOME_TOP = 0.672;
-// Lucine sulla chioma piena: [x, y] in proporzione all'immagine.
-const LED_SPOTS: [number, number][] = [
-  [0.216, 0.214],
-  [0.315, 0.257],
-  [0.431, 0.236],
-  [0.547, 0.264],
-  [0.664, 0.221],
-  [0.282, 0.143],
-  [0.481, 0.121],
-  [0.63, 0.15],
-  [0.382, 0.186],
-];
-const LED_COLORS = ["#f2c14e", "#e07a66", "#7fb6e0", "#f6f1d0", "#b9a0e0"];
-/** Verdi vivi: le foglioline sono fresche, non secche. */
-const LEAF_COLORS = ["#4fae66", "#7cc98a", "#3f9a58", "#6cc07f"];
-const LEAF_EDGE = "#2f6b44";
+// Le stesse foglie del modello 3D da cui viene l'albero: forma a goccia doppia,
+// tre verdi netti (ombra, medio, luce) e nessun contorno.
+const LEAF_SHAPE = "M50 0Q92 50 50 100Q8 50 50 0Z";
+const LEAF_TONES = { shade: "#5d7f78", mid: "#7fb48f", light: "#b9dcc0" };
 
-/** Vero a dicembre. `now` serve solo ai test. */
-export function isChristmas(now: Date = new Date()) {
-  return now.getMonth() === 11;
+/** Dov'è la chioma a questa tappa (misurata sulle immagini), dall'alto del riquadro. */
+function crownBox(step: number, width: number): Crown {
+  const k = step / 20;
+  const at = (from: number, to: number) => from + (to - from) * k;
+  const left = at(0.42, 0.07) * width;
+  return {
+    left,
+    top: 0,
+    width: at(0.736, 0.866) * width - left,
+    height: (at(0.614, 0.333) - TOPS[step]) * width * ASPECT,
+    peakX: at(0.604, 0.53) * width,
+  };
+}
+
+/** Una foglia nuova in un punto a caso della chioma, del verde che la chioma ha lì (luce in alto a sinistra). */
+function newDrop(id: number, crown: Crown, landing: number): Drop {
+  const angle = Math.random() * 2 * Math.PI;
+  const r = 0.9 * Math.sqrt(Math.random());
+  const nx = r * Math.cos(angle);
+  const ny = r * Math.sin(angle);
+  const light = -0.6 * (nx + ny);
+  return {
+    id,
+    x: crown.left + (crown.width * (1 + nx)) / 2,
+    y: crown.top + (crown.height * (1 + ny)) / 2,
+    dx: (Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 22),
+    delay: Math.random() * 700,
+    color: light > 0.3 ? LEAF_TONES.light : light > -0.45 ? LEAF_TONES.mid : LEAF_TONES.shade,
+    size: Math.max(7, crown.width * (0.06 + Math.random() * 0.035)),
+    turn: Math.random() * 360,
+    land: Math.random() * landing,
+  };
 }
 
 // Ultima crescita mostrata, per riprendere da lì quando si cambia schermata.
@@ -230,6 +248,7 @@ export function Tree({
   const height = fullH * (1 - top);
   // Dove si posano le foglioline (la cima della testa), dall'alto del riquadro.
   const groundY = (DOME_TOP - top) * fullH;
+  const crown = crownBox(step, width);
   const source =
     step === 20 && bloom
       ? festive
@@ -253,18 +272,8 @@ export function Tree({
         );
         // Ogni tocco: foglie nuove in punti a caso della chioma, con tempi e
         // direzioni a caso. Quelle già in volo continuano per conto loro.
-        const crownTop = (TOPS[step] + 0.03) * fullH - top * fullH;
-        const crownH = Math.max(16, (DOME_TOP - TOPS[step]) * fullH * 0.4);
         const n = 7 + Math.floor(Math.random() * 5);
-        const fresh = Array.from({ length: n }, () => ({
-          id: nextId.current++,
-          x: width * (0.3 + Math.random() * 0.48),
-          y: crownTop + crownH * (0.3 + Math.random() * 0.7),
-          dx: (Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 22),
-          delay: Math.random() * 700,
-          color: LEAF_COLORS[Math.floor(Math.random() * LEAF_COLORS.length)],
-          land: Math.random() * 0.06 * fullH,
-        }));
+        const fresh = Array.from({ length: n }, () => newDrop(nextId.current++, crown, 0.06 * fullH));
         setDrops((d) => [...d.slice(-30), ...fresh]);
       }}
       style={{ width, height, overflow: "hidden" }}
@@ -296,24 +305,17 @@ export function Tree({
           source={source}
           style={{ position: "absolute", width, height: fullH }}
         />
-        {festive && lights && !bloom && g >= 0.95
-          ? LED_SPOTS.map(([lx, ly], i) => (
-              <Led
-                key={i}
-                x={lx * width}
-                y={ly * fullH}
-                size={Math.max(3, width / 60)}
-                color={LED_COLORS[i % LED_COLORS.length]}
-                delay={((i * 0.7) % 4) * 1000}
-              />
-            ))
-          : null}
+        {festive ? (
+          <View pointerEvents="none" style={{ position: "absolute", left: 0, top: top * fullH, width, height }}>
+            {lights && !bloom ? <Garland crown={crown} /> : null}
+            <Star crown={crown} />
+          </View>
+        ) : null}
       </Animated.View>
       {drops.map((d) => (
         <FallingLeaf
           key={d.id}
           {...d}
-          size={Math.max(6, width / 26)}
           groundY={groundY + d.land}
           onDone={removeDrop}
         />
@@ -329,10 +331,13 @@ type Drop = {
   dx: number;
   delay: number;
   color: string;
+  size: number;
+  /** Come è girata la foglia quando si stacca (gradi). */
+  turn: number;
   land: number;
 };
 
-/** Una fogliolina che volteggia piano e si posa sul prato, poi sparisce. */
+/** Una fogliolina che volteggia piano e si posa sulla testa, poi sparisce. */
 function FallingLeaf({
   id,
   x,
@@ -341,10 +346,10 @@ function FallingLeaf({
   delay,
   color,
   size,
+  turn,
   groundY,
   onDone,
 }: Omit<Drop, "land"> & {
-  size: number;
   groundY: number;
   onDone: (id: number) => void;
 }) {
@@ -365,7 +370,9 @@ function FallingLeaf({
       transform: [
         { translateX: dx * v + Math.sin(v * Math.PI * 3) * 8 },
         { translateY: Math.max(0, groundY - y - 3) * fall },
-        { rotate: `${Math.sin(v * Math.PI * 3) * 40}deg` },
+        { rotate: `${turn + Math.sin(v * Math.PI * 3) * 40}deg` },
+        // Gira su sé stessa mentre scende: la si vede ora di piatto, ora di taglio
+        { scaleX: 0.35 + 0.65 * Math.abs(Math.cos(v * Math.PI * 2)) },
       ],
     };
   });
@@ -376,73 +383,16 @@ function FallingLeaf({
         {
           position: "absolute",
           left: x - size / 2,
-          top: y - size * 0.3,
-          width: size,
-          height: size * 0.6,
-          borderTopLeftRadius: size * 0.6,
-          borderBottomRightRadius: size * 0.6,
-          backgroundColor: color,
-          borderWidth: 0.8,
-          borderColor: LEAF_EDGE,
-        },
-        style,
-      ]}
-    />
-  );
-}
-
-function Led({
-  x,
-  y,
-  size,
-  color,
-  delay,
-}: {
-  x: number;
-  y: number;
-  size: number;
-  color: string;
-  delay: number;
-}) {
-  const reduceMotion = useReducedMotion();
-  const glow = useSharedValue(reduceMotion ? 0.9 : 0.25);
-
-  useEffect(() => {
-    if (reduceMotion) {
-      glow.value = 0.9;
-      return;
-    }
-    // 2 s per accendersi e 2 s per spegnersi: luce morbida, niente lampeggi.
-    glow.value = withDelay(
-      delay,
-      withRepeat(
-        withTiming(1, { duration: 2000, easing: Easing.inOut(Easing.sin) }),
-        -1,
-        true,
-      ),
-    );
-  }, [delay, glow, reduceMotion]);
-
-  const style = useAnimatedStyle(() => ({ opacity: glow.value }));
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        {
-          position: "absolute",
-          left: x - size / 2,
           top: y - size / 2,
           width: size,
           height: size,
-          borderRadius: size / 2,
-          backgroundColor: color,
-          shadowColor: color,
-          shadowOpacity: 0.9,
-          shadowRadius: size,
-          shadowOffset: { width: 0, height: 0 },
         },
         style,
       ]}
-    />
+    >
+      <Svg width={size} height={size} viewBox="0 0 100 100">
+        <Path d={LEAF_SHAPE} fill={color} />
+      </Svg>
+    </Animated.View>
   );
 }
