@@ -73,7 +73,7 @@ export default function AccountScreen() {
             • Se nessuno psicologo accetta entro 30 giorni, cancelliamo racconto, analisi e richieste.
             {session?.delete_at ? ` Per te: il ${fmtDay(session.delete_at)}.` : ""}
           </Text>
-          <Text style={styles.small}>• Se uno psicologo accetta, racconto e chat restano finché non cancelli il tuo account.</Text>
+          <Text style={styles.small}>• Se uno psicologo accetta, racconto, chat e incontri restano finché non cancelli il tuo account.</Text>
           <Text style={styles.small}>• Il tuo account resta anche dopo: puoi raccontare di nuovo quando vuoi. Se però non apri l&apos;app per 12 mesi, cancelliamo anche quello. Ogni volta che la apri, i 12 mesi ripartono.</Text>
           <Text style={styles.small}>• Se uno psicologo ti ha accettato, dopo 12 mesi l&apos;account resta, ma per rientrare ti serve il codice.</Text>
           <Text style={styles.small}>• I tuoi dati personali sono cifrati e li vede solo lo psicologo a cui li condividi.</Text>
@@ -83,7 +83,7 @@ export default function AccountScreen() {
           <Text {...h2} style={styles.rowTitle}>Cancella il mio account</Text>
           <Text style={styles.small}>
             Cancelliamo subito e per sempre il racconto, l&apos;analisi, la chat e i tuoi dati personali. Non si può annullare.
-            Lo psicologo che hai scelto non vedrà più la tua richiesta né la chat. Se hai firmato il suo consenso informato, può averne già
+            Se hai un incontro in programma, viene annullato. Lo psicologo che hai scelto non vedrà più la tua richiesta né la chat. Se hai firmato il suo consenso informato, può averne già
             scaricato una copia: quella non possiamo cancellarla noi.
           </Text>
           {confirming ? (

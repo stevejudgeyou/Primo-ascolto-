@@ -81,6 +81,8 @@ def _apply(doc: dict, text_fn, obj_fn) -> dict:
     for p in (out.get("match") or {}).get("proposals") or []:
         for k in ("shared_themes", "reasons"):
             p[k] = obj_fn(p[k])
+    if out.get("booking"):
+        out["booking"]["data"] = obj_fn(out["booking"]["data"])
     if out.get("safety"):
         out["safety"]["answer"] = text_fn(out["safety"]["answer"])
     return out

@@ -20,7 +20,7 @@ from gridfs.errors import NoFile
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
-from datacrypt import open_session_doc, seal, seal_obj, seal_session_doc, unseal
+from datacrypt import open_session_doc, seal, seal_obj, seal_session_doc, unseal, unseal_obj
 from models import BaseDocument, Person
 from matching import Proposal, Psychologist, psychologist_public, rank
 from analysis import MODES, THEME_GROUPS, THEMES, Analysis, call_model, provider_name as analysis_provider, verify
@@ -67,6 +67,7 @@ class Session(BaseDocument):
     analysis: Optional[Analysis] = None
     choices: Optional["Choices"] = None
     match: Optional["Match"] = None
+    booking: Optional["Booking"] = None  # il primo incontro con lo psicologo di adesso (booking.py)
     tried_ids: List[str] = []  # Step 9: psicologi che hanno rifiutato o non hanno risposto in tempo
 
     @classmethod
@@ -167,6 +168,42 @@ class Match(BaseModel):
     psy_read_at: Optional[str] = None
 
 
+class BookingSlot(BaseModel):
+    id: str
+    start: str  # UTC
+    mode: Literal["online", "di persona"]
+
+
+class BookingData(BaseModel):
+    """La parte cifrata nel database: quando, dove e come ci si vede dice già che la persona è seguita."""
+    slots: List[BookingSlot] = []  # gli orari proposti
+    minutes: int
+    fee_eur: int
+    place: Optional[str] = None
+    online_info: Optional[str] = None
+    start: Optional[str] = None  # l'orario scelto
+    mode: Optional[Literal["online", "di persona"]] = None
+    previous: Optional[str] = None  # l'incontro che era fissato prima di questo cambiamento
+
+
+class Booking(BaseModel):
+    """Il primo incontro (vedi booking.py)."""
+    status: Literal["proposed", "booked", "asked", "cancelled"]
+    by: Literal["person", "psy"]  # chi ha fatto l'ultimo cambiamento
+    rev: str  # cambia a ogni modifica: nessuno conferma qualcosa che nel frattempo è cambiato
+    updated_at: str
+    psy_active_at: str  # l'ultima volta che lo psicologo ha proposto o disdetto: vale come una risposta
+    data: BookingData
+
+    @classmethod
+    def from_doc(cls, doc: dict) -> "Booking":
+        return cls.model_validate({**doc, "data": unseal_obj(doc["data"])})
+
+
+def booking_end(b: Booking) -> datetime:
+    return datetime.fromisoformat(b.data.start) + timedelta(minutes=b.data.minutes)
+
+
 REQUEST_HOURS = 48
 
 
@@ -195,6 +232,8 @@ async def change_option(db, s: "Session") -> Optional[dict]:
     - "unavailable": non è più verificato o non esiste più, si può cambiare subito;
     - "no_reply": ha accettato ma non risponde; si può cambiare dopo REQUEST_HOURS dal primo messaggio
       rimasto senza risposta (o dall'accettazione, se non ha ancora scritto nessuno).
+      Proporre o disdire un incontro vale come una risposta; chiedere altri orari vale come un messaggio.
+      Con un incontro fissato non c'è niente da aspettare: chi non lo vuole più lo disdice.
     """
     st = request_status(s.match)
     if st not in ("pending", "accepted"):
@@ -204,14 +243,26 @@ async def change_option(db, s: "Session") -> Optional[dict]:
         return {"allowed": True, "reason": "unavailable", "from": None}
     if st == "pending":
         return None  # vale già la scadenza della richiesta
+    b = s.booking
+    if b and b.status == "booked" and booking_end(b) > datetime.now(timezone.utc):
+        return None
     q = {"session_id": s.id, "psy_id": s.match.chosen_id}
-    last = await db.messages.find_one({**q, "sender": "psy"}, {"created_at": 1}, sort=[("created_at", -1)])
+    msg = await db.messages.find_one({**q, "sender": "psy"}, {"created_at": 1}, sort=[("created_at", -1)])
+    replies = [msg["created_at"]] if msg else []
+    if b:
+        replies.append(b.psy_active_at)
+        if b.status == "booked":  # l'incontro c'è stato: si riparte da lì
+            replies.append(booking_end(b).isoformat())
+    last = max(replies, default=None)
     waiting = await db.messages.find_one(
-        {**q, "sender": "person", **({"created_at": {"$gt": last["created_at"]}} if last else {})},
+        {**q, "sender": "person", **({"created_at": {"$gt": last}} if last else {})},
         {"created_at": 1},
         sort=[("created_at", 1)],
     )
-    since = waiting["created_at"] if waiting else (None if last else s.match.responded_at)
+    asks = [waiting["created_at"]] if waiting else []
+    if b and b.status == "asked" and b.updated_at > last:
+        asks.append(b.updated_at)
+    since = min(asks) if asks else (None if last else s.match.responded_at)
     if not since:
         return None
     when = datetime.fromisoformat(since) + timedelta(hours=REQUEST_HOURS)
@@ -863,7 +914,7 @@ def build_router(db, current_person) -> APIRouter:
             {
                 "$set": {"match.status": "ended", "match.ended_at": now_iso(), "match.ended_by": "person"},
                 "$addToSet": {"tried_ids": old},
-                "$unset": {"clinical_consent": ""},
+                "$unset": {"clinical_consent": "", "booking": ""},
             },
         )
         if res.matched_count == 0:

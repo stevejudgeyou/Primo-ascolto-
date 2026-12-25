@@ -28,8 +28,9 @@ from bson import ObjectId
 
 from datacrypt import seal_legacy_sessions
 
+from push import notify
 from supervision import delete_for_psychologist
-from story import STORY_DAYS, Session, delete_audio_file, drop_audio, request_status, story_delete_at
+from story import STORY_DAYS, Session, booking_end, delete_audio_file, drop_audio, request_status, story_delete_at
 
 logger = logging.getLogger(__name__)
 
@@ -53,11 +54,22 @@ async def delete_session(db, doc: dict) -> None:
     await db.sessions.delete_one({"_id": doc["_id"]})
 
 
+def has_meeting(s: Session) -> bool:
+    """C'è un incontro fissato che deve ancora esserci (o è in corso)?"""
+    return bool(request_status(s.match) == "accepted" and s.booking and s.booking.status == "booked" and booking_end(s.booking) > now())
+
+
 async def delete_person(db, person_id: str) -> None:
-    """Cancella l'account della persona: racconti, audio, chat, dati personali, consenso."""
+    """Cancella l'account della persona: racconti, audio, chat, incontro, dati personali, consenso."""
+    waiting = []
     async for doc in db.sessions.find({"person_id": person_id}):
+        s = Session.from_mongo(doc)
+        if has_meeting(s):
+            waiting.append(s.match.chosen_id)
         await delete_session(db, doc)
     await db.persons.delete_one({"_id": ObjectId(person_id)})
+    for psy_id in waiting:  # lo psicologo non deve aspettare qualcuno che non verrà
+        await notify(db, "psy", psy_id, "psy_booking_gone")
 
 
 async def delete_psychologist(db, psy_id: str) -> int:
@@ -76,9 +88,11 @@ async def delete_psychologist(db, psy_id: str) -> int:
                 {
                     "$set": {"match.status": "ended", "match.ended_at": ts},
                     "$addToSet": {"tried_ids": psy_id},
-                    "$unset": {"clinical_consent": ""},
+                    "$unset": {"clinical_consent": "", "booking": ""},
                 },
             )
+            if has_meeting(s):
+                await notify(db, "person", s.person_id, "person_update")
             closed += 1
     await db.messages.delete_many({"psy_id": psy_id})
     await delete_for_psychologist(db, psy_id)

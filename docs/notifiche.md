@@ -7,6 +7,9 @@
 | Psicologo | arriva una nuova richiesta | "Hai una nuova richiesta. Apri l'app per leggerla." |
 | Psicologo | la persona scrive in chat | "Hai un nuovo messaggio. Apri l'app per leggerlo." |
 | Psicologo | il messaggio fa scattare il controllo del pericolo | "Hai un messaggio segnato come urgente. Aprilo appena puoi." |
+| Psicologo | la persona sceglie, sposta o disdice un incontro, o chiede altri orari | "Hai un aggiornamento su un incontro. Apri l'app per vederlo." |
+| Psicologo | la persona con un incontro fissato cancella il suo account | "Un incontro è stato annullato e non è più in elenco. Apri l'app per vedere quelli rimasti." |
+| Persona | lo psicologo propone, sposta o disdice un incontro | "Hai un aggiornamento. Apri l'app per vederlo." |
 | Persona | lo psicologo accetta o rifiuta la richiesta | "Hai un aggiornamento. Apri l'app per vederlo." |
 | Persona | può scegliere un altro psicologo: 48 ore senza risposta, o non è più disponibile (solo tra le 9 e le 21) | "Hai un aggiornamento. Apri l'app per vederlo." |
 | Persona | non apre l'app da 11 mesi: dopo 12 l'account si cancella (solo tra le 9 e le 21) | "Non apri l'app da molto tempo. Aprila se vuoi tenere il tuo account." |

@@ -55,7 +55,7 @@ def test_expired_request_one_generic_notice_only_by_day():
         h, sid, _ = story_to(pid)
         t = phone(h)
         run()
-        assert count(t) == 0 and home(h) == {"status": "pending", "can_change": False}
+        assert count(t) == 0 and home(h) == {"status": "pending", "can_change": False, "booking": None}
         expire(sid)
         run(NIGHT)
         # il server di prova ha lo stesso controllo in sottofondo: qui conta che non ne arrivino due
@@ -64,7 +64,7 @@ def test_expired_request_one_generic_notice_only_by_day():
         got = pushes(t, 1)
         assert [d["notice"] for d in got] == ["person_update"]
         assert_generic(got)
-        assert home(h) == {"status": "expired", "can_change": True}
+        assert home(h) == {"status": "expired", "can_change": True, "booking": None}
     finally:
         pause(ph)
 
@@ -84,7 +84,7 @@ def test_accepted_without_reply():
         move_messages(sid, "person", 49)
         run()
         run()
-        assert len(pushes(t, 1)) == 1 and home(h) == {"status": "accepted", "can_change": True}
+        assert len(pushes(t, 1)) == 1 and home(h) == {"status": "accepted", "can_change": True, "booking": None}
         # risponde, poi sparisce di nuovo: è un caso nuovo, quindi un avviso nuovo
         requests.post(f"{API}/psy/requests/{sid}/chat", json={"text": "Eccomi."}, headers=ph)
         assert len(pushes(t, 2)) == 2
