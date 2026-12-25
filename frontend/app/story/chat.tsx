@@ -116,7 +116,7 @@ export default function PersonChat() {
           <Pressable testID="chat-change-banner" accessibilityRole="button" onPress={() => router.replace("/story/match")} style={styles.cc}>
             <Feather name="info" size={18} color={colors.onSurface} />
             <Text style={styles.ccText}>
-              {change.reason === "unavailable" ? "In questo momento non è disponibile." : "Non ti ha ancora risposto."} Se vuoi, puoi scegliere un altro
+              {change.reason === "unavailable" ? "In questo momento non è disponibile." : change.reason === "cancelled" ? "L'incontro è stato disdetto." : "Non ti ha ancora risposto."} Se vuoi, puoi scegliere un altro
               psicologo.
             </Text>
             <Feather name="chevron-right" size={18} color={colors.brandPrimary} />

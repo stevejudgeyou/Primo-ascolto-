@@ -162,13 +162,15 @@ export default function MatchScreen() {
           {change?.allowed ? (
             <View style={styles.change} testID="match-change-box">
               <Text style={styles.stateTitle}>
-                {change.reason === "unavailable" ? "In questo momento non è disponibile" : "Non ti ha ancora risposto"}
+                {change.reason === "unavailable" ? "In questo momento non è disponibile" : change.reason === "cancelled" ? "Preferisci un altro psicologo?" : "Non ti ha ancora risposto"}
               </Text>
               <Text style={styles.small}>
                 {changing
                   ? `Confermi? ${chosen.psychologist.name} non vedrà più il tuo racconto e i tuoi dati${pending ? "" : ", e la vostra chat verrà cancellata"}. Non si può annullare.`
                   : change.reason === "unavailable"
                     ? "Puoi aspettare oppure scegliere un altro psicologo. Il tuo racconto resta: non devi rifarlo."
+                    : change.reason === "cancelled"
+                      ? "Dopo una disdetta puoi scegliere subito un'altra persona, senza spiegare il motivo. Il tuo racconto resta: non devi rifarlo."
                     : "Sono passate più di 48 ore. Puoi aspettare ancora oppure scegliere un altro psicologo. Il tuo racconto resta: non devi rifarlo."}
               </Text>
               {changing ? (

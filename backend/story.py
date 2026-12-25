@@ -193,6 +193,9 @@ class Booking(BaseModel):
     rev: str  # cambia a ogni modifica: nessuno conferma qualcosa che nel frattempo è cambiato
     updated_at: str
     psy_active_at: str  # l'ultima volta che lo psicologo ha proposto o disdetto: vale come una risposta
+    # L'incontro è stato disdetto, da chiunque dei due: la persona può scegliere subito un altro psicologo.
+    # Resta vero se lo psicologo propone altri orari; torna falso quando lei ne sceglie uno o ne chiede altri.
+    free_to_change: bool = False
     data: BookingData
 
     @classmethod
@@ -230,6 +233,7 @@ async def change_option(db, s: "Session") -> Optional[dict]:
     None = non c'è niente da aspettare (nessuna richiesta aperta, oppure lo psicologo ha risposto per ultimo).
     Altrimenti {"allowed", "reason", "from"}:
     - "unavailable": non è più verificato o non esiste più, si può cambiare subito;
+    - "cancelled": l'incontro è stato disdetto, si può cambiare subito (chi non si trova bene non deve aspettare);
     - "no_reply": ha accettato ma non risponde; si può cambiare dopo REQUEST_HOURS dal primo messaggio
       rimasto senza risposta (o dall'accettazione, se non ha ancora scritto nessuno).
       Proporre o disdire un incontro vale come una risposta; chiedere altri orari vale come un messaggio.
@@ -241,6 +245,8 @@ async def change_option(db, s: "Session") -> Optional[dict]:
     psy = await find_psychologist(db, s.match.chosen_id)
     if not psy or not psy.get("albo_verified"):
         return {"allowed": True, "reason": "unavailable", "from": None}
+    if st == "accepted" and s.booking and s.booking.free_to_change:
+        return {"allowed": True, "reason": "cancelled", "from": None}
     if st == "pending":
         return None  # vale già la scadenza della richiesta
     b = s.booking
@@ -907,7 +913,7 @@ def build_router(db, current_person) -> APIRouter:
         s = await own_session(session_id, person)
         opt = await change_option(db, s)
         if not opt or not opt["allowed"]:
-            raise HTTPException(409, "Per ora la richiesta è ancora aperta: puoi cambiare solo se lo psicologo non risponde")
+            raise HTTPException(409, "Per ora la richiesta è ancora aperta: puoi cambiare se lo psicologo non risponde o dopo aver disdetto l'incontro")
         old = s.match.chosen_id
         res = await db.sessions.update_one(
             {"_id": ObjectId(s.id), "match.chosen_id": old, "match.chosen_at": s.match.chosen_at, "match.status": s.match.status},

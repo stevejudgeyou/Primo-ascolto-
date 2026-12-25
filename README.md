@@ -31,7 +31,7 @@ propone lo psicologo. Specifica di prodotto e PRD: vedi `docs/`.
 | 13b | Supervisione di gruppo (2-8 posti, iscrizione, chat di gruppo; quota 6 € a partecipante solo indicata) e sponsorizzazione attivata dall'admin (19 €/mese solo indicati; etichetta "Sponsorizzato" in cima all'elenco supervisori, mai nello smistamento delle persone) | fatto |
 | Extra | "Password dimenticata" per gli psicologi: link via email (Brevo in produzione, finto in sviluppo), valido un'ora e una sola volta; chiude gli accessi aperti sugli altri dispositivi (`backend/mailer.py`) | fatto |
 | Extra | Albero stilizzato in alto (benvenuto e testate); a dicembre palline e lucine che si accendono piano, ferme con "riduci movimento" (`frontend/src/components/tree.tsx`). Tolta la foto esterna dal benvenuto | fatto |
-| Extra | Prenotare il primo incontro (`backend/booking.py`): lo psicologo che ha accettato propone fino a 6 orari con prezzo e durata, la persona ne sceglie uno, tutti e due possono spostare o disdire; giorno, ora e luogo cifrati, niente pagamenti in app | fatto |
+| Extra | Prenotare il primo incontro (`backend/booking.py`): lo psicologo che ha accettato propone fino a 6 orari con prezzo e durata, la persona ne sceglie uno, tutti e due possono spostare o disdire; dopo una disdetta la persona può scegliere subito un altro psicologo; giorno, ora e luogo cifrati, niente pagamenti in app | fatto |
 
 ## Provarla sul computer
 

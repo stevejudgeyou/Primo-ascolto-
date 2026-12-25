@@ -236,7 +236,7 @@ async def get_me(person: Annotated[Person, Depends(current_person)]):
     data["request"] = (
         {
             "status": st,
-            "can_change": st in ("declined", "expired", "ended") or bool(opt and opt["allowed"]),
+            "can_change": st in ("declined", "expired", "ended") or bool(opt and opt["allowed"] and opt["reason"] != "cancelled"),
             "booking": booking_summary(s.booking) if st == "accepted" else None,
         }
         if st else None

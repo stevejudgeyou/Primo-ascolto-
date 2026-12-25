@@ -35,8 +35,8 @@ async def reason_to_notify(db, s: Session) -> Optional[str]:
     if request_status(s.match) == "expired":
         return f"expired:{s.match.chosen_at}"
     opt = await change_option(db, s)
-    if not opt or not opt["allowed"]:
-        return None
+    if not opt or not opt["allowed"] or opt["reason"] == "cancelled":
+        return None  # la disdetta l'ha fatta la persona, oppure ha già avuto il suo avviso (booking.py)
     return f"{opt['reason']}:{opt['from'] or s.match.chosen_at}"
 
 

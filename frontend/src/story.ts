@@ -71,7 +71,7 @@ export type Match = {
 };
 
 /** Si può scegliere un altro psicologo? null = non c'è niente da aspettare. */
-export type ChangeOption = { allowed: boolean; reason: "no_reply" | "unavailable"; from: string | null };
+export type ChangeOption = { allowed: boolean; reason: "no_reply" | "unavailable" | "cancelled"; from: string | null };
 
 export function fmtDay(iso: string | null): string {
   if (!iso) return "";

@@ -28,6 +28,7 @@ export type Booking = {
 export type PersonBooking = Booking & {
   psychologist_name: string;
   psychologist_available: boolean;
+  free_to_change: boolean; // dopo una disdetta può scegliere subito un altro psicologo
   identity_shared: boolean;
   has_identity: boolean;
 };
