@@ -5,6 +5,7 @@ Uso (dalla cartella backend):
   .venv/bin/python admin_psy.py approva EMAIL      # dopo aver controllato l'Albo
   .venv/bin/python admin_psy.py revoca EMAIL       # toglie la verifica: non viene più proposto
   .venv/bin/python admin_psy.py crea-admin EMAIL   # crea (o reimposta) l'accesso al pannello: chiede la password
+  .venv/bin/python admin_psy.py azzera-codice EMAIL  # telefono e codici di riserva persi: il secondo codice si rifà da capo
 
 Prima di approvare: cerca nome e numero sull'Albo dell'Ordine regionale indicato.
 """
@@ -59,10 +60,21 @@ def main(argv):
         db.admins.update_one(
             {"email": email},
             {"$set": {"email": email, "password_hash": hash_password(password), "failed_logins": 0, "locked_until": None},
+             "$inc": {"sv": 1},  # chiude gli accessi aperti con la password vecchia; il secondo codice resta
              "$setOnInsert": {"created_at": datetime.now(timezone.utc).isoformat()}},
             upsert=True,
         )
         print(f"Accesso al pannello pronto per {email}")
+        return 0
+    if cmd == "azzera-codice" and len(argv) == 3:
+        from admin_2fa import RESET  # noqa: E402
+        from psy import norm_email  # noqa: E402
+
+        email = norm_email(argv[2])
+        if db.admins.update_one({"email": email}, RESET).matched_count == 0:
+            print(f"Nessun accesso al pannello con email {email}")
+            return 1
+        print(f"Secondo codice azzerato per {email}: si attiva di nuovo al prossimo accesso, dopo la password.")
         return 0
     print(__doc__)
     return 2

@@ -42,6 +42,18 @@ export async function setAdminToken(token: string | null) {
   else await storage.secureSet(ADMIN_TOKEN_KEY, token);
 }
 
+// L'attivazione del secondo codice a metà: se il browser ricarica la pagina mentre si apre l'app dei codici, si riprende da lì
+export const ADMIN_SETUP_KEY = "admin_setup";
+
+export async function getAdminSetup(): Promise<string | null> {
+  return storage.secureGet(ADMIN_SETUP_KEY, null);
+}
+
+export async function setAdminSetup(ticket: string | null) {
+  if (ticket === null) await storage.secureRemove(ADMIN_SETUP_KEY);
+  else await storage.secureSet(ADMIN_SETUP_KEY, ticket);
+}
+
 export class ApiError extends Error {
   constructor(message: string, public status: number) {
     super(message);

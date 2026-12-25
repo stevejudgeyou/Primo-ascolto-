@@ -7,6 +7,7 @@ from bson import ObjectId
 from pymongo import MongoClient
 
 import admin_psy
+from admin_2fa import current_step, totp
 from conftest import API
 from test_choices import confirmed_story
 from test_chat import IDENTITY, accepted_pair
@@ -19,14 +20,24 @@ db = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
 
 
 def admin():
+    """Accesso completo: password, poi attivazione del secondo codice (sempre da zero)."""
+    ticket = password_step()
+    secret = requests.post(f"{API}/admin/2fa/setup", json={"ticket": ticket}).json()["secret"]
+    r = requests.post(f"{API}/admin/2fa/enable", json={"ticket": ticket, "code": totp(secret, current_step())})
+    assert r.status_code == 200, r.text
+    return auth(r.json()["token"])
+
+
+def password_step():
     os.environ["ADMIN_PASSWORD"] = ADMIN_PW
     try:
         assert admin_psy.main(["x", "crea-admin", ADMIN_EMAIL]) == 0
     finally:
         del os.environ["ADMIN_PASSWORD"]
+    assert admin_psy.main(["x", "azzera-codice", ADMIN_EMAIL]) == 0
     r = requests.post(f"{API}/admin/login", json={"email": ADMIN_EMAIL.upper(), "password": ADMIN_PW})
-    assert r.status_code == 200, r.text
-    return auth(r.json()["token"])
+    assert r.status_code == 200 and r.json()["step"] == "setup" and "token" not in r.json(), r.text
+    return r.json()["ticket"]
 
 
 def hours_ago(h):
