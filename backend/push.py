@@ -60,6 +60,12 @@ NOTICES = {
         "body": "Hai un aggiornamento. Apri l'app per vederlo.",
         "url": "/story/match",
     },
+    # 30 giorni prima di cancellare un account non usato da 12 mesi: aprire l'app basta per tenerlo
+    "person_unused": {
+        "title": "AscoltaMente",
+        "body": "Non apri l'app da molto tempo. Aprila se vuoi tenere il tuo account.",
+        "url": "/",
+    },
     "person_new_message": {
         "title": "AscoltaMente",
         "body": "Hai un nuovo messaggio. Apri l'app per leggerlo.",

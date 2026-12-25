@@ -160,6 +160,10 @@ async def current_person(
     # Versione diversa: è rientrata da un altro telefono con il codice
     if not doc or doc.get("token_version", 0) != version:
         raise HTTPException(401, "Sessione non valida")
+    # Ultimo utilizzo, per la cancellazione dopo 12 mesi (retention.py). Basta il giorno: una scrittura al giorno
+    ts = now_iso()
+    if (doc.get("last_seen_at") or "")[:10] != ts[:10]:
+        await db.persons.update_one({"_id": person_id}, {"$set": {"last_seen_at": ts}, "$unset": {"unused_notice_at": ""}})
     return Person.from_mongo(doc)
 
 
@@ -211,7 +215,7 @@ async def create_person(data: PersonCreate):
     if not data.age_confirmed:
         raise HTTPException(400, "Il servizio è riservato a persone maggiorenni")
     ts = now_iso()
-    person = Person(alias=alias, age_confirmed_at=ts, created_at=ts)
+    person = Person(alias=alias, age_confirmed_at=ts, created_at=ts, last_seen_at=ts)
     res = await db.persons.insert_one(person.to_mongo())
     person.id = str(res.inserted_id)
     return {"token": person_token(person.id), "person": person_public(person)}
