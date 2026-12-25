@@ -260,7 +260,7 @@ export default function PsyProfileScreen() {
           <Text {...h2} style={own.statusTitle}>Cancella il mio account</Text>
           <Text style={own.statusText}>
             Cancelliamo il profilo e le chat. Le persone che ti hanno scelto potranno scegliere un altro professionista. Prima
-            salva ciò che ti serve per la tua documentazione: dopo non potremo recuperare nulla.
+            scarica i consensi firmati: devi conservarli tu per 5 anni, e dopo non potremo recuperare nulla.
           </Text>
           {deleting ? (
             <View style={{ gap: spacing.sm }}>

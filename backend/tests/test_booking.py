@@ -291,3 +291,55 @@ class TestWaiting:
         assert person(h, sid)["psychologist_available"] is False
         assert pick(h, sid).status_code == 409
         assert change(h, sid)["reason"] == "unavailable"
+
+
+class TestChangeAfterCancelling:
+    """Chi disdice non deve aspettare 48 ore per scegliere un altro psicologo."""
+
+    def test_person_cancels_and_changes_at_once(self, pair):
+        ph, h, sid = pair
+        propose(ph, sid)
+        assert do_change(h, sid).status_code == 409
+        pick(h, sid)
+        write(h, sid, "Un messaggio privato")
+        assert change(h, sid) is None and do_change(h, sid).status_code == 409  # prima si disdice
+        assert act(h, sid, "cancel").json()["free_to_change"] is True
+        assert change(h, sid) == {"allowed": True, "reason": "cancelled", "from": None}
+        # la home non parla di "aggiornamento": l'ha fatto lei
+        assert requests.get(f"{API}/persons/me", headers=h).json()["request"]["can_change"] is False
+        m = do_change(h, sid).json()["match"]
+        assert m["status"] == "ended" and m["ended_by"] == "person"
+        raw = db.sessions.find_one({"_id": ObjectId(sid)})
+        assert "booking" not in raw and db.messages.count_documents({"session_id": sid}) == 0
+        assert requests.get(f"{API}/psy/requests/{sid}/booking", headers=ph).status_code in (404, 409)
+
+    def test_new_proposal_does_not_take_the_choice_away(self, pair):
+        ph, h, sid = pair
+        propose(ph, sid)
+        pick(h, sid)
+        act(h, sid, "cancel")
+        propose(ph, sid, slot(6), rev=psy(ph, sid)["rev"])
+        assert change(h, sid)["reason"] == "cancelled"
+        requests.post(f"{API}/psy/requests/{sid}/booking/cancel", json={"rev": psy(ph, sid)["rev"]}, headers=ph)
+        assert change(h, sid)["reason"] == "cancelled"
+        propose(ph, sid, slot(6), rev=psy(ph, sid)["rev"])
+        assert pick(h, sid).json()["free_to_change"] is False and change(h, sid) is None
+
+    def test_asking_other_times_means_staying(self, pair):
+        ph, h, sid = pair
+        propose(ph, sid)
+        pick(h, sid)
+        act(h, sid, "cancel")
+        act(h, sid, "ask")
+        assert change(h, sid)["reason"] == "no_reply" and do_change(h, sid).status_code == 409
+
+    def test_psychologist_cancels(self, pair):
+        ph, h, sid = pair
+        propose(ph, sid)
+        # ritirare degli orari mai scelti non è una disdetta
+        requests.post(f"{API}/psy/requests/{sid}/booking/cancel", json={"rev": psy(ph, sid)["rev"]}, headers=ph)
+        assert change(h, sid) is None
+        propose(ph, sid, rev=psy(ph, sid)["rev"])
+        pick(h, sid)
+        requests.post(f"{API}/psy/requests/{sid}/booking/cancel", json={"rev": psy(ph, sid)["rev"]}, headers=ph)
+        assert change(h, sid)["reason"] == "cancelled"

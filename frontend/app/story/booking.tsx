@@ -83,6 +83,11 @@ export default function PersonBookingScreen() {
   const choosing = usable && (b.status === "proposed" || (b.status === "booked" && asking === "move")) && slots.length > 0;
   const chat = <PrimaryButton testID="booking-chat-button" label="Apri la chat" variant="ghost" onPress={() => router.push("/story/chat")} />;
 
+  // La conferma sta nella pagina della richiesta, che spiega che cosa succede a racconto e chat
+  const other = b.free_to_change ? (
+    <PrimaryButton testID="booking-change-psy-button" label="Scegli un altro psicologo" variant={b.status === "cancelled" ? "ghost" : "link"} onPress={() => router.dismissTo("/story/match")} />
+  ) : null;
+
   const title = {
     none: "Il primo incontro",
     proposed: b.previous_label ? "Scegli un nuovo orario" : "Scegli quando vedervi",
@@ -120,9 +125,9 @@ export default function PersonBookingScreen() {
         {b.status === "cancelled" ? (
           <Text style={styles.body}>
             {b.by === "person"
-              ? `Hai disdetto l'incontro di ${b.previous_label}. Lo abbiamo detto a ${name}. Se cambi idea, puoi chiedere altri orari quando vuoi.`
+              ? `Hai disdetto l'incontro di ${b.previous_label}. Lo abbiamo detto a ${name}. Puoi chiedere altri orari quando vuoi, oppure scegliere un altro psicologo: non devi spiegare il motivo.`
               : b.previous_label
-                ? `${name} ha disdetto l'incontro di ${b.previous_label}. Puoi chiedere altri orari, o scrivere in chat.`
+                ? `${name} ha disdetto l'incontro di ${b.previous_label}. Puoi chiedere altri orari, scrivere in chat, oppure scegliere un altro psicologo.`
                 : `${name} ha ritirato gli orari che ti aveva proposto. Puoi chiederne altri, o scrivere in chat.`}
           </Text>
         ) : null}
@@ -200,7 +205,7 @@ export default function PersonBookingScreen() {
           <Text style={styles.body}>Non ci sono altri orari già proposti. Puoi chiederne di nuovi: l&apos;incontro di adesso verrà disdetto.</Text>
         ) : null}
         {asking === "cancel" ? (
-          <Notice testID="booking-cancel-ask">Vuoi disdire l&apos;incontro di {b.label}? Lo diremo subito a {name}. Non devi spiegare il motivo.</Notice>
+          <Notice testID="booking-cancel-ask">Vuoi disdire l&apos;incontro di {b.label}? Lo diremo subito a {name}. Non devi spiegare il motivo. Dopo potrai chiedere altri orari o scegliere un altro psicologo.</Notice>
         ) : null}
         {asking === "ask" ? (
           <Notice testID="booking-ask-ask">
@@ -227,7 +232,7 @@ export default function PersonBookingScreen() {
           <>
             <PrimaryButton testID="booking-choose-button" label={asking === "move" ? "Sposta a questo orario" : "Confermo questo orario"} loading={busy} onPress={confirm} />
             <PrimaryButton testID="booking-ask-button" label="Nessuno va bene: chiedi altri orari" variant="ghost" onPress={() => setAsking("ask")} />
-            {asking === "move" ? <PrimaryButton testID="booking-back" label="Torna indietro" variant="link" onPress={() => setAsking(null)} /> : null}
+            {asking === "move" ? <PrimaryButton testID="booking-back" label="Torna indietro" variant="link" onPress={() => setAsking(null)} /> : other}
           </>
         ) : asking === "move" ? (
           <>
@@ -242,7 +247,7 @@ export default function PersonBookingScreen() {
         ) : usable && (b.status === "proposed" || b.status === "cancelled") ? (
           <>
             <PrimaryButton testID="booking-ask-now-button" label="Chiedi altri orari" loading={busy} onPress={() => act("ask")} />
-            {chat}
+            {other ?? chat}
           </>
         ) : (
           chat

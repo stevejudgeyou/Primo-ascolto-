@@ -55,6 +55,12 @@ NOTICES = {
         "body": "Un incontro è stato annullato e non è più in elenco. Apri l'app per vedere quelli rimasti.",
         "url": "/psy/requests",
     },
+    # Un consenso firmato da scaricare prima che si cancelli (handover.py)
+    "psy_document": {
+        "title": "AscoltaMente",
+        "body": "Hai un documento da scaricare e conservare. Apri l'app entro 30 giorni.",
+        "url": "/psy/requests",
+    },
     "person_update": {
         "title": "AscoltaMente",
         "body": "Hai un aggiornamento. Apri l'app per vederlo.",

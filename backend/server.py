@@ -58,6 +58,9 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("requester_id", ASCENDING), ("created_at", DESCENDING)], name="requester_created"),
         IndexModel([("supervisor_id", ASCENDING), ("created_at", DESCENDING)], name="supervisor_created"),
     ],
+    "consent_handover": [
+        IndexModel([("psy_id", ASCENDING), ("consent.text_sha256", ASCENDING)], name="psy_consent", unique=True),
+    ],
     "supervision_messages": [
         IndexModel([("request_id", ASCENDING), ("created_at", ASCENDING)], name="request_created"),
         IndexModel([("group_id", ASCENDING), ("created_at", ASCENDING)], name="group_created"),
@@ -236,7 +239,7 @@ async def get_me(person: Annotated[Person, Depends(current_person)]):
     data["request"] = (
         {
             "status": st,
-            "can_change": st in ("declined", "expired", "ended") or bool(opt and opt["allowed"]),
+            "can_change": st in ("declined", "expired", "ended") or bool(opt and opt["allowed"] and opt["reason"] != "cancelled"),
             "booking": booking_summary(s.booking) if st == "accepted" else None,
         }
         if st else None

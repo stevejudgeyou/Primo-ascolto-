@@ -1,9 +1,13 @@
 # Consenso informato dello psicologo compilato dall'app: dati dello studio, firma, PDF, conferma al colloquio
 import requests
+from bson import ObjectId
 
 from conftest import API
 from test_chat import IDENTITY, accepted_pair, db
+from test_psy import PASSWORD
+from test_push import assert_generic, new_token, pushes
 from test_requests import pause, verified_psy
+from test_retention import ago, run_sweep
 from test_story_api import new_person
 
 STUDIO = {
@@ -22,6 +26,21 @@ STUDIO = {
     "insurance_policy": "POL-998877",
 }
 SIG = {"paths": ["M10,10 L60,40 L90,20", "M20,50 l0.5,0.5"], "width": 300, "height": 120}
+
+
+def signed_pair():
+    ph, h, sid = shared_pair()
+    requests.put(f"{API}/psy/me/studio", json=STUDIO, headers=ph)
+    cc = requests.post(f"{API}/psy/requests/{sid}/clinical-consent", headers=ph).json()
+    r = requests.post(f"{API}/sessions/{sid}/clinical-consent/sign", json={"text_sha256": cc["text_sha256"], "signature": SIG}, headers=h)
+    assert r.status_code == 200, r.text
+    return ph, h, sid
+
+
+def documents(ph):
+    r = requests.get(f"{API}/psy/documents", headers=ph)
+    assert r.status_code == 200, r.text
+    return r.json()["documents"]
 
 
 def shared_pair():
@@ -160,12 +179,73 @@ class TestFlow:
         finally:
             pause(ph)
 
-    def test_deleted_with_person_account(self):
+    def test_unsigned_deleted_with_person_account(self):
         ph, h, sid = shared_pair()
         try:
             requests.put(f"{API}/psy/me/studio", json=STUDIO, headers=ph)
             cc = requests.post(f"{API}/psy/requests/{sid}/clinical-consent", headers=ph).json()
             assert requests.post(f"{API}/persons/me/delete", json={"confirm": True}, headers=h).status_code == 200
             assert db.sessions.find_one({"clinical_consent.text_sha256": cc["text_sha256"]}) is None
+            assert documents(ph) == []  # non firmato: non resta niente
         finally:
             pause(ph)
+
+
+class TestLeftToThePsychologist:
+    """La persona va via: il consenso firmato resta da scaricare per 30 giorni (handover.py)."""
+
+    def test_change_keeps_only_the_signed_consent(self):
+        ph, h, sid = signed_pair()
+        token = new_token()
+        try:
+            requests.put(f"{API}/psy/me/push-token", json={"token": token}, headers=ph)
+            assert documents(ph) == []  # finché la persona c'è, si scarica dalla chat
+            db.sessions.update_one({"_id": ObjectId(sid)}, {"$set": {"match.responded_at": ago(3)}})
+            db.messages.update_many({"session_id": sid}, {"$set": {"created_at": ago(3)}})
+            r = requests.post(f"{API}/sessions/{sid}/match/change", headers=h)
+            assert r.status_code == 200, r.text
+            assert "clinical_consent" not in db.sessions.find_one({"_id": ObjectId(sid)})
+            assert db.messages.count_documents({"session_id": sid}) == 0
+            assert requests.get(f"{API}/psy/requests/{sid}/clinical-consent", headers=ph).status_code == 404
+            (d,) = documents(ph)
+            assert d["signer_name"] == "Luna Rossi" and d["downloaded_at"] is None
+            raw = db.consent_handover.find_one({"_id": ObjectId(d["id"])})
+            assert "Rossi" not in str(raw) and sid not in str(raw)  # cifrato e senza legami con il racconto
+            got = pushes(token, 1)
+            assert [x["notice"] for x in got] == ["psy_document"]
+            assert_generic(got)
+
+            link = requests.post(f"{API}/psy/documents/{d['id']}/pdf-link", headers=ph).json()["path"]
+            pdf = requests.get(f"{API}{link}")
+            assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
+            assert documents(ph)[0]["downloaded_at"]
+        finally:
+            pause(ph)
+
+    def test_person_deletes_account(self):
+        ph, h, sid = signed_pair()
+        other, _ = verified_psy()
+        try:
+            assert requests.post(f"{API}/persons/me/delete", json={"confirm": True}, headers=h).status_code == 200
+            assert db.sessions.find_one({"_id": ObjectId(sid)}) is None
+            (d,) = documents(ph)
+            # nessun altro può vederlo
+            assert documents(other) == []
+            assert requests.post(f"{API}/psy/documents/{d['id']}/pdf-link", headers=other).status_code == 404
+            assert requests.get(f"{API}/psy/documents").status_code == 401
+            link = requests.post(f"{API}/psy/documents/{d['id']}/pdf-link", headers=ph).json()["path"]
+            run_sweep()
+            assert len(documents(ph)) == 1
+            db.consent_handover.update_one({"_id": ObjectId(d["id"])}, {"$set": {"delete_at": ago(1)}})
+            run_sweep()
+            assert documents(ph) == [] and requests.get(f"{API}{link}").status_code == 404
+        finally:
+            pause(ph)
+            pause(other)
+
+    def test_deleted_with_the_psychologist(self):
+        ph, h, sid = signed_pair()
+        requests.post(f"{API}/persons/me/delete", json={"confirm": True}, headers=h)
+        (d,) = documents(ph)
+        assert requests.post(f"{API}/psy/me/delete", json={"password": PASSWORD}, headers=ph).status_code == 200
+        assert db.consent_handover.find_one({"_id": ObjectId(d["id"])}) is None
