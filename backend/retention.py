@@ -7,6 +7,10 @@ Regole (decise con Stefano, dicembre 2026):
   trascrizione, analisi, scelte, richieste e chat. Dopo un rifiuto o una scadenza restano almeno
   7 giorni per scegliere ancora (vedi story.story_delete_at). La persona vede la data nell'app.
   L'account resta (deciso da Stefano, 24/12/2026): la home lo dice e si può raccontare di nuovo.
+- Account non usato: dopo 12 mesi senza aprire l'app si cancella anche l'account (deciso da Stefano,
+  24/12/2026). 30 giorni prima parte un avviso generico a chi ha le notifiche (vedi reminders.py).
+  Chi ha un racconto accettato NON rientra nella regola: insieme all'account sparirebbero la chat e il
+  consenso firmato che servono anche allo psicologo (termine da decidere con il consulente).
 - Persona che non ha mai iniziato un racconto: account cancellato dopo 30 giorni.
 - La persona e lo psicologo possono cancellare il loro account quando vogliono.
 
@@ -31,6 +35,8 @@ logger = logging.getLogger(__name__)
 
 ROME = ZoneInfo("Europe/Rome")
 NIGHT_HOUR = 3
+UNUSED_DAYS = 365  # come la durata dell'accesso (server.PERSON_TOKEN_DAYS)
+UNUSED_NOTICE_DAYS = 30  # quanto prima parte l'avviso
 
 
 def now() -> datetime:
@@ -83,7 +89,7 @@ async def delete_psychologist(db, psy_id: str) -> int:
 async def sweep(db, at: Optional[datetime] = None) -> dict:
     """Il controllo notturno. Restituisce quante cose ha cancellato (solo numeri, niente contenuti)."""
     at = at or now()
-    out = {"audio": 0, "stories": 0, "persons": 0, "sealed": 0}
+    out = {"audio": 0, "stories": 0, "persons": 0, "unused": 0, "sealed": 0}
 
     # 0. Racconti salvati in chiaro prima della cifratura (datacrypt.py): si cifrano
     out["sealed"] = await seal_legacy_sessions(db)
@@ -109,6 +115,16 @@ async def sweep(db, at: Optional[datetime] = None) -> dict:
         if not await db.sessions.find_one({"person_id": str(p["_id"])}, {"_id": 1}):
             await db.persons.delete_one({"_id": p["_id"]})
             out["persons"] += 1
+
+    # 4. Account rimasti senza racconto e non usati da 12 mesi
+    # Per quelli creati prima di questa regola non sappiamo l'ultimo utilizzo: i 12 mesi partono da oggi
+    await db.persons.update_many({"last_seen_at": None}, {"$set": {"last_seen_at": at.isoformat()}})
+    limit = (at - timedelta(days=UNUSED_DAYS)).isoformat()
+    async for p in db.persons.find({"last_seen_at": {"$lt": limit}}, {"_id": 1}):
+        if not await db.sessions.find_one({"person_id": str(p["_id"])}, {"_id": 1}):
+            # La data si ricontrolla qui: se la persona rientra proprio adesso, l'account resta
+            res = await db.persons.delete_one({"_id": p["_id"], "last_seen_at": {"$lt": limit}})
+            out["unused"] += res.deleted_count
 
     logger.info("Controllo conservazione dati: %s", out)
     return out

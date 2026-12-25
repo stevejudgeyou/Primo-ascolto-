@@ -141,6 +141,37 @@ class TestStoryRetention:
         assert run_sweep()["persons"] >= 1
         assert db.persons.find_one({"_id": ObjectId(pid)}) is None
 
+    def test_unused_account_deleted_after_12_months(self):
+        h = new_person("TEST_RetUnused")
+        sid, _ = text_story(h, ["Racconto vecchio."])
+        pid = ObjectId(person_id(h))
+        db.sessions.update_one({"_id": ObjectId(sid)}, {"$set": {"created_at": ago(31)}})
+        run_sweep()
+        seen = lambda days: db.persons.update_one({"_id": pid}, {"$set": {"last_seen_at": ago(days)}})
+        seen(364)
+        run_sweep()
+        assert db.persons.find_one({"_id": pid})
+        # aprire l'app fa ripartire i 12 mesi
+        requests.get(f"{API}/persons/me", headers=h)
+        assert db.persons.find_one({"_id": pid})["last_seen_at"] > ago(1)
+        # account di prima di questa regola: si parte da oggi, non si cancella
+        db.persons.update_one({"_id": pid}, {"$unset": {"last_seen_at": ""}})
+        run_sweep()
+        assert db.persons.find_one({"_id": pid})["last_seen_at"] > ago(1)
+        seen(366)
+        assert run_sweep()["unused"] >= 1
+        assert db.persons.find_one({"_id": pid}) is None
+
+    def test_unused_with_accepted_request_kept(self):
+        ph, h, sid = accepted_pair()
+        try:
+            pid = ObjectId(person_id(h))
+            db.persons.update_one({"_id": pid}, {"$set": {"last_seen_at": ago(800)}})
+            run_sweep()
+            assert db.persons.find_one({"_id": pid}) and db.sessions.find_one({"_id": ObjectId(sid)})
+        finally:
+            pause(ph)
+
     def test_night_is_3am_rome(self):
         # 14 dicembre, 01:00 UTC = 02:00 a Roma: mancano 60 minuti
         assert seconds_until_night(datetime(2026, 12, 14, 1, 0, tzinfo=timezone.utc)) == 3600

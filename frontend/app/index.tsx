@@ -138,7 +138,7 @@ export default function Welcome() {
           <Feather name="info" size={20} color={colors.onWarm} />
           <Text style={styles.updateText}>
             Il {fmtDay(deletedAt)} abbiamo cancellato il tuo racconto, per proteggere i tuoi dati. Il tuo account c&apos;è ancora: quando vuoi
-            puoi raccontare di nuovo.
+            puoi raccontare di nuovo. Se non apri l&apos;app per 12 mesi, cancelliamo anche quello.
           </Text>
         </View>
       ) : null}
