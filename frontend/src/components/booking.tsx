@@ -1,14 +1,17 @@
 // Il primo incontro: tipi, frasi e pezzi comuni a persona e psicologo (server: backend/booking.py).
 // Giorni e ore arrivano già scritti dal server nell'ora italiana: il telefono può avere un altro fuso orario.
 import Feather from "@react-native-vector-icons/feather";
-import { Linking, Pressable, Text, View } from "react-native";
+import { useState } from "react";
+import { Linking, Platform, Pressable, Text, View } from "react-native";
 
+import { API_BASE, api } from "@/src/api";
+import { ErrorText } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export type MeetingMode = "online" | "di persona";
 export type BookingStatus = "none" | "proposed" | "booked" | "asked" | "cancelled" | "past";
 export type Slot = { id: string; label: string; mode: MeetingMode };
-export type BookingSummary = { status: BookingStatus; label: string | null; mode: MeetingMode | null; by: "person" | "psy"; previous_label: string | null };
+export type BookingSummary = { status: BookingStatus; label: string | null; mode: MeetingMode | null; by: "person" | "psy"; soon: string | null; previous_label: string | null };
 
 export type Booking = {
   status: BookingStatus;
@@ -17,6 +20,7 @@ export type Booking = {
   by?: "person" | "psy";
   slots?: Slot[];
   label?: string | null;
+  soon?: string | null; // "oggi alle 15:30" o "domani alle 15:30"
   mode?: MeetingMode | null;
   previous_label?: string | null;
   can_change?: boolean;
@@ -123,15 +127,70 @@ function Row({ icon, text }: { icon: "clock" | "tag" | "map-pin" | "video"; text
   );
 }
 
-/** L'incontro fissato, ben in vista. */
-export function MeetingCard({ b, person }: { b: Booking; person?: boolean }) {
+/** L'incontro fissato, ben in vista. `calendar`: l'indirizzo per chiedere al server il file del calendario. */
+export function MeetingCard({ b, person, calendar }: { b: Booking; person?: boolean; calendar: string }) {
   const styles = useStyles();
   return (
     <View style={styles.card} testID="booking-card">
+      {b.soon ? <Text style={styles.soon} testID="booking-soon">{b.soon[0].toUpperCase() + b.soon.slice(1)}</Text> : null}
       <Text style={styles.when}>{b.label}</Text>
       <Text style={styles.small}>Ora italiana, {modeLabel(b.mode)}</Text>
       <MeetingDetails b={b} modes={[b.mode ?? "online"]} person={person} open />
+      {b.can_change ? <CalendarButton path={calendar} auth={person ? true : "psy"} /> : null}
     </View>
+  );
+}
+
+/** Mette l'incontro nel calendario del telefono, con un titolo che non dice di che si tratta. */
+function CalendarButton({ path, auth }: { path: string; auth: true | "psy" }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
+
+  async function add() {
+    setBusy(true);
+    setError("");
+    try {
+      const url = `${API_BASE}${(await api<{ path: string }>(path, { method: "POST", auth })).path}`;
+      // Sul web il file si scarica senza lasciare la pagina e senza finestre nuove, che il telefono può bloccare
+      if (Platform.OS === "web") window.location.assign(url);
+      else await Linking.openURL(url);
+      setDone(true);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View>
+      <Pressable testID="booking-calendar-button" accessibilityRole="button" disabled={busy} onPress={add} style={styles.open}>
+        <Feather name="calendar" size={16} color={colors.brandPrimary} />
+        <Text style={styles.openText}>Aggiungi al calendario</Text>
+      </Pressable>
+      <Text style={styles.note} testID="booking-calendar-note">
+        {done
+          ? "Apri il file \"appuntamento\" per salvarlo nel calendario. Se l'incontro cambia, dovrai aggiornarlo tu."
+          : "Nel calendario comparirà solo \"Appuntamento\": nessun nome e nessun dettaglio."}
+      </Text>
+      <ErrorText testID="booking-calendar-error" message={error} />
+    </View>
+  );
+}
+
+/** Il promemoria di oggi o domani, in cima alla home e alle richieste. */
+export function SoonCard({ text, onPress, testID }: { text: string; onPress: () => void; testID: string }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={[styles.link, styles.linkTodo]}>
+      <Feather name="clock" size={18} color={colors.onSurface} />
+      <Text style={[styles.linkText, styles.soonText]}>{text}</Text>
+      <Feather name="chevron-right" size={18} color={colors.brandPrimary} />
+    </Pressable>
   );
 }
 
@@ -149,6 +208,9 @@ const useStyles = makeStyles((c) => ({
   },
   linkTodo: { backgroundColor: c.brandTertiary, borderColor: c.brandTertiary },
   linkText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
+  soonText: { fontWeight: "600" },
+  soon: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "700", color: c.brandPrimary },
+  note: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onBrandTertiary },
   row: { flexDirection: "row", gap: spacing.md },
   rowText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
   open: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44 },

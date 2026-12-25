@@ -162,7 +162,7 @@ export default function PsyBookingScreen() {
           <Text style={own.hint}>Puoi proporre orari nuovi. Se la disdetta ti preoccupa, scrivi alla persona in chat.</Text>
         ) : null}
         {booked && b.previous_label && !editing ? <Text style={styles.body}>La persona l&apos;ha spostato: prima era {b.previous_label}.</Text> : null}
-        {booked ? <MeetingCard b={b} /> : null}
+        {booked ? <MeetingCard b={b} calendar={`/psy/requests/${id}/booking/calendar-link`} /> : null}
         {b.status === "proposed" && !editing ? (
           <View style={own.box}>
             {(b.slots ?? []).map((s) => (

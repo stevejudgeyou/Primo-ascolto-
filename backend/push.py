@@ -49,6 +49,17 @@ NOTICES = {
         "body": "Hai un aggiornamento su un incontro. Apri l'app per vederlo.",
         "url": "/psy/requests",
     },
+    # Il giorno prima di un incontro fissato (reminders.remind_meetings). Mai l'ora, il luogo o con chi
+    "psy_meeting_soon": {
+        "title": "AscoltaMente",
+        "body": "Hai un appuntamento nelle prossime 24 ore. Apri l'app per i dettagli.",
+        "url": "/psy/requests",
+    },
+    "person_meeting_soon": {
+        "title": "AscoltaMente",
+        "body": "Hai un appuntamento nelle prossime 24 ore. Apri l'app per i dettagli.",
+        "url": "/story/booking",
+    },
     # La persona ha cancellato il suo account: l'incontro non compare più nell'app
     "psy_booking_gone": {
         "title": "AscoltaMente",

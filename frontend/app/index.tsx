@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { h1, h2 } from "@/src/a11y";
 import { api, ApiError, getPersonToken, setPersonToken } from "@/src/api";
+import { SoonCard } from "@/src/components/booking";
 import { IS_DEMO } from "@/src/components/demo-banner";
 import { usePanelTree, useWide } from "@/src/components/desktop";
 import { HeadScene } from "@/src/components/head-scene";
@@ -40,6 +41,7 @@ export default function Welcome() {
   // Lo psicologo non risponde o non è disponibile: si può scegliere un altro
   const [update, setUpdate] = useState(false);
   const [sent, setSent] = useState(false);
+  const [soon, setSoon] = useState<string | null>(null); // l'incontro di oggi o di domani
   const [deletedAt, setDeletedAt] = useState<string | null>(null); // racconto cancellato dopo 30 giorni, account rimasto
   // Il server non risponde: l'accesso resta sul telefono, si può riprovare
   const [offline, setOffline] = useState(false);
@@ -68,6 +70,7 @@ export default function Welcome() {
         // Anche quando tocca alla persona scegliere un orario, o lo psicologo ha disdetto: qui senza dire di che si tratta
         setUpdate(!!me.request?.can_change || meeting?.status === "proposed" || (meeting?.status === "cancelled" && meeting.by === "psy"));
         setSent(!!me.request);
+        setSoon(meeting?.soon ?? null);
         setDeletedAt(me.story_deleted_at);
         setOffline(false);
       } catch (e) {
@@ -129,6 +132,9 @@ export default function Welcome() {
   );
   const buttons = (
     <>
+      {soon && resume && !offline && !restarting ? (
+        <SoonCard testID="welcome-soon" text={`Hai un appuntamento ${soon}`} onPress={() => router.push("/story/booking")} />
+      ) : null}
       {update ? (
         <View style={styles.update} testID="welcome-update">
           <Feather name="info" size={20} color={colors.onWarm} />

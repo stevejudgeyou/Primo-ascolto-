@@ -9,13 +9,16 @@ import requests
 from bson import ObjectId
 
 import admin_psy
-from booking import label
+from booking import label, soon
 from conftest import API
 from datacrypt import seal_obj, unseal_obj
 from test_change_psychologist import ago, change, do_change, move_messages, psy_email, write
 from test_chat import IDENTITY, accepted_pair, db
 from test_psy import PASSWORD
 from test_push import assert_generic, new_token, pushes
+from test_reminders import run
+from reminders import remind_meetings
+from story import Session
 from test_requests import pause, story_to, verified_psy
 
 ROME = ZoneInfo("Europe/Rome")
@@ -85,7 +88,7 @@ class TestFlow:
         assert d["status"] == "booked" and d["label"] == p["slots"][0]["label"] and d["by"] == "person"
         assert requests.get(f"{API}/psy/requests/{sid}/chat", headers=ph).json()["identity"]["first_name"] == "Luna"
         row = next(x for x in requests.get(f"{API}/psy/requests", headers=ph).json()["requests"] if x["id"] == sid)
-        assert row["booking"] == {"status": "booked", "label": d["label"], "mode": "online", "by": "person", "previous_label": None}
+        assert row["booking"] == {"status": "booked", "label": d["label"], "mode": "online", "by": "person", "soon": None, "previous_label": None}
         assert requests.get(f"{API}/persons/me", headers=h).json()["request"]["booking"]["status"] == "booked"
 
     def test_person_moves_asks_and_cancels(self, pair):
@@ -343,3 +346,118 @@ class TestChangeAfterCancelling:
         pick(h, sid)
         requests.post(f"{API}/psy/requests/{sid}/booking/cancel", json={"rev": psy(ph, sid)["rev"]}, headers=ph)
         assert change(h, sid)["reason"] == "cancelled"
+
+
+def at_rome(days, hour, minute=0):
+    """Tra "days" giorni, all'ora italiana indicata, in UTC."""
+    d = (datetime.now(ROME) + timedelta(days=days)).replace(hour=hour, minute=minute, second=0, microsecond=0)
+    return d.astimezone(timezone.utc)
+
+
+def booked_long_ago(sid, start):
+    set_start(sid, start.isoformat())
+    db.sessions.update_one({"_id": ObjectId(sid)}, {"$set": {"booking.updated_at": ago(24 * 10)}})
+
+
+class TestReminder:
+    """Il promemoria prima dell'incontro: in app, nel calendario, sul telefono."""
+
+    def test_home_and_list_say_when(self, pair):
+        ph, h, sid = pair
+        propose(ph, sid)
+        pick(h, sid)
+        home = lambda: requests.get(f"{API}/persons/me", headers=h).json()["request"]["booking"]["soon"]
+        assert home() is None  # tra 3 giorni
+        set_start(sid, at_rome(1, 15, 30).isoformat())
+        assert home() == "domani alle 15:30" and person(h, sid)["soon"] == "domani alle 15:30"
+        row = next(x for x in requests.get(f"{API}/psy/requests", headers=ph).json()["requests"] if x["id"] == sid)
+        assert row["booking"]["soon"] == "domani alle 15:30"
+        set_start(sid, at_rome(2, 0, 5).isoformat())
+        assert home() is None
+        set_start(sid, ago(0.2))
+        assert home() is None
+        set_start(sid, at_rome(1, 9).isoformat())
+        act(h, sid, "cancel")
+        assert home() is None
+
+    def test_today(self, pair, monkeypatch):
+        ph, h, sid = pair
+        propose(ph, sid)
+        pick(h, sid)
+        set_start(sid, at_rome(3, 18).isoformat())
+        monkeypatch.setattr("booking.now", lambda: at_rome(3, 8))
+        assert soon(Session.from_mongo(db.sessions.find_one({"_id": ObjectId(sid)})).booking) == "oggi alle 18:00"
+
+    def test_calendar_says_nothing_about_who(self, pair):
+        ph, h, sid = pair
+        propose(ph, sid, online_info="https://meet.example/abc")
+        assert requests.post(f"{API}/sessions/{sid}/booking/calendar-link", headers=h).status_code == 409
+        pick(h, sid)
+        files = []
+        for path, hh in ((f"/sessions/{sid}", h), (f"/psy/requests/{sid}", ph)):
+            link = requests.post(f"{API}{path}/booking/calendar-link", headers=hh).json()["path"]
+            r = requests.get(f"{API}{link}")
+            assert r.status_code == 200 and r.headers["content-type"].startswith("text/calendar")
+            files.append(r.text)
+        ics = files[0]
+        assert files[0] == files[1] and "SUMMARY:Appuntamento\r\n" in ics and ics.count("BEGIN:VALARM") == 2
+        start = person(h, sid)["label"]
+        utc = datetime.strptime(ics.split("DTSTART:")[1].split("\r\n")[0], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+        assert label(utc.isoformat()) == start
+        for word in ("meet.example", "Luna", "sicolog", "scolta", sid):
+            assert word not in ics
+        assert requests.get(f"{API}/booking/calendar/finto").status_code == 404
+        act(h, sid, "cancel")
+        assert requests.get(f"{API}{link}").status_code == 404  # disdetto: il vecchio link non vale più
+
+    def test_calendar_only_for_the_two_of_them(self, pair):
+        ph, h, sid = pair
+        propose(ph, sid)
+        pick(h, sid)
+        other, _ = verified_psy()
+        try:
+            assert requests.post(f"{API}/psy/requests/{sid}/booking/calendar-link", headers=other).status_code == 404
+            assert requests.post(f"{API}/sessions/{sid}/booking/calendar-link", headers=ph).status_code in (401, 403)
+        finally:
+            pause(other)
+
+    def test_one_generic_notice_the_day_before(self, pair):
+        ph, h, sid = pair
+        tp, th = new_token(), new_token()
+        propose(ph, sid)
+        pick(h, sid)
+        requests.put(f"{API}/psy/me/push-token", json={"token": tp}, headers=ph)
+        requests.put(f"{API}/persons/me/push-token", json={"token": th}, headers=h)
+        sent = lambda t: [d["notice"] for d in db.fake_push.find({"tokens": t}) if d["notice"].endswith("soon")]
+        start = at_rome(3, 15, 30)
+        booked_long_ago(sid, start)
+        run(start - timedelta(hours=25), remind_meetings)
+        run((start - timedelta(hours=24)).replace(hour=1), remind_meetings)  # di notte no
+        assert sent(th) == []
+        for _ in range(3):
+            run(start - timedelta(hours=23), remind_meetings)
+        assert sent(th) == ["person_meeting_soon"] and sent(tp) == ["psy_meeting_soon"]
+        assert_generic(list(db.fake_push.find({"tokens": {"$in": [tp, th]}})))
+        # spostato: è un incontro nuovo, quindi un promemoria nuovo
+        propose(ph, sid, slot(9, "11:00"), rev=psy(ph, sid)["rev"])
+        run(start - timedelta(hours=23), remind_meetings)
+        pick(h, sid)
+        start = at_rome(9, 11)
+        booked_long_ago(sid, start)
+        run(start - timedelta(hours=20), remind_meetings)
+        assert len(sent(th)) == 2
+        act(h, sid, "cancel")
+        run(start - timedelta(hours=2), remind_meetings)
+        assert len(sent(th)) == 2
+
+    def test_no_notice_when_just_booked(self, pair):
+        ph, h, sid = pair
+        propose(ph, sid)
+        pick(h, sid)
+        th = new_token()
+        requests.put(f"{API}/persons/me/push-token", json={"token": th}, headers=h)
+        start = at_rome(3, 15)
+        set_start(sid, start.isoformat())
+        db.sessions.update_one({"_id": ObjectId(sid)}, {"$set": {"booking.updated_at": (start - timedelta(hours=5)).isoformat()}})
+        run(start - timedelta(hours=4), remind_meetings)
+        assert db.fake_push.count_documents({"tokens": th}) == 0
