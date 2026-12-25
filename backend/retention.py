@@ -12,6 +12,8 @@ Regole (decise con Stefano, dicembre 2026):
   Chi ha un racconto accettato NON rientra nella regola: insieme all'account sparirebbero la chat e il
   consenso firmato che servono anche allo psicologo (termine da decidere con il consulente).
 - Persona che non ha mai iniziato un racconto: account cancellato dopo 30 giorni.
+- Consenso firmato: se la persona cambia psicologo o cancella l'account, resta 30 giorni allo psicologo che deve
+  scaricarlo e conservarlo (vedi handover.py).
 - La persona e lo psicologo possono cancellare il loro account quando vogliono.
 
 Controllo automatico: ogni notte alle 3 (ora italiana), e una volta all'avvio del server.
@@ -26,6 +28,7 @@ from zoneinfo import ZoneInfo
 
 from bson import ObjectId
 
+import handover
 from datacrypt import seal_legacy_sessions
 
 from push import notify
@@ -60,12 +63,15 @@ def has_meeting(s: Session) -> bool:
 
 
 async def delete_person(db, person_id: str) -> None:
-    """Cancella l'account della persona: racconti, audio, chat, incontro, dati personali, consenso."""
+    """Cancella l'account della persona: racconti, audio, chat, incontro, dati personali, consenso.
+
+    Il consenso firmato con lo psicologo resta a lui, da scaricare entro qualche settimana."""
     waiting = []
     async for doc in db.sessions.find({"person_id": person_id}):
         s = Session.from_mongo(doc)
         if has_meeting(s):
             waiting.append(s.match.chosen_id)
+        await handover.keep_signed_consent(db, doc)
         await delete_session(db, doc)
     await db.persons.delete_one({"_id": ObjectId(person_id)})
     for psy_id in waiting:  # lo psicologo non deve aspettare qualcuno che non verrà
@@ -96,6 +102,7 @@ async def delete_psychologist(db, psy_id: str) -> int:
             closed += 1
     await db.messages.delete_many({"psy_id": psy_id})
     await delete_for_psychologist(db, psy_id)
+    await handover.delete_for_psychologist(db, psy_id)
     await db.psychologists.delete_one({"_id": ObjectId(psy_id)})
     return closed
 
@@ -103,7 +110,7 @@ async def delete_psychologist(db, psy_id: str) -> int:
 async def sweep(db, at: Optional[datetime] = None) -> dict:
     """Il controllo notturno. Restituisce quante cose ha cancellato (solo numeri, niente contenuti)."""
     at = at or now()
-    out = {"audio": 0, "stories": 0, "persons": 0, "unused": 0, "sealed": 0}
+    out = {"audio": 0, "stories": 0, "persons": 0, "unused": 0, "sealed": 0, "consents": 0}
 
     # 0. Racconti salvati in chiaro prima della cifratura (datacrypt.py): si cifrano
     out["sealed"] = await seal_legacy_sessions(db)
@@ -139,6 +146,9 @@ async def sweep(db, at: Optional[datetime] = None) -> dict:
             # La data si ricontrolla qui: se la persona rientra proprio adesso, l'account resta
             res = await db.persons.delete_one({"_id": p["_id"], "last_seen_at": {"$lt": limit}})
             out["unused"] += res.deleted_count
+
+    # 5. Consensi firmati lasciati allo psicologo: finito il tempo per scaricarli, si cancellano
+    out["consents"] = await handover.drop_expired(db, at)
 
     logger.info("Controllo conservazione dati: %s", out)
     return out

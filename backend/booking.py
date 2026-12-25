@@ -7,6 +7,8 @@
    - la persona sceglie un altro degli orari proposti, oppure ne chiede altri;
    - lo psicologo propone orari nuovi, e quello di prima non vale più da subito.
 
+Dopo una disdetta, di chiunque dei due, la persona può scegliere subito un altro psicologo (story.change_option).
+
 Nessun pagamento nell'app: il prezzo è solo indicato e si paga allo psicologo. Non può superare la tariffa che
 la persona ha visto quando l'ha scelto.
 
@@ -214,7 +216,8 @@ def build_router(db, current_person, current_psy) -> APIRouter:
     def drop(b: Booking, status: str, by: str) -> Booking:
         """Toglie l'incontro fissato, ricordando quale era per poterlo dire all'altra persona."""
         d = b.data.model_copy(update={"previous": b.data.start if is_open(b) else None, "start": None, "mode": None})
-        return b.model_copy(update={"status": status, "by": by, "data": d})
+        free = status == "cancelled" and (is_open(b) or b.free_to_change)
+        return b.model_copy(update={"status": status, "by": by, "free_to_change": free, "data": d})
 
     # ---------- persona ----------
     async def person_view(s: Session, b: Optional[Booking], person: Person) -> dict:
@@ -225,6 +228,7 @@ def build_router(db, current_person, current_psy) -> APIRouter:
             **await view(s, b, True),
             "psychologist_name": chosen.psychologist["name"] if chosen else "",
             "psychologist_available": bool(psy and psy.get("albo_verified")),
+            "free_to_change": bool(b and b.free_to_change),
             "identity_shared": bool(s.match.identity_shared_at),
             "has_identity": bool(doc.get("identity_enc")),
         }
@@ -256,7 +260,7 @@ def build_router(db, current_person, current_psy) -> APIRouter:
                 if not await db.persons.find_one({"_id": ObjectId(person.id), "identity_enc": {"$type": "string"}}, {"_id": 1}):
                     raise HTTPException(409, "Prima completa i tuoi dati")
             d = b.data.model_copy(update={"start": slot.start, "mode": slot.mode, "previous": b.data.start if is_open(b) else None})
-            b = await save(s, b.model_copy(update={"status": "booked", "by": "person", "data": d}))
+            b = await save(s, b.model_copy(update={"status": "booked", "by": "person", "free_to_change": False, "data": d}))
             if not s.match.identity_shared_at:
                 s.match.identity_shared_at = now().isoformat()
                 await db.sessions.update_one(
@@ -347,6 +351,7 @@ def build_router(db, current_person, current_psy) -> APIRouter:
             slots.append({"id": secrets.token_hex(6), "start": iso, "mode": x.mode})
         b = Booking(
             status="proposed", by="psy", rev="", updated_at="", psy_active_at=now().isoformat(),
+            free_to_change=bool(s.booking and s.booking.free_to_change),
             data={
                 "slots": slots, "minutes": data.minutes, "fee_eur": data.fee_eur, "place": place,
                 "online_info": clean(data.online_info) if "online" in modes else None,

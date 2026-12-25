@@ -8,6 +8,7 @@ import { h1, h2 } from "@/src/a11y";
 import { ApiError, api, setPsyToken } from "@/src/api";
 import { useWide } from "@/src/components/desktop";
 import { BookingSummary, psyLine } from "@/src/components/booking";
+import { KeptDocuments } from "@/src/components/kept-documents";
 import { NotifyCard } from "@/src/components/notify-card";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { ErrorText, TopBar } from "@/src/components/ui";
@@ -89,6 +90,7 @@ export default function PsyRequests() {
           </>
         )}
         {!pendingProfile ? <NotifyCard kind="psy" testID="psy-requests-notify" /> : null}
+        <KeptDocuments />
 
         {!items ? (
           error ? <ErrorText testID="psy-requests-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />
