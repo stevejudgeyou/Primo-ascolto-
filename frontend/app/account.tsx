@@ -83,13 +83,13 @@ export default function AccountScreen() {
           <Text {...h2} style={styles.rowTitle}>Cancella il mio account</Text>
           <Text style={styles.small}>
             Cancelliamo subito e per sempre il racconto, l&apos;analisi, la chat e i tuoi dati personali. Non si può annullare.
-            Se hai un incontro in programma, viene annullato. Lo psicologo che hai scelto non vedrà più la tua richiesta né la chat. Se hai firmato il suo consenso informato, può averne già
-            scaricato una copia: quella non possiamo cancellarla noi.
+            Se hai un incontro in programma, viene annullato. Lo psicologo che hai scelto non vedrà più la tua richiesta né la chat. Resta solo il
+            suo consenso informato, se l&apos;hai firmato: può scaricarlo per 30 giorni, perché è un documento che deve conservare. Contiene il tuo nome e i tuoi dati. Poi lo cancelliamo dall&apos;app.
           </Text>
           {confirming ? (
             <View style={{ gap: spacing.sm }}>
               <Text style={styles.strong}>Vuoi davvero procedere? Non potremo recuperare nulla.</Text>
-              <PrimaryButton testID="account-delete-confirm-button" label="Sì, cancella tutto" loading={busy} onPress={remove} />
+              <PrimaryButton testID="account-delete-confirm-button" label="Sì, cancella il mio account" loading={busy} onPress={remove} />
               <PrimaryButton testID="account-delete-cancel-button" label="No, torna indietro" variant="ghost" onPress={() => setConfirming(false)} />
             </View>
           ) : (

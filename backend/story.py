@@ -24,6 +24,7 @@ from datacrypt import open_session_doc, seal, seal_obj, seal_session_doc, unseal
 from models import BaseDocument, Person
 from matching import Proposal, Psychologist, psychologist_public, rank
 from analysis import MODES, THEME_GROUPS, THEMES, Analysis, call_model, provider_name as analysis_provider, verify
+from handover import keep_signed_consent
 from push import notify_later
 from risk import detect as detect_risk
 from transcription import Transcript, TranscriptionError, now_iso as t_now, provider_name, split_into_parts, transcribe
@@ -909,22 +910,25 @@ def build_router(db, current_person) -> APIRouter:
 
     @router.post("/sessions/{session_id}/match/change")
     async def change(session_id: str, person: Annotated[Person, Depends(consenting_person)]):
-        """La persona chiude la richiesta: lo psicologo non vede più niente e la loro chat si cancella."""
+        """La persona chiude la richiesta: lo psicologo non vede più niente e la loro chat si cancella.
+
+        Il solo consenso già firmato gli resta da scaricare per qualche settimana (handover.py)."""
         s = await own_session(session_id, person)
         opt = await change_option(db, s)
         if not opt or not opt["allowed"]:
             raise HTTPException(409, "Per ora la richiesta è ancora aperta: puoi cambiare se lo psicologo non risponde o dopo aver disdetto l'incontro")
         old = s.match.chosen_id
-        res = await db.sessions.update_one(
+        before = await db.sessions.find_one_and_update(
             {"_id": ObjectId(s.id), "match.chosen_id": old, "match.chosen_at": s.match.chosen_at, "match.status": s.match.status},
             {
                 "$set": {"match.status": "ended", "match.ended_at": now_iso(), "match.ended_by": "person"},
                 "$addToSet": {"tried_ids": old},
                 "$unset": {"clinical_consent": "", "booking": ""},
             },
-        )
-        if res.matched_count == 0:
+        )  # restituisce il documento com'era un attimo prima
+        if not before:
             raise HTTPException(409, "La situazione è cambiata: ricarica")
+        await keep_signed_consent(db, before)
         await db.messages.delete_many({"session_id": s.id, "psy_id": old})
         return session_public(await own_session(session_id, person))
 

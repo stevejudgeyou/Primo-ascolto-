@@ -166,7 +166,7 @@ export default function MatchScreen() {
               </Text>
               <Text style={styles.small}>
                 {changing
-                  ? `Confermi? ${chosen.psychologist.name} non vedrà più il tuo racconto e i tuoi dati${pending ? "" : ", e la vostra chat verrà cancellata"}. Non si può annullare.`
+                  ? `Confermi? ${chosen.psychologist.name} non vedrà più il tuo racconto e i dati che hai condiviso${pending ? "" : ", e la vostra chat verrà cancellata. Se hai firmato il suo consenso informato, potrà ancora scaricarlo per 30 giorni: è un documento che deve conservare"}. Non si può annullare.`
                   : change.reason === "unavailable"
                     ? "Puoi aspettare oppure scegliere un altro psicologo. Il tuo racconto resta: non devi rifarlo."
                     : change.reason === "cancelled"

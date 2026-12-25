@@ -9,7 +9,8 @@
 4. Lo psicologo conferma di averne parlato al primo colloquio: il consenso deve seguire una spiegazione a voce.
 
 Il modulo vive dentro il racconto (session.clinical_consent): si cancella con l'account della persona,
-come la chat. Per questo lo psicologo deve scaricare il PDF per la sua documentazione.
+come la chat. Lo psicologo deve scaricare il PDF e conservarlo lui per 5 anni. Se la persona va via, una copia firmata
+gli resta da scaricare per 30 giorni (handover.py).
 """
 import hashlib
 import json
@@ -323,6 +324,28 @@ def build_router(db, current_person, current_psy, jwt_secret: str, jwt_alg: str)
             raise HTTPException(409, "Il PDF è disponibile dopo la firma")
         return pdf_link(session_id, "psy:" + str(psy["_id"]))
 
+    # Consensi firmati da persone che poi hanno cambiato psicologo o cancellato l'account (handover.py).
+    # Anche senza verifica dell'Albo: sono documenti suoi, che deve conservare.
+    @router.get("/psy/documents")
+    async def documents(psy: Annotated[dict, Depends(current_psy)]):
+        out = []
+        async for d in db.consent_handover.find({"psy_id": str(psy["_id"])}).sort("delete_at", 1):
+            cc = d["consent"]
+            out.append({
+                "id": str(d["_id"]),
+                "signer_name": dec(cc["signer_enc"]) if cc.get("signer_enc") else None,
+                "signed_at": cc["signed_at"],
+                "delete_at": d["delete_at"],
+                "downloaded_at": d.get("downloaded_at"),
+            })
+        return {"documents": out}
+
+    @router.post("/psy/documents/{doc_id}/pdf-link")
+    async def document_link(doc_id: str, psy: Annotated[dict, Depends(current_psy)]):
+        if not ObjectId.is_valid(doc_id) or not await db.consent_handover.find_one({"_id": ObjectId(doc_id), "psy_id": str(psy["_id"])}):
+            raise HTTPException(404, "Il documento non c'è più")
+        return pdf_link(doc_id, "kept:" + str(psy["_id"]))
+
     # ---------- persona ----------
     async def person_doc(session_id: str, person: Person) -> dict:
         return await accepted({**by_id(session_id), "person_id": person.id})
@@ -386,10 +409,15 @@ def build_router(db, current_person, current_psy, jwt_secret: str, jwt_alg: str)
             raise HTTPException(404, "Link scaduto: torna nell'app e riprova")
         kind, _, owner = str(claims.get("who", "")).partition(":")
         field = {"person": "person_id", "psy": "match.chosen_id"}.get(kind)
-        if not field:
+        if kind == "kept":
+            kept = await db.consent_handover.find_one_and_update(
+                {"_id": ObjectId(claims["sid"]), "psy_id": owner}, {"$set": {"downloaded_at": now_iso()}}
+            )
+            cc = (kept or {}).get("consent")
+        elif field:
+            cc = (await accepted({"_id": ObjectId(claims["sid"]), field: owner})).get("clinical_consent")
+        else:
             raise HTTPException(404, "Link scaduto: torna nell'app e riprova")
-        doc = await accepted({"_id": ObjectId(claims["sid"]), field: owner})
-        cc = doc.get("clinical_consent")
         if status_of(cc) not in ("signed", "discussed"):
             raise HTTPException(404, "Link scaduto: torna nell'app e riprova")
         typed = (cc.get("signature") or {}).get("typed")

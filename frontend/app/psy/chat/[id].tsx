@@ -187,6 +187,7 @@ export default function PsyChat() {
                   {cc.sts_opposition ? " (si oppone all'invio al Sistema Tessera Sanitaria)" : ""}.
                   {cc.status === "discussed" ? ` Illustrato al colloquio il ${formatDate(cc.discussed_at)}.` : ""}
                 </Text>
+                <Text style={styles.small}>Scaricalo appena firmato: i documenti clinici li conservi tu, per 5 anni.</Text>
                 <Pressable testID="psy-cc-pdf" disabled={ccBusy} onPress={() => ccAction("/pdf-link", (r) => openPdf(r.path))}>
                   <Text style={styles.ccLink}>Scarica il PDF per la tua documentazione</Text>
                 </Pressable>
