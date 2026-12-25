@@ -7,6 +7,8 @@ Cosa cambia con DEMO_MODE=true:
   da ognuna si ricava una chiave valida. In produzione restano obbligatorie le chiavi Fernet vere;
 - se ci sono DEMO_ADMIN_EMAIL e DEMO_ADMIN_PASSWORD, all'avvio si crea l'accesso al pannello admin
   (sul piano gratuito di Render non c'è un terminale per lanciare admin_psy.py);
+- DEMO_ADMIN_RESET_2FA fa ripartire da zero il secondo codice del pannello, se si perdono telefono e codici di
+  riserva. Si scrive un testo qualsiasi (es. la data): ogni testo nuovo vale una volta sola, ai riavvii non succede nulla;
 - ogni risposta chiede ai motori di ricerca di non indicizzare il sito;
 - l'app web, se presente nella cartella WEB_DIR, viene servita dallo stesso server.
 """
@@ -56,14 +58,25 @@ async def seed_admin(db) -> None:
     password = os.environ.get("DEMO_ADMIN_PASSWORD") or ""
     if not email or len(password) < 12:
         return
-    from psy import hash_password  # import qui: psy.py legge le chiavi già preparate
+    # import qui: questi moduli leggono le chiavi già preparate
+    from admin_2fa import RESET
+    from psy import check_password, hash_password
 
-    await db.admins.update_one(
-        {"email": email},
-        {"$set": {"email": email, "password_hash": hash_password(password), "failed_logins": 0, "locked_until": None},
-         "$setOnInsert": {"created_at": datetime.now(timezone.utc).isoformat()}},
-        upsert=True,
-    )
+    doc = await db.admins.find_one({"email": email})
+    # Solo se la password è cambiata: un riavvio non deve togliere il blocco dopo troppi tentativi né chiudere gli accessi
+    if not doc or not check_password(password, doc["password_hash"]):
+        await db.admins.update_one(
+            {"email": email},
+            {"$set": {"password_hash": hash_password(password), "failed_logins": 0, "locked_until": None},
+             "$inc": {"sv": 1},
+             "$setOnInsert": {"created_at": datetime.now(timezone.utc).isoformat()}},
+            upsert=True,
+        )
+    reset = (os.environ.get("DEMO_ADMIN_RESET_2FA") or "").strip()
+    if reset:
+        await db.admins.update_one(
+            {"email": email, "reset_2fa": {"$ne": reset}}, {**RESET, "$set": {**RESET["$set"], "reset_2fa": reset}}
+        )
 
 
 def web_dir() -> Path | None:

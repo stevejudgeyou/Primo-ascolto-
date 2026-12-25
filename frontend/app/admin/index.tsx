@@ -48,6 +48,7 @@ export default function AdminHome() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [tab, setTab] = useState<"pending" | "verified">("pending");
   const [list, setList] = useState<Psy[] | null>(null);
+  const [codesLeft, setCodesLeft] = useState<number | null>(null);
   const [alboUrl, setAlboUrl] = useState("");
   const [sponsorPrice, setSponsorPrice] = useState(19);
   const [confirm, setConfirm] = useState<{ id: string; action: "verify" | "revoke" } | null>(null);
@@ -67,8 +68,10 @@ export default function AdminHome() {
       Promise.all([
         api<Stats>("/admin/stats", { auth: "admin" }),
         api<{ psychologists: Psy[]; albo_url: string; sponsor_eur_month: number }>(`/admin/psychologists?status=${tab}`, { auth: "admin" }),
+        api<{ recovery_codes_left: number }>("/admin/me", { auth: "admin" }),
       ])
-        .then(([s, l]) => {
+        .then(([s, l, m]) => {
+          setCodesLeft(m.recovery_codes_left);
           setStats(s);
           setList(l.psychologists);
           setAlboUrl(l.albo_url);
@@ -166,6 +169,15 @@ export default function AdminHome() {
             <Text style={own.okText}>Nessuna priorità senza risposta da più di {stats.alert_hours} ore.</Text>
           </View>
         )}
+
+        {codesLeft !== null && codesLeft < 3 ? (
+          <Pressable testID="admin-few-codes" accessibilityRole="button" onPress={() => router.push("/admin/security")} style={own.ok}>
+            <Feather name="key" size={18} color={colors.onBrandTertiary} />
+            <Text style={own.okText}>
+              {codesLeft === 0 ? "Hai finito i codici di riserva." : codesLeft === 1 ? "Ti resta 1 codice di riserva." : `Ti restano ${codesLeft} codici di riserva.`} Tocca qui per crearne di nuovi.
+            </Text>
+          </Pressable>
+        ) : null}
 
         <View style={own.grid}>
           <Stat label="Persone" value={stats.persons} />
@@ -280,6 +292,9 @@ export default function AdminHome() {
           </View>
         ))}
         <ErrorText testID="admin-error" message={error} />
+        <Pressable testID="admin-security-button" accessibilityRole="button" onPress={() => router.push("/admin/security")} style={styles.link}>
+          <Text style={styles.linkText}>Telefono e codici di riserva</Text>
+        </Pressable>
         <Pressable testID="admin-logout-button" onPress={logout} style={styles.link}>
           <Text style={styles.linkText}>Esci</Text>
         </Pressable>
