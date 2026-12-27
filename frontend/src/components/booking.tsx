@@ -38,6 +38,7 @@ export type PersonBooking = Booking & {
 };
 export type PsyBooking = Booking & {
   alias: string;
+  wanted_hours: string[];
   wanted_mode: "online" | "di persona" | "indifferente" | null;
   form: {
     modes: MeetingMode[];

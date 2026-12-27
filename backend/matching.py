@@ -10,6 +10,8 @@ Parità: più temi in comune, poi tariffa più bassa.
 Prima del punteggio contano due richieste esplicite della persona: la stessa città (per chi vuole incontri
 di persona) e la preferenza psicologa/psicologo. Di solito viene prima la città; con il tema "violenza subita"
 viene prima la preferenza, perché per chi l'ha subita può decidere se riesce a parlarne o no.
+Se la persona ha indicato quando può fare gli incontri, subito dopo la città conta chi ha posto in quegli orari
+(hours.py). Chi non ha posto non sparisce: viene dopo, con l'orario più vicino, così la pagina non resta vuota.
 
 Prudenza: proponiamo solo psicologi attivi, verificati sull'Albo e con almeno un tema in comune.
 Gli psicologi "demo" sono finti e servono solo per provare l'app finché non arriva lo Step 8.
@@ -20,6 +22,7 @@ from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
 from analysis import THEMES
+from hours import Band, compare
 
 MAX_PROPOSALS = 3
 VIOLENCE = "violenza subita"
@@ -34,6 +37,7 @@ class Psychologist(BaseModel):
     modes: List[Literal["online", "di persona"]]
     city: Optional[str] = None  # dove riceve di persona
     fee_eur: int = Field(ge=0, le=1000)
+    hours: List[Band] = Field(default_factory=list)  # quando di solito ha posto; vuoto = non l'ha detto
     bio: str = ""
     albo_verified: bool = False
     psychotherapist: bool = False
@@ -53,6 +57,7 @@ class Proposal(BaseModel):
     score: int
     shared_themes: List[str]
     reasons: List[str]
+    hours_rank: Optional[int] = None  # vedi hours.compare; None se la persona non ha indicato orari
 
 
 def norm_city(c: Optional[str]) -> str:
@@ -65,6 +70,12 @@ def score(choices, p: Psychologist) -> Proposal:
     reasons: List[str] = []
     if shared:
         reasons.append("Si occupa di " + ", ".join(shared) + ".")
+
+    # Nessun punto, come per la preferenza psicologa/psicologo: conta nell'ordine (vedi rank)
+    hours_rank = None
+    if choices.hours:
+        hours_rank, text = compare(choices.hours, p.hours, p.gender)
+        reasons.append(text)
 
     if choices.mode == "online":
         if "online" in p.modes:
@@ -99,7 +110,7 @@ def score(choices, p: Psychologist) -> Proposal:
         wanted = "una psicologa" if choices.gender == "donna" else "uno psicologo"
         reasons.append(f"È {who}, come preferivi." if p.gender == choices.gender else f"È {who}: avevi indicato {wanted}.")
 
-    return Proposal(psychologist_id=p.id, score=points, shared_themes=shared, reasons=reasons)
+    return Proposal(psychologist_id=p.id, score=points, shared_themes=shared, reasons=reasons, hours_rank=hours_rank)
 
 
 def rank(choices, psychologists: List[Psychologist]) -> List[Proposal]:
@@ -115,7 +126,8 @@ def rank(choices, psychologists: List[Psychologist]) -> List[Proposal]:
         # (deciso da Stefano, 23/12/2026)
         same_city = "di persona" in p.modes and norm_city(p.city) != "" and norm_city(p.city) == norm_city(choices.city)
         far = choices.mode == "di persona" and not same_city
-        first = (gender_miss, far) if VIOLENCE in choices.themes else (far, gender_miss)
+        hours = pr.hours_rank or 0
+        first = (gender_miss, far, hours) if VIOLENCE in choices.themes else (far, hours, gender_miss)
         return (*first, -pr.score, -len(pr.shared_themes), p.fee_eur, p.id)
 
     return sorted(proposals, key=key)[:MAX_PROPOSALS]
@@ -139,7 +151,7 @@ def psychologist_public(p: Psychologist) -> dict:
 
 
 # ---------- Psicologi di prova (finti) ----------
-def _demo(i, name, gender, themes, modes, city, fee, bio):
+def _demo(i, name, gender, themes, modes, city, fee, bio, hours):
     assert all(t in THEMES for t in themes), themes
     return {
         "_id": f"demo-{i:02d}",
@@ -150,6 +162,7 @@ def _demo(i, name, gender, themes, modes, city, fee, bio):
         "city": city,
         "fee_eur": fee,
         "bio": bio,
+        "hours": [{"day": d, "start": s, "end": e} for days, s, e in hours for d in days],
         "albo_verified": True,
         "psychotherapist": i in (1, 5),
         "psychotherapist_verified": i in (1, 5),
@@ -160,23 +173,32 @@ def _demo(i, name, gender, themes, modes, city, fee, bio):
 
 DEMO_PSYCHOLOGISTS = [
     _demo(1, "Dott.ssa Giulia Demo", "donna", ["ansia e preoccupazioni", "sonno", "stress da lavoro o studio"],
-          ["online", "di persona"], "Bologna", 60, "Profilo di prova. Lavora con ansia, stress e sonno."),
+          ["online", "di persona"], "Bologna", 60, "Profilo di prova. Lavora con ansia, stress e sonno.",
+          [((0, 2), "09:00", "13:00"), ((1,), "12:00", "15:00")]),
     _demo(2, "Dott. Marco Demo", "uomo", ["ansia e preoccupazioni", "stress da lavoro o studio", "autostima"],
-          ["online"], None, 50, "Profilo di prova. Solo online."),
+          ["online"], None, 50, "Profilo di prova. Solo online.",
+          [((0, 1, 2, 3), "18:00", "21:00")]),
     _demo(3, "Dott.ssa Sara Demo", "donna", ["relazione di coppia", "famiglia", "sessualità"],
-          ["online", "di persona"], "Milano", 70, "Profilo di prova. Coppia e famiglia."),
+          ["online", "di persona"], "Milano", 70, "Profilo di prova. Coppia e famiglia.",
+          [((1, 3), "14:00", "19:00")]),
     _demo(4, "Dott. Luca Demo", "uomo", ["sonno", "umore basso e tristezza", "lutto e perdite"],
-          ["di persona"], "Bologna", 55, "Profilo di prova. Solo di persona."),
+          ["di persona"], "Bologna", 55, "Profilo di prova. Solo di persona.",
+          [((0, 4), "15:00", "19:00")]),
     _demo(5, "Dott.ssa Elena Demo", "donna", ["eventi difficili del passato", "violenza subita", "ansia e preoccupazioni"],
-          ["online", "di persona"], "Roma", 65, "Profilo di prova. Traumi ed eventi difficili."),
+          ["online", "di persona"], "Roma", 65, "Profilo di prova. Traumi ed eventi difficili.",
+          [((1, 3), "10:00", "13:00"), ((2,), "17:00", "20:00")]),
     _demo(6, "Dott. Paolo Demo", "uomo", ["dipendenze", "rabbia e conflitti", "famiglia"],
-          ["online", "di persona"], "Torino", 45, "Profilo di prova. Dipendenze e conflitti."),
+          ["online", "di persona"], "Torino", 45, "Profilo di prova. Dipendenze e conflitti.",
+          [((5,), "09:00", "13:00"), ((3,), "18:00", "21:00")]),
     _demo(7, "Dott.ssa Chiara Demo", "donna", ["alimentazione e corpo", "autostima", "identità e orientamento"],
-          ["online"], None, 60, "Profilo di prova. Solo online."),
+          ["online"], None, 60, "Profilo di prova. Solo online.",
+          [((0, 2, 4), "12:00", "16:00")]),
     _demo(8, "Dott. Andrea Demo", "uomo", ["solitudine e relazioni sociali", "cambiamenti di vita", "figli e genitorialità"],
-          ["online", "di persona"], "Napoli", 40, "Profilo di prova. Cambiamenti e relazioni."),
+          ["online", "di persona"], "Napoli", 40, "Profilo di prova. Cambiamenti e relazioni.",
+          [((1, 4), "09:00", "12:00")]),
     _demo(9, "Dott.ssa Agata Demo", "donna", ["ansia e preoccupazioni", "sonno", "stress da lavoro o studio", "autostima", "relazione di coppia"],
-          ["online", "di persona"], "Catania", 55, "Profilo di prova. Ansia, sonno e relazioni."),
+          ["online", "di persona"], "Catania", 55, "Profilo di prova. Ansia, sonno e relazioni.",
+          [((1, 3), "12:00", "14:00"), ((2,), "15:00", "20:00")]),
 ]
 
 

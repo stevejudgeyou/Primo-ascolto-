@@ -262,6 +262,8 @@ export default function MatchScreen() {
   // Ha chiesto incontri di persona e nessuna delle proposte riceve nella sua città: si dice subito, in alto
   const city = session.choices?.mode === "di persona" ? session.choices.city : null;
   const nobodyNear = !!city && !available.some((p) => p.reasons.some((r) => r.startsWith("Riceve di persona a ")));
+  // Ha indicato i suoi orari e nessuna delle proposte ha posto in quei momenti (0 = combacia, vedi backend/hours.py)
+  const nobodyFree = !!session.choices?.hours?.length && !available.some((p) => p.hours_rank === 0);
   const isAiChoice = first.psychologist.id === match.proposals[0]?.psychologist.id;
   return (
     <View style={styles.root} testID="match-screen">
@@ -283,6 +285,15 @@ export default function MatchScreen() {
             ? `${retry || !isAiChoice ? `Tra le opzioni rimaste nessuno riceve a ${city}. ` : ""}Ti proponiamo chi si occupa dei tuoi temi ma riceve in un'altra città o solo online. Puoi scegliere tra queste persone, oppure cambiare le tue preferenze.`
             : "In base ai temi e alle preferenze che hai confermato."}
         </Text>
+        {nobodyFree ? (
+          <View style={styles.hours} testID="match-nobody-free">
+            <Feather name="clock" size={20} color={colors.onWarm} style={{ marginTop: 2 }} />
+            <Text style={styles.hoursText}>
+              Nessuna di queste proposte ha posto negli orari che hai indicato. In ogni scheda leggi l&apos;orario più vicino, se lo conosciamo. Puoi scegliere lo
+              stesso e metterti d&apos;accordo in chat, oppure aggiungere altri orari.
+            </Text>
+          </View>
+        ) : null}
         <Card p={first} selected={selected === first.psychologist.id} onPress={() => setSelected(first.psychologist.id)} testID="match-first" />
 
         {others.length ? (
@@ -311,7 +322,7 @@ export default function MatchScreen() {
           : null}
 
         <Pressable testID="match-edit-choices-link" onPress={() => router.replace("/story/choices")} style={styles.link}>
-          <Text style={styles.linkText}>Cambia temi o preferenze</Text>
+          <Text style={styles.linkText}>Cambia temi, orari o preferenze</Text>
         </Pressable>
         <ErrorText testID="match-error" message={error} />
         <DeleteNotice deleteAt={session.delete_at} testID="match-delete-notice" />
@@ -369,8 +380,9 @@ function initials(name: string) {
 
 /** Un'icona per ogni motivo. Quelli che non corrispondono a ciò che la persona ha chiesto devono notarsi. */
 function reasonIcon(r: string) {
-  if (/^Non fa|solo sedute online|, ma a |sopra il tuo budget|avevi indicato/.test(r)) return "info";
+  if (/^Non ha|^Non fa|solo sedute online|, ma a |sopra il tuo budget|avevi indicato/.test(r)) return "info";
   if (r.startsWith("Si occupa")) return "heart";
+  if (r.includes("quando puoi tu")) return "clock";
   if (r.startsWith("La tariffa")) return "tag";
   if (r.includes("come preferivi")) return "user-check";
   return r.includes("online") ? "video" : "map-pin";
@@ -443,6 +455,8 @@ const useStyles = makeStyles((c) => ({
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
   body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.muted },
+  hours: { flexDirection: "row", gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: c.warm },
+  hoursText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
   small: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
   card: {
     padding: spacing.lg,

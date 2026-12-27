@@ -26,6 +26,7 @@ type Detail = {
   city: string | null;
   max_budget_eur: number | null;
   gender_preference: string | null;
+  hours: string[];
   mode_story: "audio" | "text";
   story: { idx: number; start_s: number; text: string }[];
   analysis: {
@@ -157,6 +158,7 @@ export default function PsyRequestDetail() {
         <Section title="Cosa cerca">
           <Line label="Temi" value={d.themes.join(", ")} />
           <Line label="Incontri" value={d.mode === "di persona" ? `Di persona a ${d.city}` : d.mode === "online" ? "Online" : "Indifferente"} />
+          {d.hours.length ? <Line label="Quando può" value={d.hours.join(", ")} /> : null}
           <Line label="Budget a seduta" value={d.max_budget_eur != null ? `fino a ${d.max_budget_eur} €` : "non indicato"} />
           {d.gender_preference && d.gender_preference !== "indifferente" ? (
             <Line label="Preferenza" value={d.gender_preference === "donna" ? "una psicologa" : "uno psicologo"} />
