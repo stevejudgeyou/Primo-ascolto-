@@ -10,6 +10,7 @@
 | Psicologo | la persona sceglie, sposta o disdice un incontro, o chiede altri orari | "Hai un aggiornamento su un incontro. Apri l'app per vederlo." |
 | Psicologo | la persona con un incontro fissato cancella il suo account | "Un incontro è stato annullato e non è più in elenco. Apri l'app per vedere quelli rimasti." |
 | Psicologo | la persona cambia psicologo o cancella l'account dopo aver firmato il consenso | "Hai un documento da scaricare e conservare. Apri l'app entro 30 giorni." |
+| Persona e psicologo | un incontro fissato è nelle prossime 24 ore (una volta, solo tra le 9 e le 21; non se è stato fissato o spostato da meno) | "Hai un appuntamento nelle prossime 24 ore. Apri l'app per i dettagli." |
 | Persona | lo psicologo propone, sposta o disdice un incontro | "Hai un aggiornamento. Apri l'app per vederlo." |
 | Persona | lo psicologo accetta o rifiuta la richiesta | "Hai un aggiornamento. Apri l'app per vederlo." |
 | Persona | può scegliere un altro psicologo: 48 ore senza risposta, o non è più disponibile (solo tra le 9 e le 21) | "Hai un aggiornamento. Apri l'app per vederlo." |

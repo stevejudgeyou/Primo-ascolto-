@@ -14,17 +14,22 @@ la persona ha visto quando l'ha scelto.
 
 Giorno e ora di un incontro con uno psicologo sono un dato delicato: nel database sono cifrati (datacrypt.py),
 gli avvisi sul telefono sono generici (push.py) e tutto si cancella insieme al racconto o cambiando psicologo.
+Promemoria: il giorno prima e il giorno stesso l'app lo ricorda appena si apre (soon) e parte un avviso generico
+(reminders.remind_meetings). "Aggiungi al calendario" dà un appuntamento senza nomi né dettagli (calendar_file).
 Gli orari si scrivono e si leggono sempre nell'ora italiana, qualunque sia l'ora del telefono.
 """
 import asyncio
 import contextlib
+import hashlib
 import secrets
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Annotated, List, Literal, Optional
 from zoneinfo import ZoneInfo
 
+import jwt
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from datacrypt import seal_obj
@@ -39,6 +44,7 @@ MIN_NOTICE = timedelta(hours=1)  # un orario tra pochi minuti nessuno lo vedrebb
 FIRST_HOUR, LAST_HOUR = 7, 22
 DEFAULT_MINUTES = 50
 LOCK_SECONDS = 10
+CALENDAR_LINK_MINUTES = 5
 
 DAYS = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
 MONTHS = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre",
@@ -93,13 +99,41 @@ def status_of(b: Optional[Booking]) -> str:
     return "past" if b.status == "booked" and booking_end(b) <= now() else b.status
 
 
+def soon(b: Optional[Booking]) -> Optional[str]:
+    """ "oggi alle 15:30" o "domani alle 15:30", nell'ora italiana. None se è più lontano, già iniziato o non fissato."""
+    if not is_open(b):
+        return None
+    d = datetime.fromisoformat(b.data.start).astimezone(ROME)
+    day = {0: "oggi", 1: "domani"}.get((d.date() - now().astimezone(ROME).date()).days)
+    return f"{day} alle {d:%H:%M}" if day else None
+
+
+def calendar_file(s: Session, b: Booking) -> str:
+    """L'incontro per il calendario del telefono, con due promemoria.
+
+    Il calendario può essere condiviso o vedersi a schermo bloccato: dentro c'è solo "Appuntamento", senza nomi,
+    luogo o collegamento. L'UID è sempre lo stesso, così chi lo aggiunge di nuovo dopo uno spostamento può aggiornarlo."""
+    utc = lambda d: d.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # noqa: E731
+    changed = datetime.fromisoformat(b.updated_at)
+    alarms = [x for t in ("-P1D", "-PT1H")
+              for x in ("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Appuntamento", f"TRIGGER:{t}", "END:VALARM")]
+    lines = [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Appuntamenti//IT", "METHOD:PUBLISH", "BEGIN:VEVENT",
+        f"UID:{hashlib.sha256(('calendario:' + s.id).encode()).hexdigest()[:32]}",
+        f"SEQUENCE:{int(changed.timestamp()) // 60}", f"DTSTAMP:{utc(changed)}",
+        f"DTSTART:{utc(datetime.fromisoformat(b.data.start))}", f"DTEND:{utc(booking_end(b))}",
+        "SUMMARY:Appuntamento", "CLASS:PRIVATE", *alarms, "END:VEVENT", "END:VCALENDAR",
+    ]
+    return "\r\n".join(lines) + "\r\n"
+
+
 def summary(b: Optional[Booking]) -> Optional[dict]:
     """Per gli elenchi: a che punto è, e quando se l'incontro è fissato."""
     if not b:
         return None
     booked = b.status == "booked"
     return {"status": status_of(b), "label": label(b.data.start) if booked else None,
-            "mode": b.data.mode if booked else None, "by": b.by,
+            "mode": b.data.mode if booked else None, "by": b.by, "soon": soon(b),
             "previous_label": label(b.data.previous) if b.data.previous else None}
 
 
@@ -107,7 +141,7 @@ def clean(text: Optional[str]) -> Optional[str]:
     return " ".join((text or "").split()) or None
 
 
-def build_router(db, current_person, current_psy) -> APIRouter:
+def build_router(db, current_person, current_psy, jwt_secret: str, jwt_alg: str) -> APIRouter:
     router = APIRouter()
 
     # ---------- comuni ----------
@@ -204,6 +238,7 @@ def build_router(db, current_person, current_psy) -> APIRouter:
             "updated_at": b.updated_at,
             "slots": [{"id": x.id, "label": label(x.start), "mode": x.mode} for x in slots],
             "label": label(d.start) if d.start else None,
+            "soon": soon(b),
             "mode": d.mode,
             "previous_label": label(d.previous) if d.previous else None,
             "can_change": is_open(b),
@@ -291,7 +326,43 @@ def build_router(db, current_person, current_psy) -> APIRouter:
         notify_later(db, "psy", s.match.chosen_id, "psy_booking_update")
         return await person_view(s, b, person)
 
+    @router.post("/sessions/{session_id}/booking/calendar-link")
+    async def person_calendar(session_id: str, person: Annotated[Person, Depends(current_person)]):
+        return calendar_link(await accepted(session_id, {"person_id": person.id}), "person:" + person.id)
+
+    # ---------- calendario (link valido pochi minuti, come il PDF del consenso) ----------
+    def calendar_link(s: Session, who: str) -> dict:
+        if not is_open(s.booking):
+            raise HTTPException(409, "Non c'è un incontro in programma")
+        exp = now() + timedelta(minutes=CALENDAR_LINK_MINUTES)
+        token = jwt.encode({"purpose": "booking-ics", "sid": s.id, "who": who, "exp": exp}, jwt_secret, algorithm=jwt_alg)
+        return {"path": f"/booking/calendar/{token}"}
+
+    @router.get("/booking/calendar/{token}")
+    async def calendar(token: str):
+        gone = HTTPException(404, "Link scaduto: torna nell'app e riprova")
+        try:
+            claims = jwt.decode(token, jwt_secret, algorithms=[jwt_alg])
+        except jwt.PyJWTError:
+            raise gone
+        kind, _, owner = str(claims.get("who", "")).partition(":")
+        field = {"person": "person_id", "psy": "match.chosen_id"}.get(kind)
+        if claims.get("purpose") != "booking-ics" or not field:
+            raise gone
+        s = await accepted(str(claims.get("sid", "")), {field: owner})
+        if not is_open(s.booking):
+            raise gone
+        return Response(
+            calendar_file(s, s.booking),
+            media_type="text/calendar; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="appuntamento.ics"', "Cache-Control": "no-store"},
+        )
+
     # ---------- psicologo ----------
+    @router.post("/psy/requests/{session_id}/booking/calendar-link")
+    async def psy_calendar(session_id: str, psy: Annotated[dict, Depends(current_psy)]):
+        return calendar_link(await psy_session(session_id, psy), "psy:" + str(psy["_id"]))
+
     async def psy_view(s: Session, b: Optional[Booking], psy: dict) -> dict:
         studio = psy.get("studio") or {}
         alias = (await db.persons.find_one({"_id": ObjectId(s.person_id)}, {"alias": 1}) or {}).get("alias", "Persona")

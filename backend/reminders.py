@@ -1,4 +1,6 @@
-"""Avviso alla persona quando può scegliere un altro psicologo.
+"""Avvisi che partono da soli: cambio di psicologo, incontro in arrivo (remind_meetings), account non usato.
+
+Avviso alla persona quando può scegliere un altro psicologo.
 
 Tre casi (gli stessi che la persona vede in "Il tuo psicologo"):
 - la richiesta è scaduta: 48 ore senza risposta;
@@ -17,13 +19,14 @@ from zoneinfo import ZoneInfo
 
 from push import notify
 from retention import UNUSED_DAYS, UNUSED_NOTICE_DAYS
-from story import REQUEST_HOURS, Session, change_option, request_status
+from story import REQUEST_HOURS, Session, change_option, find_psychologist, request_status
 
 logger = logging.getLogger(__name__)
 
 ROME = ZoneInfo("Europe/Rome")
 DAY_START, DAY_END = 9, 21  # ora italiana
 EVERY_S = 10 * 60
+MEETING_HOURS = 24  # quanto prima si ricorda un incontro
 
 
 def daytime(at: datetime) -> bool:
@@ -90,12 +93,47 @@ async def remind_unused(db, at: Optional[datetime] = None) -> int:
     return sent
 
 
+async def remind_meetings(db, at: Optional[datetime] = None) -> int:
+    """Ricorda a tutti e due, una volta e solo di giorno, l'incontro fissato nelle prossime 24 ore.
+
+    Chi l'ha fissato o spostato da meno di 24 ore prima dell'inizio l'ha appena fatto: non serve ricordarglielo."""
+    at = at or datetime.now(timezone.utc)
+    if not daytime(at):
+        return 0
+    sent = 0
+    async for doc in db.sessions.find({"match.status": "accepted", "booking.status": "booked"}):
+        try:
+            rev = doc["booking"]["rev"]
+            if doc.get("meeting_reminded_for") == rev:
+                continue
+            s = Session.from_mongo(doc)
+            start = datetime.fromisoformat(s.booking.data.start)
+            opens = start - timedelta(hours=MEETING_HOURS)
+            if not opens <= at < start or datetime.fromisoformat(s.booking.updated_at) > opens:
+                continue
+            psy = await find_psychologist(db, s.match.chosen_id)
+            if not psy or not psy.get("albo_verified"):
+                continue  # l'incontro potrebbe non esserci: la persona ha già l'avviso per scegliere un altro
+            # Se intanto è stato spostato o disdetto, "rev" è cambiato e non parte niente
+            res = await db.sessions.update_one(
+                {"_id": doc["_id"], "booking.rev": rev, "booking.status": "booked", "meeting_reminded_for": {"$ne": rev}},
+                {"$set": {"meeting_reminded_for": rev}},
+            )
+            if res.modified_count:
+                await notify(db, "person", s.person_id, "person_meeting_soon")
+                await notify(db, "psy", s.match.chosen_id, "psy_meeting_soon")
+                sent += 1
+        except Exception:  # noqa: BLE001 - un incontro con un problema non ferma gli altri
+            logger.exception("Promemoria dell'incontro non riuscito")
+    return sent
+
+
 async def reminder_loop(db) -> None:
     """Gira per sempre. Un errore non ferma i giri successivi."""
     while True:
         try:
-            await remind(db)
-            await remind_unused(db)
+            for job in (remind, remind_meetings, remind_unused):
+                await job(db)
         except Exception:  # noqa: BLE001
             logger.exception("Controllo degli avvisi fallito")
         await asyncio.sleep(EVERY_S)

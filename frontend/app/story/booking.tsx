@@ -136,7 +136,7 @@ export default function PersonBookingScreen() {
         {b.status === "booked" && b.by === "person" && b.previous_label && !asking ? (
           <Text style={styles.body} testID="booking-was">Spostato: prima era {b.previous_label}.</Text>
         ) : null}
-        {b.status === "booked" ? <MeetingCard b={b} person /> : null}
+        {b.status === "booked" ? <MeetingCard b={b} person calendar={`/sessions/${sid}/booking/calendar-link`} /> : null}
         {b.status === "booked" && !asking && b.can_change ? (
           <Text style={styles.small}>Puoi spostarlo o disdirlo fino all&apos;ora di inizio. Se puoi, fallo in anticipo.</Text>
         ) : null}

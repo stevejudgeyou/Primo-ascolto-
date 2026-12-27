@@ -7,7 +7,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { h1, h2 } from "@/src/a11y";
 import { ApiError, api, setPsyToken } from "@/src/api";
 import { useWide } from "@/src/components/desktop";
-import { BookingSummary, psyLine } from "@/src/components/booking";
+import { BookingSummary, psyLine, SoonCard } from "@/src/components/booking";
 import { KeptDocuments } from "@/src/components/kept-documents";
 import { NotifyCard } from "@/src/components/notify-card";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
@@ -70,6 +70,9 @@ export default function PsyRequests() {
 
   const pending = items?.filter((r) => r.status === "pending") ?? [];
   const accepted = items?.filter((r) => r.status === "accepted") ?? [];
+  // Gli incontri di oggi, poi quelli di domani, in ordine di orario ("oggi alle 09:00" < "domani alle 08:00")
+  const order = (r: PsyRequest) => (r.booking?.soon ?? "").replace("oggi", "1").replace("domani", "2");
+  const soon = accepted.filter((r) => r.booking?.soon).sort((x, y) => order(x).localeCompare(order(y)));
 
   return (
     <View style={styles.root} testID="psy-requests-screen">
@@ -90,6 +93,14 @@ export default function PsyRequests() {
           </>
         )}
         {!pendingProfile ? <NotifyCard kind="psy" testID="psy-requests-notify" /> : null}
+        {soon.map((r) => (
+          <SoonCard
+            key={r.id}
+            testID={`psy-soon-${r.id}`}
+            text={`${r.alias}: incontro ${r.booking?.soon}`}
+            onPress={() => router.push({ pathname: "/psy/booking/[id]", params: { id: r.id } })}
+          />
+        ))}
         <KeptDocuments />
 
         {!items ? (
