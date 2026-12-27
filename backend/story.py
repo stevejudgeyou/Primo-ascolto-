@@ -224,35 +224,39 @@ def can_choose_again(m: Optional["Match"]) -> bool:
     return not m or not m.chosen_id or request_status(m) in ("declined", "expired", "ended")
 
 
+def has_meeting(s: "Session") -> bool:
+    """C'è un incontro fissato che deve ancora esserci (o è in corso)?"""
+    b = s.booking
+    return bool(request_status(s.match) == "accepted" and b and b.status == "booked" and booking_end(b) > datetime.now(timezone.utc))
+
+
 async def find_psychologist(db, psy_id: str) -> Optional[dict]:
     return await db.psychologists.find_one({"_id": ObjectId(psy_id) if ObjectId.is_valid(psy_id) else psy_id})
 
 
 async def change_option(db, s: "Session") -> Optional[dict]:
-    """La persona non deve restare bloccata con uno psicologo che non può o non vuole rispondere.
+    """La persona può cambiare psicologo in ogni momento. Qui si dice perché, così l'app usa le parole giuste.
 
-    None = non c'è niente da aspettare (nessuna richiesta aperta, oppure lo psicologo ha risposto per ultimo).
-    Altrimenti {"allowed", "reason", "from"}:
-    - "unavailable": non è più verificato o non esiste più, si può cambiare subito;
-    - "cancelled": l'incontro è stato disdetto, si può cambiare subito (chi non si trova bene non deve aspettare);
-    - "no_reply": ha accettato ma non risponde; si può cambiare dopo REQUEST_HOURS dal primo messaggio
-      rimasto senza risposta (o dall'accettazione, se non ha ancora scritto nessuno).
-      Proporre o disdire un incontro vale come una risposta; chiedere altri orari vale come un messaggio.
-      Con un incontro fissato non c'è niente da aspettare: chi non lo vuole più lo disdice.
+    None se non c'è una richiesta in attesa o accettata. Il motivo ("reason"):
+    - "unavailable": lo psicologo non è più verificato o non esiste più;
+    - "cancelled": l'incontro è stato disdetto;
+    - "no_reply": ha accettato ma non risponde da REQUEST_HOURS, dal primo messaggio rimasto senza risposta
+      (o dall'accettazione, se non ha ancora scritto nessuno); "from" dice da quando.
+      Proporre o disdire un incontro vale come una risposta; chiedere altri orari vale come un messaggio;
+    - "free": nessuno dei casi qui sopra. L'app non lo propone, lascia solo la possibilità.
     """
     st = request_status(s.match)
     if st not in ("pending", "accepted"):
         return None
     psy = await find_psychologist(db, s.match.chosen_id)
     if not psy or not psy.get("albo_verified"):
-        return {"allowed": True, "reason": "unavailable", "from": None}
+        return {"reason": "unavailable", "from": None}
     if st == "accepted" and s.booking and s.booking.free_to_change:
-        return {"allowed": True, "reason": "cancelled", "from": None}
-    if st == "pending":
-        return None  # vale già la scadenza della richiesta
+        return {"reason": "cancelled", "from": None}
+    free = {"reason": "free", "from": None}
+    if st == "pending" or has_meeting(s):
+        return free
     b = s.booking
-    if b and b.status == "booked" and booking_end(b) > datetime.now(timezone.utc):
-        return None
     q = {"session_id": s.id, "psy_id": s.match.chosen_id}
     msg = await db.messages.find_one({**q, "sender": "psy"}, {"created_at": 1}, sort=[("created_at", -1)])
     replies = [msg["created_at"]] if msg else []
@@ -271,9 +275,9 @@ async def change_option(db, s: "Session") -> Optional[dict]:
         asks.append(b.updated_at)
     since = min(asks) if asks else (None if last else s.match.responded_at)
     if not since:
-        return None
+        return free
     when = datetime.fromisoformat(since) + timedelta(hours=REQUEST_HOURS)
-    return {"allowed": when <= datetime.now(timezone.utc), "reason": "no_reply", "from": when.isoformat()}
+    return {"reason": "no_reply", "from": when.isoformat()} if when <= datetime.now(timezone.utc) else free
 
 
 def is_priority(s: "Session") -> bool:
@@ -905,18 +909,18 @@ def build_router(db, current_person) -> APIRouter:
 
     @router.get("/sessions/{session_id}/match/change")
     async def can_change(session_id: str, person: Annotated[Person, Depends(consenting_person)]):
-        """Si può scegliere un altro psicologo? Vedi change_option."""
+        """Perché si può scegliere un altro psicologo. Vedi change_option."""
         return {"change": await change_option(db, await own_session(session_id, person))}
 
     @router.post("/sessions/{session_id}/match/change")
     async def change(session_id: str, person: Annotated[Person, Depends(consenting_person)]):
-        """La persona chiude la richiesta: lo psicologo non vede più niente e la loro chat si cancella.
+        """La persona chiude la richiesta, in ogni momento e senza dire perché: lo psicologo non vede più niente e la loro chat si cancella.
 
+        Un incontro in programma salta con la richiesta, e lo psicologo lo viene a sapere.
         Il solo consenso già firmato gli resta da scaricare per qualche settimana (handover.py)."""
         s = await own_session(session_id, person)
-        opt = await change_option(db, s)
-        if not opt or not opt["allowed"]:
-            raise HTTPException(409, "Per ora la richiesta è ancora aperta: puoi cambiare se lo psicologo non risponde o dopo aver disdetto l'incontro")
+        if request_status(s.match) not in ("pending", "accepted"):
+            raise HTTPException(409, "Non c'è una richiesta aperta: puoi già scegliere un altro psicologo")
         old = s.match.chosen_id
         before = await db.sessions.find_one_and_update(
             {"_id": ObjectId(s.id), "match.chosen_id": old, "match.chosen_at": s.match.chosen_at, "match.status": s.match.status},
@@ -928,7 +932,11 @@ def build_router(db, current_person) -> APIRouter:
         )  # restituisce il documento com'era un attimo prima
         if not before:
             raise HTTPException(409, "La situazione è cambiata: ricarica")
-        await keep_signed_consent(db, before)
+        kept = await keep_signed_consent(db, before)  # ha già il suo avviso
+        if has_meeting(Session.from_mongo(before)):
+            notify_later(db, "psy", old, "psy_booking_gone")
+        elif not kept:
+            notify_later(db, "psy", old, "psy_request_closed")
         await db.messages.delete_many({"session_id": s.id, "psy_id": old})
         return session_public(await own_session(session_id, person))
 

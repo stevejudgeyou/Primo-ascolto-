@@ -60,7 +60,13 @@ NOTICES = {
         "body": "Hai un appuntamento nelle prossime 24 ore. Apri l'app per i dettagli.",
         "url": "/story/booking",
     },
-    # La persona ha cancellato il suo account: l'incontro non compare più nell'app
+    # La persona ha scelto un altro psicologo: la richiesta sparisce dall'elenco. Senza dire perché
+    "psy_request_closed": {
+        "title": "AscoltaMente",
+        "body": "Una richiesta è stata chiusa e non è più in elenco. Apri l'app per vedere quelle rimaste.",
+        "url": "/psy/requests",
+    },
+    # La persona ha cancellato il suo account o cambiato psicologo: l'incontro non compare più nell'app
     "psy_booking_gone": {
         "title": "AscoltaMente",
         "body": "Un incontro è stato annullato e non è più in elenco. Apri l'app per vedere quelli rimasti.",
