@@ -33,7 +33,7 @@ from datacrypt import seal_legacy_sessions
 
 from push import notify
 from supervision import delete_for_psychologist
-from story import STORY_DAYS, Session, booking_end, delete_audio_file, drop_audio, request_status, story_delete_at
+from story import STORY_DAYS, Session, delete_audio_file, drop_audio, has_meeting, request_status, story_delete_at
 
 logger = logging.getLogger(__name__)
 
@@ -55,11 +55,6 @@ async def delete_session(db, doc: dict) -> None:
         await delete_audio_file(db, file_id)
     await db.messages.delete_many({"session_id": sid})
     await db.sessions.delete_one({"_id": doc["_id"]})
-
-
-def has_meeting(s: Session) -> bool:
-    """C'è un incontro fissato che deve ancora esserci (o è in corso)?"""
-    return bool(request_status(s.match) == "accepted" and s.booking and s.booking.status == "booked" and booking_end(s.booking) > now())
 
 
 async def delete_person(db, person_id: str) -> None:

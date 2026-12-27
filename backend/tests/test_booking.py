@@ -12,7 +12,7 @@ import admin_psy
 from booking import label, soon
 from conftest import API
 from datacrypt import seal_obj, unseal_obj
-from test_change_psychologist import ago, change, do_change, move_messages, psy_email, write
+from test_change_psychologist import FREE, ago, change, do_change, move_messages, psy_email, write
 from test_chat import IDENTITY, accepted_pair, db
 from test_psy import PASSWORD
 from test_push import assert_generic, new_token, pushes
@@ -263,14 +263,14 @@ class TestWaiting:
         ph, h, sid = pair
         write(h, sid)
         move_messages(sid, "person", 49)
-        assert change(h, sid)["allowed"] is True
+        assert change(h, sid)["reason"] == "no_reply"
         propose(ph, sid)
-        assert change(h, sid) is None
+        assert change(h, sid) == FREE
         act(h, sid, "ask")
-        assert change(h, sid)["allowed"] is False
+        assert change(h, sid) == FREE
         db.sessions.update_one({"_id": ObjectId(sid)}, {"$set": {"booking.updated_at": ago(49), "booking.psy_active_at": ago(60)}})
         move_messages(sid, "person", 70)
-        assert change(h, sid)["allowed"] is True
+        assert change(h, sid)["reason"] == "no_reply"
         assert do_change(h, sid).status_code == 200
         assert "booking" not in db.sessions.find_one({"_id": ObjectId(sid)})  # si cancella con la chat
 
@@ -281,9 +281,9 @@ class TestWaiting:
         write(h, sid, "Grazie, a presto")
         move_messages(sid, "person", 50)
         db.sessions.update_one({"_id": ObjectId(sid)}, {"$set": {"booking.psy_active_at": ago(60)}})
-        assert change(h, sid) is None
+        assert change(h, sid) == FREE
         set_start(sid, ago(3))  # dopo l'incontro il vecchio messaggio non conta più
-        assert change(h, sid) is None
+        assert change(h, sid) == FREE
 
     def test_revoked_psychologist(self, pair):
         ph, h, sid = pair
@@ -302,12 +302,11 @@ class TestChangeAfterCancelling:
     def test_person_cancels_and_changes_at_once(self, pair):
         ph, h, sid = pair
         propose(ph, sid)
-        assert do_change(h, sid).status_code == 409
         pick(h, sid)
         write(h, sid, "Un messaggio privato")
-        assert change(h, sid) is None and do_change(h, sid).status_code == 409  # prima si disdice
+        assert change(h, sid) == FREE
         assert act(h, sid, "cancel").json()["free_to_change"] is True
-        assert change(h, sid) == {"allowed": True, "reason": "cancelled", "from": None}
+        assert change(h, sid) == {"reason": "cancelled", "from": None}
         # la home non parla di "aggiornamento": l'ha fatto lei
         assert requests.get(f"{API}/persons/me", headers=h).json()["request"]["can_change"] is False
         m = do_change(h, sid).json()["match"]
@@ -315,6 +314,25 @@ class TestChangeAfterCancelling:
         raw = db.sessions.find_one({"_id": ObjectId(sid)})
         assert "booking" not in raw and db.messages.count_documents({"session_id": sid}) == 0
         assert requests.get(f"{API}/psy/requests/{sid}/booking", headers=ph).status_code in (404, 409)
+
+    def test_change_with_a_meeting_booked_or_past(self, pair):
+        ph, h, sid = pair
+        t = new_token()
+        propose(ph, sid)
+        pick(h, sid)
+        requests.put(f"{API}/psy/me/push-token", json={"token": t}, headers=ph)
+        assert do_change(h, sid).status_code == 200
+        assert "booking" not in db.sessions.find_one({"_id": ObjectId(sid)})
+        assert [d["notice"] for d in pushes(t, 1)] == ["psy_booking_gone"]
+
+        ph2, h2, sid2 = accepted_pair()
+        try:
+            propose(ph2, sid2)
+            pick(h2, sid2)
+            set_start(sid2, ago(3))
+            assert change(h2, sid2) == FREE and do_change(h2, sid2).status_code == 200
+        finally:
+            pause(ph2)
 
     def test_new_proposal_does_not_take_the_choice_away(self, pair):
         ph, h, sid = pair
@@ -326,7 +344,7 @@ class TestChangeAfterCancelling:
         requests.post(f"{API}/psy/requests/{sid}/booking/cancel", json={"rev": psy(ph, sid)["rev"]}, headers=ph)
         assert change(h, sid)["reason"] == "cancelled"
         propose(ph, sid, slot(6), rev=psy(ph, sid)["rev"])
-        assert pick(h, sid).json()["free_to_change"] is False and change(h, sid) is None
+        assert pick(h, sid).json()["free_to_change"] is False and change(h, sid) == FREE
 
     def test_asking_other_times_means_staying(self, pair):
         ph, h, sid = pair
@@ -334,14 +352,14 @@ class TestChangeAfterCancelling:
         pick(h, sid)
         act(h, sid, "cancel")
         act(h, sid, "ask")
-        assert change(h, sid)["reason"] == "no_reply" and do_change(h, sid).status_code == 409
+        assert change(h, sid) == FREE
 
     def test_psychologist_cancels(self, pair):
         ph, h, sid = pair
         propose(ph, sid)
         # ritirare degli orari mai scelti non è una disdetta
         requests.post(f"{API}/psy/requests/{sid}/booking/cancel", json={"rev": psy(ph, sid)["rev"]}, headers=ph)
-        assert change(h, sid) is None
+        assert change(h, sid) == FREE
         propose(ph, sid, rev=psy(ph, sid)["rev"])
         pick(h, sid)
         requests.post(f"{API}/psy/requests/{sid}/booking/cancel", json={"rev": psy(ph, sid)["rev"]}, headers=ph)

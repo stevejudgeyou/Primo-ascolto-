@@ -19,6 +19,14 @@ import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/compon
 import { ChangeOption, MatchProposal, StorySession, fmtDate } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
+// Quando conviene far notare che si può cambiare. Negli altri momenti c'è solo un link in fondo ("free")
+const CHANGE_TEXT = {
+  unavailable: { title: "In questo momento non è disponibile", body: "Puoi aspettare oppure scegliere un altro psicologo. Il tuo racconto resta: non devi rifarlo." },
+  cancelled: { title: "Preferisci un altro psicologo?", body: "Dopo una disdetta puoi scegliere un'altra persona, senza spiegare il motivo. Il tuo racconto resta: non devi rifarlo." },
+  no_reply: { title: "Non ti ha ancora risposto", body: "Sono passate più di 48 ore. Puoi aspettare ancora oppure scegliere un altro psicologo. Il tuo racconto resta: non devi rifarlo." },
+  free: { title: "", body: "" },
+} as const;
+
 export default function MatchScreen() {
   const wide = useWide();
   const styles = useStyles();
@@ -133,6 +141,7 @@ export default function MatchScreen() {
   if (chosen && (status === "pending" || status === "accepted")) {
     const pending = status === "pending";
     const bookingText = booking ? personLine(booking) : null;
+    const name = chosen.psychologist.name;
     return (
       <View style={styles.root} testID="match-chosen">
         <SessionEmergency session={session} moment="analysis" />
@@ -159,22 +168,25 @@ export default function MatchScreen() {
             p={change?.reason === "unavailable" ? { ...chosen, psychologist: { ...chosen.psychologist, albo_verified: false } } : chosen}
             testID="match-chosen-card"
           />
-          {change?.allowed ? (
+          {change && (change.reason !== "free" || changing) ? (
             <View style={styles.change} testID="match-change-box">
-              <Text style={styles.stateTitle}>
-                {change.reason === "unavailable" ? "In questo momento non è disponibile" : change.reason === "cancelled" ? "Preferisci un altro psicologo?" : "Non ti ha ancora risposto"}
-              </Text>
+              <Text style={styles.stateTitle}>{changing ? "Vuoi cambiare psicologo?" : CHANGE_TEXT[change.reason].title}</Text>
               <Text style={styles.small}>
                 {changing
-                  ? `Confermi? ${chosen.psychologist.name} non vedrà più il tuo racconto e i dati che hai condiviso${pending ? "" : ", e la vostra chat verrà cancellata. Se hai firmato il suo consenso informato, potrà ancora scaricarlo per 30 giorni: è un documento che deve conservare"}. Non si può annullare.`
-                  : change.reason === "unavailable"
-                    ? "Puoi aspettare oppure scegliere un altro psicologo. Il tuo racconto resta: non devi rifarlo."
-                    : change.reason === "cancelled"
-                      ? "Dopo una disdetta puoi scegliere subito un'altra persona, senza spiegare il motivo. Il tuo racconto resta: non devi rifarlo."
-                    : "Sono passate più di 48 ore. Puoi aspettare ancora oppure scegliere un altro psicologo. Il tuo racconto resta: non devi rifarlo."}
+                  ? `${name} non vedrà più il tuo racconto${pending ? "" : " e i dati che hai condiviso, e la vostra chat verrà cancellata"}. Non dovrai spiegare il motivo, ma non potrai più tornare da ${name}.`
+                  : CHANGE_TEXT[change.reason].body}
               </Text>
+              {changing && booking?.status === "booked" ? (
+                <Text style={styles.stateTitle} testID="match-change-meeting">L&apos;incontro di {booking.label} verrà disdetto.</Text>
+              ) : null}
+              {changing && !pending ? (
+                <Text style={styles.small}>
+                  Se hai firmato il suo consenso informato, potrà ancora scaricarlo per 30 giorni: è un documento che deve conservare.
+                </Text>
+              ) : null}
               {changing ? (
                 <>
+                  <Text style={styles.small}>Il tuo racconto resta: non devi rifarlo. Avrai almeno 7 giorni per scegliere un&apos;altra persona.</Text>
                   <PrimaryButton testID="match-change-confirm-button" label="Sì, scelgo un altro" loading={busy} onPress={changePsychologist} />
                   <PrimaryButton testID="match-change-cancel-button" label="Torna indietro" variant="ghost" onPress={() => setChanging(false)} />
                 </>
@@ -182,15 +194,11 @@ export default function MatchScreen() {
                 <PrimaryButton testID="match-change-button" label="Scegli un altro psicologo" variant="ghost" onPress={() => setChanging(true)} />
               )}
             </View>
-          ) : change?.from ? (
-            <Text style={styles.small} testID="match-change-note">
-              Se non ti risponde entro {fmtDate(change.from)}, potrai scegliere un altro psicologo.
-            </Text>
           ) : null}
           <ErrorText testID="match-change-error" message={error} />
           {pending ? (
             <>
-              <Text style={styles.small}>Se non risponde in tempo, potrai scegliere un&apos;altra delle opzioni proposte.</Text>
+              <Text style={styles.small}>Se non risponde in tempo, ti chiederemo di scegliere un&apos;altra persona.</Text>
               <NotifyCard kind="person" testID="match-notify" />
             </>
           ) : (
@@ -205,6 +213,11 @@ export default function MatchScreen() {
             />
             </>
           )}
+          {change?.reason === "free" && !changing ? (
+            <Pressable testID="match-change-link" accessibilityRole="button" onPress={() => setChanging(true)} style={styles.link}>
+              <Text style={styles.linkText}>Non ti trovi bene? Cambia psicologo</Text>
+            </Pressable>
+          ) : null}
           <RecoveryCard testID="match-recovery" />
           <Pressable testID="match-refresh-button" onPress={load} style={styles.link}>
             <Text style={styles.linkText}>Aggiorna</Text>

@@ -84,7 +84,7 @@ export default function PersonBookingScreen() {
   const chat = <PrimaryButton testID="booking-chat-button" label="Apri la chat" variant="ghost" onPress={() => router.push("/story/chat")} />;
 
   // La conferma sta nella pagina della richiesta, che spiega che cosa succede a racconto e chat
-  const other = b.free_to_change ? (
+  const other = b.free_to_change || b.status === "past" ? (
     <PrimaryButton testID="booking-change-psy-button" label="Scegli un altro psicologo" variant={b.status === "cancelled" ? "ghost" : "link"} onPress={() => router.dismissTo("/story/match")} />
   ) : null;
 
@@ -250,7 +250,10 @@ export default function PersonBookingScreen() {
             {other ?? chat}
           </>
         ) : (
-          chat
+          <>
+            {chat}
+            {b.status === "past" ? other : null}
+          </>
         )}
       </Footer>
     </View>

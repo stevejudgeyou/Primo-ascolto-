@@ -112,7 +112,7 @@ export default function PersonChat() {
             <Feather name="chevron-right" size={18} color={colors.brandPrimary} />
           </Pressable>
         ) : null}
-        {change?.allowed ? (
+        {change && change.reason !== "free" ? (
           <Pressable testID="chat-change-banner" accessibilityRole="button" onPress={() => router.replace("/story/match")} style={styles.cc}>
             <Feather name="info" size={18} color={colors.onSurface} />
             <Text style={styles.ccText}>
