@@ -27,6 +27,7 @@ services:
         sync: false # la tua email, per entrare nel pannello admin
       - key: DEMO_ADMIN_PASSWORD
         sync: false # almeno 12 caratteri
+      # Solo se si perdono telefono e codici di riserva: DEMO_ADMIN_RESET_2FA (vedi docs/prova-online.md)
       - key: SEED_DEMO_PSYCHOLOGISTS
         value: "true"
       - key: TRUST_PROXY # Render sta davanti al server: IP vero dalle intestazioni del proxy (vedi ratelimit.py)

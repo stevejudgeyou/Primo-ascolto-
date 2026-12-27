@@ -36,6 +36,19 @@ può richiedere circa un minuto. Il database tiene 512 MB, più che sufficienti 
 3. **Prova**: apri l'indirizzo. Come admin vai su `/admin/login`. Gli psicologi si registrano dall'app
    e tu li approvi dal pannello.
 
+## Il secondo codice del pannello
+
+Al primo accesso, dopo la password, il pannello chiede di collegare il telefono: serve un'app gratuita per i
+codici, come Google Authenticator. Fallo subito dopo l'aggiornamento: finché non è collegato, basta la password.
+Poi ti mostra 8 codici di riserva: scrivili su carta.
+
+- **Telefono perso:** al momento del codice premi "Non ho il telefono" e usa un codice di riserva. Poi, in fondo al
+  pannello, "Telefono e codici di riserva" > "Collega un telefono nuovo".
+- **Persi anche i codici di riserva:** su Render apri il servizio, "Environment", aggiungi la variabile
+  `DEMO_ADMIN_RESET_2FA` con un testo qualsiasi (per esempio la data di oggi) e salva. Quando il server è di nuovo
+  "Live", entra con email e password e ricollega il telefono. La prossima volta scrivi un testo diverso.
+- Chi può entrare nel tuo account Render può fare lo stesso: proteggi anche quello con la verifica in due passaggi.
+
 **Se uno dei due servizi chiede una carta di credito o un piano a pagamento, fermati e avvisa:
 deve restare tutto gratis.**
 

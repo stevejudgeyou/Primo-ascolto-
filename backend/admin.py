@@ -2,6 +2,7 @@
 
 - Accesso riservato: l'account admin si crea solo da riga di comando (admin_psy.py crea-admin EMAIL),
   dall'app nessuno può registrarsi come admin.
+- Dopo la password serve un secondo codice, dal telefono (admin_2fa.py).
 - Approva o revoca gli psicologi dopo aver controllato l'Albo.
 - Step 13: attiva la sponsorizzazione (19 €/mese, solo indicata finché non ci sono i pagamenti).
   Decisione di Stefano: lo sponsorizzato compare solo nell'area professionisti (in cima all'elenco dei
@@ -10,6 +11,7 @@
   Per privacy non vede racconti, chat né dati delle persone.
 """
 import asyncio
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal, Optional
 
@@ -19,12 +21,15 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
+from admin_2fa import check_second, enable, pending_secret, refuse_if_locked, replace_recovery_codes, setup_view
 from psy import LOCK_MINUTES, MAX_FAILED_LOGINS, _DUMMY_HASH, check_password, norm_email
 from ratelimit import per_ip
 from story import Session, is_priority, request_status
 from supervision import SPONSOR_EUR_MONTH
 
 ADMIN_TOKEN_HOURS = 12
+CODE_MINUTES = 5  # tempo per scrivere il codice dopo la password
+SETUP_MINUTES = 30  # tempo per installare l'app dei codici e collegarla
 ALERT_HOURS = 12
 ALBO_URL = "https://www.psy.it/"
 
@@ -40,6 +45,18 @@ class PsychotherapistIn(BaseModel):
 class LoginIn(BaseModel):
     email: str = Field(max_length=120)
     password: str = Field(max_length=200)
+
+
+class TicketIn(BaseModel):
+    ticket: str = Field(max_length=1000)
+
+
+class CodeIn(BaseModel):
+    code: str = Field(min_length=1, max_length=40)
+
+
+class TicketCodeIn(TicketIn, CodeIn):
+    pass
 
 
 def now() -> datetime:
@@ -82,11 +99,37 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
             if payload.get("role") != "admin":
                 raise ValueError
             doc = await db.admins.find_one({"_id": ObjectId(payload["sub"])})
+            # Gli accessi aperti prima del secondo codice non hanno "sv": non valgono più
+            if not doc or not doc.get("totp") or payload["sv"] != doc["sv"]:
+                raise ValueError
         except Exception:
-            doc = None
-        if not doc:
             raise HTTPException(401, "Accesso non valido: entra di nuovo")
         return doc
+
+    def sign(doc: dict, role: str, **duration) -> str:
+        claims = {"sub": str(doc["_id"]), "role": role, "sv": doc.get("sv") or 0, "iat": now(), "exp": now() + timedelta(**duration),
+                  "jti": secrets.token_hex(8)}
+        return jwt.encode(claims, jwt_secret, algorithm=jwt_alg)
+
+    def session(doc: dict) -> dict:
+        return {
+            "token": sign(doc, "admin", hours=ADMIN_TOKEN_HOURS),
+            "email": doc["email"],
+            "recovery_codes_left": len(doc.get("recovery_codes", [])),
+        }
+
+    async def from_ticket(ticket: str, role: str) -> tuple[dict, str]:
+        """Il passaggio a metà tra password e codice: da solo non apre il pannello. Restituisce account e id del passaggio."""
+        try:
+            payload = jwt.decode(ticket, jwt_secret, algorithms=[jwt_alg])
+            if payload.get("role") != role:
+                raise ValueError
+            doc = await db.admins.find_one({"_id": ObjectId(payload["sub"])})
+            if not doc or payload["sv"] != (doc.get("sv") or 0):
+                raise ValueError
+        except Exception:
+            raise HTTPException(401, "È passato troppo tempo: ricomincia da email e password.")
+        return doc, payload["jti"]
 
     @router.post("/login", dependencies=[Depends(per_ip("admin-login"))])
     async def login(data: LoginIn):
@@ -95,23 +138,52 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
         if not doc:
             await asyncio.to_thread(check_password, data.password, _DUMMY_HASH)
             raise wrong
-        locked = doc.get("locked_until")
-        if locked and datetime.fromisoformat(locked) > now():
-            raise HTTPException(429, f"Troppi tentativi. Riprova tra {LOCK_MINUTES} minuti.")
+        refuse_if_locked(doc)
         if not await asyncio.to_thread(check_password, data.password, doc["password_hash"]):
             failed = doc.get("failed_logins", 0) + 1
             update = {"failed_logins": failed}
             if failed >= MAX_FAILED_LOGINS:
                 update = {"failed_logins": 0, "locked_until": (now() + timedelta(minutes=LOCK_MINUTES)).isoformat()}
-            await db.admins.update_one({"_id": doc["_id"]}, {"$set": update})
+            # Il filtro evita di accorciare un blocco messo nel frattempo per troppi codici sbagliati
+            await db.admins.update_one({"_id": doc["_id"], "locked_until": doc.get("locked_until")}, {"$set": update})
             raise wrong
-        await db.admins.update_one({"_id": doc["_id"]}, {"$set": {"failed_logins": 0, "locked_until": None}})
-        token = jwt.encode(
-            {"sub": str(doc["_id"]), "role": "admin", "iat": now(), "exp": now() + timedelta(hours=ADMIN_TOKEN_HOURS)},
-            jwt_secret,
-            algorithm=jwt_alg,
-        )
-        return {"token": token, "email": doc["email"]}
+        # "locked_until" non si tocca: chi conosce la password non deve poter togliere quel blocco
+        await db.admins.update_one({"_id": doc["_id"]}, {"$set": {"failed_logins": 0}})
+        # La password da sola non apre il pannello: manca il codice (o la sua attivazione, la prima volta)
+        if doc.get("totp"):
+            return {"step": "code", "ticket": sign(doc, "admin-code", minutes=CODE_MINUTES)}
+        return {"step": "setup", "ticket": sign(doc, "admin-setup", minutes=SETUP_MINUTES)}
+
+    @router.post("/login/code", dependencies=[Depends(per_ip("admin-code"))])
+    async def login_code(data: TicketCodeIn):
+        doc, _ = await from_ticket(data.ticket, "admin-code")
+        return session(await check_second(db, doc, data.code))
+
+    @router.post("/2fa/setup", dependencies=[Depends(per_ip("admin-setup"))])
+    async def setup(data: TicketIn):
+        doc, setup_id = await from_ticket(data.ticket, "admin-setup")
+        return setup_view(await pending_secret(db, doc, setup_id), doc["email"])
+
+    @router.post("/2fa/enable", dependencies=[Depends(per_ip("admin-code"))])
+    async def enable_code(data: TicketCodeIn):
+        doc, setup_id = await from_ticket(data.ticket, "admin-setup")
+        doc, codes = await enable(db, doc, setup_id, data.code)
+        return {**session(doc), "recovery_codes": codes}
+
+    @router.get("/me")
+    async def me(admin: Annotated[dict, Depends(current_admin)]):
+        return {"email": admin["email"], "recovery_codes_left": len(admin.get("recovery_codes", []))}
+
+    @router.post("/2fa/recovery-codes", dependencies=[Depends(per_ip("admin-code"))])
+    async def recovery_codes(data: CodeIn, admin: Annotated[dict, Depends(current_admin)]):
+        """Codici di riserva nuovi: i vecchi non valgono più."""
+        return {"recovery_codes": await replace_recovery_codes(db, await check_second(db, admin, data.code))}
+
+    @router.post("/2fa/change-phone", dependencies=[Depends(per_ip("admin-code"))])
+    async def change_phone(data: CodeIn, admin: Annotated[dict, Depends(current_admin)]):
+        """Il telefono vecchio resta valido finché quello nuovo non è confermato."""
+        doc = await check_second(db, admin, data.code)
+        return {"ticket": sign(doc, "admin-setup", minutes=SETUP_MINUTES)}
 
     @router.get("/psychologists")
     async def psychologists(
