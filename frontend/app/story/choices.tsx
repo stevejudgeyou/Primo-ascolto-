@@ -9,6 +9,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { h1, h2 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { SessionEmergency } from "@/src/components/emergency";
+import { Band, HoursPicker, PENDING_MESSAGE } from "@/src/components/hours";
 import { Problems, Spot, useMissing } from "@/src/components/missing";
 import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { Choices, Gender, Mode, StorySession } from "@/src/story";
@@ -39,6 +40,9 @@ export default function ChoicesScreen() {
   const [city, setCity] = useState("");
   const [budget, setBudget] = useState("");
   const [gender, setGender] = useState<Gender>("indifferente");
+  const [hours, setHours] = useState<Band[]>([]);
+  const [hoursOpen, setHoursOpen] = useState(false);
+  const [hoursPending, setHoursPending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
@@ -68,6 +72,8 @@ export default function ChoicesScreen() {
         setCity(c.city ?? "");
         setBudget(c.max_budget_eur != null ? String(Math.round(c.max_budget_eur)) : "");
         setGender(c.gender ?? "indifferente");
+        setHours(c.hours ?? []);
+        setHoursOpen(!!c.hours?.length);
       } catch (e: any) {
         setError(e.message);
       }
@@ -86,6 +92,7 @@ export default function ChoicesScreen() {
   if (!themes.length) problems.push(["themes", "Scegli almeno un tema."]);
   if (!mode) problems.push(["mode", "Scegli come preferisci fare gli incontri. Se per te è uguale, tocca \"Indifferente\"."]);
   if (needsCity && !city.trim()) problems.push(["city", "Scrivi la città per gli incontri di persona."]);
+  if (hoursPending) problems.push(["hours", PENDING_MESSAGE]);
   if (!budgetOk) problems.push(["budget", "Scrivi una cifra fino a 1000 euro, oppure lascia vuoto."]);
   const missing = useMissing(problems);
 
@@ -97,7 +104,7 @@ export default function ChoicesScreen() {
       await api(`/sessions/${sessionId}/choices`, {
         method: "PUT",
         auth: true,
-        body: { themes, mode, city: needsCity ? city.trim() : null, max_budget_eur: budgetNum, gender },
+        body: { themes, mode, city: needsCity ? city.trim() : null, max_budget_eur: budgetNum, gender, hours },
       });
       setSaved(true);
       router.push("/story/match");
@@ -186,6 +193,18 @@ export default function ChoicesScreen() {
             />
           </Spot>
         ) : null}
+
+        <Text {...h2} style={styles.section}>Quando potresti fare gli incontri?</Text>
+        <Text style={styles.small}>
+          Facoltativo. Se lo indichi, ti proponiamo prima chi ha posto in quei momenti. Questi orari li vedrà anche lo psicologo che scegli.
+        </Text>
+        {hoursOpen ? (
+          <Spot missing={missing} id="hours">
+            <HoursPicker testID="choices-hours" value={hours} onChange={(v, pending) => { setHours(v); setHoursPending(pending); setSaved(false); }} />
+          </Spot>
+        ) : (
+          <PrimaryButton testID="choices-hours-open" label="Indica giorni e orari" variant="ghost" onPress={() => setHoursOpen(true)} />
+        )}
 
         <Text {...h2} style={styles.section}>Quanto puoi spendere al massimo a seduta?</Text>
         <Spot missing={missing} id="budget">

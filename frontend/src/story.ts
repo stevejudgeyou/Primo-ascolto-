@@ -1,3 +1,5 @@
+import type { Band } from "@/src/components/hours";
+
 // I 12 spunti, nell'ordine indicato. Scorrono da soli ogni 75 secondi (12 x 75s = 15 minuti).
 export const PROMPTS = [
   "Cosa ti ha spinto a cercare aiuto proprio adesso?",
@@ -56,7 +58,7 @@ export type Psychologist = {
   psychotherapist?: boolean; // controllato sull'Albo; manca nelle proposte salvate prima di dicembre 2026
   demo: boolean;
 };
-export type MatchProposal = { psychologist: Psychologist; shared_themes: string[]; reasons: string[] };
+export type MatchProposal = { psychologist: Psychologist; shared_themes: string[]; reasons: string[]; hours_rank?: number | null };
 export type RequestStatus = "pending" | "accepted" | "declined" | "expired" | "ended";
 export type Match = {
   proposals: MatchProposal[];
@@ -91,6 +93,7 @@ export type Choices = {
   city: string | null;
   max_budget_eur: number | null;
   gender: Gender;
+  hours: Band[]; // quando può fare gli incontri; vuoto = non l'ha detto
   confirmed_at?: string;
 };
 

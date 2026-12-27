@@ -25,6 +25,7 @@ from models import BaseDocument, Person
 from matching import Proposal, Psychologist, psychologist_public, rank
 from analysis import MODES, THEME_GROUPS, THEMES, Analysis, call_model, provider_name as analysis_provider, verify
 from handover import keep_signed_consent
+from hours import MAX_BANDS, Band, merged
 from push import notify_later
 from risk import detect as detect_risk
 from transcription import Transcript, TranscriptionError, now_iso as t_now, provider_name, split_into_parts, transcribe
@@ -139,6 +140,8 @@ class ChoicesIn(BaseModel):
     max_budget_eur: Optional[int] = Field(default=None, ge=0, le=1000)  # None = "non so"
     # Facoltativa: non dà punti, serve solo a decidere tra due psicologi alla pari (decisione di Stefano)
     gender: Literal["donna", "uomo", "indifferente"] = "indifferente"
+    # Quando può fare gli incontri, ogni settimana (facoltativo): prima chi ha posto in quegli orari
+    hours: List[Band] = Field(default_factory=list, max_length=MAX_BANDS)
 
 
 class Choices(ChoicesIn):
@@ -380,7 +383,7 @@ def session_public(s: Session) -> dict:
         "match": (
             {
                 "proposals": [
-                    {"psychologist": p.psychologist, "shared_themes": p.shared_themes, "reasons": p.reasons}
+                    {"psychologist": p.psychologist, "shared_themes": p.shared_themes, "reasons": p.reasons, "hours_rank": p.hours_rank}
                     for p in s.match.proposals
                 ],
                 "chosen_id": s.match.chosen_id,
@@ -820,6 +823,7 @@ def build_router(db, current_person) -> APIRouter:
             city=city if data.mode != "online" else None,
             max_budget_eur=data.max_budget_eur,
             gender=data.gender,
+            hours=merged(data.hours),
             confirmed_at=now_iso(),
         )
         # Le scelte sono cambiate: la proposta vecchia non vale più.

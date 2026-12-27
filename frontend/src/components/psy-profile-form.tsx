@@ -1,9 +1,10 @@
 // Step 8: il profilo dello psicologo (usato in registrazione e in "Il mio profilo").
-import Feather from "@react-native-vector-icons/feather";
 import { cloneElement, isValidElement, ReactNode } from "react";
-import { Pressable, Text, TextInput, TextInputProps, View } from "react-native";
+import { Text, TextInput, TextInputProps, View } from "react-native";
 
 import { h2 } from "@/src/a11y";
+import { Chips } from "@/src/components/chips";
+import { Band, HoursPicker, PENDING_MESSAGE } from "@/src/components/hours";
 import { Missing, Problems, Spot } from "@/src/components/missing";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -17,6 +18,8 @@ export type PsyProfile = {
   modes: PsyMode[];
   city: string;
   fee: string;
+  hours: Band[];
+  hoursPending: boolean; // giorni scelti ma non ancora aggiunti
   bio: string;
   psychotherapist: boolean;
 };
@@ -31,6 +34,8 @@ export const EMPTY_PROFILE: PsyProfile = {
   modes: [],
   city: "",
   fee: "",
+  hours: [],
+  hoursPending: false,
   bio: "",
   psychotherapist: false,
 };
@@ -48,6 +53,7 @@ export function profileProblems(p: PsyProfile): Problems {
   if (!p.modes.length) out.push(["modes", "Scegli come lavori."]);
   if (p.modes.includes("di persona") && !p.city.trim()) out.push(["city", "Scrivi la città in cui ricevi."]);
   if (!p.fee.trim() || !Number.isInteger(fee) || fee < 0 || fee > 1000) out.push(["fee", "Scrivi la tariffa, da 0 a 1000 euro."]);
+  if (p.hoursPending) out.push(["hours", PENDING_MESSAGE]);
   return out;
 }
 
@@ -61,6 +67,7 @@ export function profileBody(p: PsyProfile) {
     modes: p.modes,
     city: p.modes.includes("di persona") ? p.city.trim() : null,
     fee_eur: Number(p.fee),
+    hours: p.hours,
     bio: p.bio.trim(),
     psychotherapist: p.psychotherapist,
   };
@@ -76,6 +83,8 @@ export function profileFromApi(d: any): PsyProfile {
     modes: d.modes ?? [],
     city: d.city ?? "",
     fee: d.fee_eur != null ? String(d.fee_eur) : "",
+    hours: d.hours ?? [],
+    hoursPending: false,
     bio: d.bio ?? "",
     psychotherapist: d.psychotherapist ?? false,
   };
@@ -217,6 +226,14 @@ export function PsyProfileForm({
           />
         </Field>
       </Spot>
+
+      <Text {...h2} style={styles.section}>Quando hai posto</Text>
+      <Text style={styles.small}>
+        Facoltativo, ma aiuta: chi cerca in questi orari ti vede prima. Indica solo i momenti liberi per persone nuove e aggiornali quando si riempiono.
+      </Text>
+      <Spot missing={missing} id="hours">
+        <HoursPicker testID="psy-hours" value={value.hours} onChange={(hours, hoursPending) => set({ hours, hoursPending })} />
+      </Spot>
       <Field label="Due righe su di te (facoltativo)">
         <TextInput
           testID="psy-bio-input"
@@ -248,43 +265,6 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-export function Chips({
-  items,
-  isOn,
-  onPress,
-  label,
-  testID,
-}: {
-  items: { value: string; label: string }[];
-  label?: string; // a cosa si riferiscono le scelte, per il lettore di schermo
-  isOn: (v: string) => boolean;
-  onPress: (v: string) => void;
-  testID: string;
-}) {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  return (
-    <View style={styles.chips} testID={testID} role={label ? "group" : undefined} aria-label={label}>
-      {items.map((it) => {
-        const on = isOn(it.value);
-        return (
-          <Pressable
-            key={it.value}
-            testID={`${testID}-${it.value.replace(/[\s']+/g, "-")}`}
-            accessibilityRole="checkbox"
-            aria-checked={on}
-            onPress={() => onPress(it.value)}
-            style={[styles.chip, on && styles.chipOn]}
-          >
-            {on ? <Feather name="check" size={14} color={colors.onBrandPrimary} /> : null}
-            <Text style={[styles.chipText, on && styles.chipTextOn]}>{it.label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 export const useStyles = makeStyles((c) => ({
   section: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface, marginTop: spacing.lg },
   label: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.onSurface },
@@ -300,19 +280,4 @@ export const useStyles = makeStyles((c) => ({
     fontSize: fontSize.lg,
     color: c.onSurface,
   },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    minHeight: 40,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: c.borderStrong,
-    backgroundColor: c.surfaceSecondary,
-  },
-  chipOn: { backgroundColor: c.brandPrimary, borderColor: c.brandPrimary },
-  chipText: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.onSurface },
-  chipTextOn: { color: c.onBrandPrimary, fontWeight: "600" },
 }));

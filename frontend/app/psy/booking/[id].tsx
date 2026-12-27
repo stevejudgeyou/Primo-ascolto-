@@ -8,7 +8,8 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { h1, h2 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { MeetingCard, MeetingDetails, MeetingMode, modeLabel, PsyBooking, psyLine } from "@/src/components/booking";
-import { Chips, Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
+import { Chips } from "@/src/components/chips";
+import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { handlePsyError } from "@/src/supervision";
@@ -190,6 +191,9 @@ export default function PsyBookingScreen() {
         {showForm ? (
           <>
             <Text {...h2} style={form.section}>Aggiungi un orario</Text>
+            {b.wanted_hours.length ? (
+              <Text style={own.hint} testID="psy-booking-wanted-hours">Quando può la persona: {b.wanted_hours.join(", ")}.</Text>
+            ) : null}
             <Field label="Giorno">
               <Chips items={nextDays(days).map((d) => ({ value: d, label: dayLabel(d) }))} isOn={(v) => day === v} onPress={pickDay} testID="psy-booking-day" />
             </Field>

@@ -33,6 +33,7 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 from analysis import THEMES
+from hours import MAX_BANDS, Band, label as hours_label, merged
 from models import same_name
 from mailer import EmailError, send_email
 from push import notify_later, remove_token, save_token, valid_token
@@ -89,6 +90,7 @@ class ProfileFields(BaseModel):
     modes: List[Literal["online", "di persona"]] = Field(min_length=1, max_length=2)
     city: Optional[str] = Field(default=None, max_length=60)
     fee_eur: int = Field(ge=0, le=1000)
+    hours: List[Band] = Field(default_factory=list, max_length=MAX_BANDS)  # quando di solito ha posto (facoltativo)
     bio: str = Field(default="", max_length=600)
     psychotherapist: bool = False  # lo dichiara lo psicologo; le persone lo vedono solo dopo il controllo
 
@@ -113,6 +115,7 @@ class ProfileUpdate(BaseModel):
     modes: Optional[List[Literal["online", "di persona"]]] = Field(default=None, min_length=1, max_length=2)
     city: Optional[str] = Field(default=None, max_length=60)
     fee_eur: Optional[int] = Field(default=None, ge=0, le=1000)
+    hours: Optional[List[Band]] = Field(default=None, max_length=MAX_BANDS)
     bio: Optional[str] = Field(default=None, max_length=600)
     psychotherapist: Optional[bool] = None
     active: Optional[bool] = None
@@ -182,6 +185,7 @@ def clean_profile(d: dict) -> dict:
     if "di persona" in d["modes"] and not city:
         raise HTTPException(400, "Indica la città in cui ricevi di persona")
     d["city"] = city if "di persona" in d["modes"] else None
+    d["hours"] = [b.model_dump() for b in merged([Band(**b) for b in d.get("hours") or []])]
     d["bio"] = (d.get("bio") or "").strip()
     d["psychotherapist"] = bool(d.get("psychotherapist"))
     return d
@@ -199,6 +203,7 @@ def psy_public(doc: dict) -> dict:
         "modes": doc["modes"],
         "city": doc.get("city"),
         "fee_eur": doc["fee_eur"],
+        "hours": doc.get("hours") or [],
         "bio": doc.get("bio", ""),
         "psychotherapist": doc.get("psychotherapist", False),
         "psychotherapist_verified": doc.get("psychotherapist_verified", False),
@@ -478,6 +483,7 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
     async def request_detail(session_id: str, psy: Annotated[dict, Depends(verified_psy)]):
         s = await my_request(session_id, psy)
         out = request_summary(s, await alias_of(s.person_id))
+        out["hours"] = [hours_label(b) for b in s.choices.hours] if s.choices else []
         out["gender_preference"] = s.choices.gender if s.choices else None
         out["story"] = [
             {"idx": p.idx, "start_s": p.start_s, "text": p.text} for p in (s.review.parts if s.review else []) if not p.excluded

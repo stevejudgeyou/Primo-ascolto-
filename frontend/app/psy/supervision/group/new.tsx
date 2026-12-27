@@ -6,7 +6,8 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
-import { Chips, Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
+import { Chips } from "@/src/components/chips";
+import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { Group, SupMode, handlePsyError } from "@/src/supervision";

@@ -33,6 +33,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from datacrypt import seal_obj
+from hours import label as hours_label
 from models import Person
 from push import notify_later
 from story import Booking, Session, booking_end, find_psychologist, request_status
@@ -371,6 +372,7 @@ def build_router(db, current_person, current_psy, jwt_secret: str, jwt_alg: str)
             **await view(s, b, False),
             "alias": alias,
             "wanted_mode": s.choices.mode if s.choices else None,
+            "wanted_hours": [hours_label(b) for b in s.choices.hours] if s.choices else [],
             # Valori da cui partire: l'ultima proposta, oppure il profilo e i dati dello studio
             "form": {
                 "modes": psy["modes"],

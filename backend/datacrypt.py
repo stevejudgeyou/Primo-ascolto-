@@ -77,7 +77,9 @@ def _apply(doc: dict, text_fn, obj_fn) -> dict:
     for f in out.get("risk_flags") or []:
         f["categories"] = [text_fn(c) for c in f["categories"]]
     if out.get("choices"):
-        out["choices"]["themes"] = obj_fn(out["choices"]["themes"])
+        for k in ("themes", "hours"):
+            if out["choices"].get(k):
+                out["choices"][k] = obj_fn(out["choices"][k])
     for p in (out.get("match") or {}).get("proposals") or []:
         for k in ("shared_themes", "reasons"):
             p[k] = obj_fn(p[k])
