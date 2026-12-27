@@ -41,6 +41,7 @@ const PAGES: [RegExp, string][] = [
   [/^\/psy\/booking/, "Appuntamento"],
   [/^\/psy\/supervision/, "Supervisione"],
   [/^\/admin\/login/, "Accesso riservato"],
+  [/^\/admin\/security/, "Telefono e codici di riserva"],
   [/^\/admin/, "Pannello"],
 ];
 
