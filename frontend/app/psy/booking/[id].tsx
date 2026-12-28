@@ -329,7 +329,7 @@ const useStyles = makeStyles((c) => ({
     paddingLeft: spacing.lg,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: c.borderStrong,
+    borderColor: c.borderControl,
     backgroundColor: c.surfaceSecondary,
   },
   slotText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 22, color: c.onSurface },

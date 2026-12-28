@@ -339,7 +339,7 @@ function RecordButton({
     <View style={styles.recWrap}>
       <Animated.View style={[styles.recRing, ring, recording && styles.recRingOn]} />
       <Pressable
-        testID="record-main-button"
+        testID="record-main-button" accessibilityRole="button"
         accessibilityLabel={label}
         disabled={disabled}
         onPress={recording ? onPause : phase === "paused" ? onResume : onStart}

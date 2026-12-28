@@ -9,6 +9,7 @@ import { api } from "@/src/api";
 import { Chips } from "@/src/components/chips";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
+import { Problems, Spot, useMissing } from "@/src/components/missing";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { Group, SupMode, handlePsyError } from "@/src/supervision";
 import { fontSize, fonts, makeStyles, spacing } from "@/src/theme";
@@ -49,9 +50,17 @@ export default function NewGroup() {
   }, []);
 
   const startsAt = toIso(day, time);
-  const valid = title.trim().length >= 3 && chosen.length > 0 && !!startsAt && (mode === "online" || !!city.trim()) && max >= 2;
+  const problems: Problems = [];
+  if (title.trim().length < 3) problems.push(["title", "Scrivi un titolo di almeno 3 lettere."]);
+  if (!chosen.length) problems.push(["themes", "Scegli almeno un tema."]);
+  if (mode === "di persona" && !city.trim()) problems.push(["city", "Scrivi la città."]);
+  if (!toIso(day, "12:00")) problems.push(["day", "Scrivi il giorno così: 20/01/2027."]);
+  if (!toIso("01/01/2027", time)) problems.push(["time", "Scrivi l'ora così: 18:30."]);
+  if (max < 2) problems.push(["max", "Almeno 2 posti."]);
+  const missing = useMissing(problems);
 
   async function create() {
+    if (!missing.check()) return;
     setBusy(true);
     setError("");
     try {
@@ -81,12 +90,14 @@ export default function NewGroup() {
   return (
     <View style={styles.root} testID="sup-group-new-screen">
       <TopBar testID="sup-group-new-topbar" />
-      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
+      <KeyboardAwareScrollView {...missing.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
         <Text style={styles.kicker}>SUPERVISIONE DI GRUPPO</Text>
         <Text {...h1} style={styles.title}>Conduci un gruppo</Text>
-        <Field label="Titolo">
-          <TextInput testID="sup-group-title-input" value={title} onChangeText={setTitle} maxLength={120} style={form.input} />
-        </Field>
+        <Spot missing={missing} id="title">
+          <Field label="Titolo">
+            <TextInput testID="sup-group-title-input" value={title} onChangeText={setTitle} maxLength={120} style={form.input} />
+          </Field>
+        </Spot>
         <Field label="Descrizione (facoltativa)">
           <TextInput
             testID="sup-group-description-input"
@@ -97,14 +108,16 @@ export default function NewGroup() {
             style={[form.input, { minHeight: 96, textAlignVertical: "top" }]}
           />
         </Field>
-        <Field label="Temi (fino a 5)">
-          <Chips
-            items={themes.map((t) => ({ value: t, label: t }))}
-            isOn={(v) => chosen.includes(v)}
-            onPress={(v) => setChosen(chosen.includes(v) ? chosen.filter((x) => x !== v) : chosen.length < 5 ? [...chosen, v] : chosen)}
-            testID="sup-group-themes"
-          />
-        </Field>
+        <Spot missing={missing} id="themes">
+          <Field label="Temi (fino a 5)">
+            <Chips
+              items={themes.map((t) => ({ value: t, label: t }))}
+              isOn={(v) => chosen.includes(v)}
+              onPress={(v) => setChosen(chosen.includes(v) ? chosen.filter((x) => x !== v) : chosen.length < 5 ? [...chosen, v] : chosen)}
+              testID="sup-group-themes"
+            />
+          </Field>
+        </Spot>
         <Field label="Come">
           <Chips
             items={[
@@ -117,20 +130,26 @@ export default function NewGroup() {
           />
         </Field>
         {mode === "di persona" ? (
-          <Field label="Città">
-            <TextInput testID="sup-group-city-input" value={city} onChangeText={setCity} maxLength={60} style={form.input} />
-          </Field>
+          <Spot missing={missing} id="city">
+            <Field label="Città">
+              <TextInput testID="sup-group-city-input" value={city} onChangeText={setCity} maxLength={60} style={form.input} />
+            </Field>
+          </Spot>
         ) : null}
         <View style={own.row}>
           <View style={{ flex: 3 }}>
-            <Field label="Giorno (GG/MM/AAAA)">
-              <TextInput testID="sup-group-day-input" value={day} onChangeText={setDay} placeholder="20/01/2027" keyboardType="numbers-and-punctuation" style={form.input} />
-            </Field>
+            <Spot missing={missing} id="day">
+              <Field label="Giorno (GG/MM/AAAA)">
+                <TextInput testID="sup-group-day-input" value={day} onChangeText={setDay} placeholder="20/01/2027" keyboardType="numbers-and-punctuation" style={form.input} />
+              </Field>
+            </Spot>
           </View>
           <View style={{ flex: 2 }}>
-            <Field label="Ora">
-              <TextInput testID="sup-group-time-input" value={time} onChangeText={setTime} placeholder="18:30" keyboardType="numbers-and-punctuation" style={form.input} />
-            </Field>
+            <Spot missing={missing} id="time">
+              <Field label="Ora">
+                <TextInput testID="sup-group-time-input" value={time} onChangeText={setTime} placeholder="18:30" keyboardType="numbers-and-punctuation" style={form.input} />
+              </Field>
+            </Spot>
           </View>
         </View>
         <View style={own.row}>
@@ -140,9 +159,11 @@ export default function NewGroup() {
             </Field>
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="Posti (2-8)">
-              <TextInput testID="sup-group-max-input" value={String(max)} onChangeText={(v) => setMax(num(v, 8))} keyboardType="number-pad" style={form.input} />
-            </Field>
+            <Spot missing={missing} id="max">
+              <Field label="Posti (2-8)">
+                <TextInput testID="sup-group-max-input" value={String(max)} onChangeText={(v) => setMax(num(v, 8))} keyboardType="number-pad" style={form.input} />
+              </Field>
+            </Spot>
           </View>
           <View style={{ flex: 1 }}>
             <Field label="€ a persona">
@@ -157,7 +178,7 @@ export default function NewGroup() {
         <ErrorText testID="sup-group-new-error" message={error} />
       </KeyboardAwareScrollView>
       <Footer>
-        <PrimaryButton testID="sup-group-create-button" label="Crea il gruppo" disabled={!valid} loading={busy} onPress={create} />
+        <PrimaryButton testID="sup-group-create-button" label="Crea il gruppo" loading={busy} onPress={create} />
       </Footer>
     </View>
   );
@@ -165,5 +186,5 @@ export default function NewGroup() {
 
 const useStyles = makeStyles((c) => ({
   row: { flexDirection: "row", gap: spacing.md },
-  hint: { fontFamily: fonts.text, fontSize: fontSize.sm, lineHeight: 18, color: c.muted },
+  hint: { fontFamily: fonts.text, fontSize: fontSize.sm, lineHeight: 20, color: c.muted },
 }));

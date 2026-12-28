@@ -160,7 +160,7 @@ function PersonBookingScreen() {
                       <Text style={styles.slotText}>{s.label}</Text>
                       <Text style={styles.small}>{modeLabel(s.mode)}</Text>
                     </View>
-                    <Feather name={on ? "check-circle" : "circle"} size={22} color={on ? colors.brandPrimary : colors.borderStrong} />
+                    <Feather name={on ? "check-circle" : "circle"} size={22} color={on ? colors.brandPrimary : colors.borderControl} />
                   </Pressable>
                 );
               })}
@@ -284,7 +284,7 @@ const useStyles = makeStyles((c) => ({
     paddingVertical: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: c.borderStrong,
+    borderColor: c.borderControl,
     backgroundColor: c.surfaceSecondary,
   },
   slotOn: { borderColor: c.brandPrimary, borderWidth: 2 },
@@ -296,7 +296,7 @@ const useStyles = makeStyles((c) => ({
     height: 22,
     borderRadius: radius.sm,
     borderWidth: 1.5,
-    borderColor: c.borderStrong,
+    borderColor: c.borderControl,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: c.surfaceSecondary,

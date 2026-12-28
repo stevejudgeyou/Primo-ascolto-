@@ -135,7 +135,7 @@ const useStyles = makeStyles((c) => ({
     height: 180,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: c.borderStrong,
+    borderColor: c.borderControl,
     backgroundColor: c.surfaceSecondary,
     overflow: "hidden",
   },

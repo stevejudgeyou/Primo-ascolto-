@@ -157,7 +157,7 @@ const useStyles = makeStyles((c) => ({
   reason: { padding: spacing.lg, gap: spacing.xs, borderRadius: radius.md, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.borderStrong },
   body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.onSurface },
   meta: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
-  hint: { fontFamily: fonts.text, fontSize: fontSize.sm, lineHeight: 18, color: c.muted },
+  hint: { fontFamily: fonts.text, fontSize: fontSize.sm, lineHeight: 20, color: c.muted },
 }));
 
 export default retryable(SupervisionRequest);

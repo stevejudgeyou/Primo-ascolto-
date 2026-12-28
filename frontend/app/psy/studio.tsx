@@ -9,6 +9,7 @@ import { ApiError, api, setPsyToken } from "@/src/api";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { LoadScreen, retryable } from "@/src/components/load-screen";
+import { Problems, Spot, useMissing } from "@/src/components/missing";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, useTheme } from "@/src/theme";
 
@@ -72,8 +73,15 @@ function PsyStudio() {
       });
   }, []);
 
+  const problems: Problems = [];
+  for (const f of studio ? FIELDS : []) {
+    if (f.required && !studio![f.key].trim()) problems.push([f.key, `Manca: ${f.label.replace(/ \(.*/, "").toLowerCase()}.`]);
+    else if (f.key === "session_minutes" && !(Number(studio![f.key]) >= 15)) problems.push([f.key, "Scrivi i minuti: almeno 15."]);
+  }
+  const missing = useMissing(problems);
+
   async function save() {
-    if (!studio) return;
+    if (!studio || !missing.check()) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -95,11 +103,10 @@ function PsyStudio() {
     return <LoadScreen testID="psy-studio" error={error} />;
   }
 
-  const valid = FIELDS.every((f) => !f.required || studio[f.key].trim()) && Number(studio.session_minutes) >= 15;
   return (
     <View style={styles.root} testID="psy-studio-screen">
       <TopBar testID="psy-studio-topbar" />
-      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
+      <KeyboardAwareScrollView {...missing.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={96}>
         <Text style={styles.kicker}>AREA PSICOLOGI</Text>
         <Text {...h1} style={styles.title}>Dati per il consenso informato</Text>
         <Text style={styles.body}>
@@ -107,28 +114,30 @@ function PsyStudio() {
           l&apos;informativa privacy: la persona li legge e, se è d&apos;accordo, li firma.
         </Text>
         {FIELDS.map((f) => (
-          <Field key={f.key} label={f.label}>
-            <TextInput
-              testID={`psy-studio-${f.key}`}
-              value={studio[f.key]}
-              onChangeText={(v) => {
-                setStudio({ ...studio, [f.key]: v });
-                setNotice("");
-              }}
-              placeholder={f.hint}
-              placeholderTextColor={colors.muted}
-              keyboardType={f.keyboard ?? "default"}
-              autoCapitalize={f.keyboard === "email-address" ? "none" : "sentences"}
-              style={form.input}
-            />
-          </Field>
+          <Spot key={f.key} missing={missing} id={f.key}>
+            <Field label={f.label}>
+              <TextInput
+                testID={`psy-studio-${f.key}`}
+                value={studio[f.key]}
+                onChangeText={(v) => {
+                  setStudio({ ...studio, [f.key]: v });
+                  setNotice("");
+                }}
+                placeholder={f.hint}
+                placeholderTextColor={colors.muted}
+                keyboardType={f.keyboard ?? "default"}
+                autoCapitalize={f.keyboard === "email-address" ? "none" : "sentences"}
+                style={form.input}
+              />
+            </Field>
+          </Spot>
         ))}
         <Text style={own.hint}>Compenso, nome e numero dell&apos;Albo vengono dal tuo profilo.</Text>
         {notice ? <Text style={own.notice}>{notice}</Text> : null}
         <ErrorText testID="psy-studio-error" message={error} />
       </KeyboardAwareScrollView>
       <Footer>
-        <PrimaryButton testID="psy-studio-save-button" label="Salva i dati dello studio" disabled={!valid} loading={busy} onPress={save} />
+        <PrimaryButton testID="psy-studio-save-button" label="Salva i dati dello studio" loading={busy} onPress={save} />
       </Footer>
     </View>
   );

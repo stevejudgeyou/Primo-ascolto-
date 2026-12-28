@@ -43,6 +43,8 @@ const light = {
 
   border: "#E8E6E1",
   borderStrong: "#D1CFC9",
+  // Bordo di ciò che si tocca o si compila (campi, caselle, scelte): contrasto di almeno 3 su tutti gli sfondi chiari
+  borderControl: "#868A82",
   divider: "#E8E6E1",
 };
 
@@ -59,7 +61,8 @@ export const fonts = {
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, "2xl": 32, "3xl": 48 };
 export const radius = { sm: 6, md: 12, lg: 20, pill: 999 };
-export const fontSize = { sm: 12, base: 14, lg: 16, xl: 20, "2xl": 24, "3xl": 30 };
+// Mai sotto 14: chi legge può essere stanco, agitato o vederci poco
+export const fontSize = { sm: 14, base: 14, lg: 16, xl: 20, "2xl": 24, "3xl": 30 };
 
 export const defaultScheme = "light" satisfies ColorScheme;
 

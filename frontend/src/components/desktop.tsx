@@ -10,7 +10,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { Ground } from "@/src/components/ground";
 import { LogoMark } from "@/src/components/logo";
 import { JOURNEY, PIVOT_X, Tree } from "@/src/components/tree";
-import { fontSize, fonts, makeStyles, spacing } from "@/src/theme";
+import { fontSize, fonts, makeStyles, spacing, useTheme } from "@/src/theme";
 
 export const WIDE = 900;
 const LEFT = 600;
@@ -97,11 +97,14 @@ function columnWidth(path: string) {
 /** Avvolge tutte le schermate. La struttura non cambia mai, così ridimensionare la finestra non fa perdere nulla. */
 export function DesktopFrame({ children }: { children: ReactNode }) {
   const styles = useStyles();
+  const { colors } = useTheme();
   const path = usePathname();
   const { width, height } = useWindowDimensions();
   const wide = width >= WIDE;
   const person = wide && PERSON.test(path);
   const left = Math.min(LEFT, Math.round(width * 0.55));
+  // Con il margine che le pagine hanno già, il testo comincia dove comincia nella home (14%)
+  const side = path === "/" ? 0 : Math.round(left * 0.14) - spacing.xl;
   return (
     <View style={styles.fill}>
       {wide && PSY_INSIDE.test(path) ? (
@@ -128,7 +131,7 @@ export function DesktopFrame({ children }: { children: ReactNode }) {
         </View>
       ) : null}
       <View style={[styles.fill, person && styles.row]}>
-        <View style={person ? { width: left } : wide ? [styles.column, { maxWidth: columnWidth(path) }] : styles.fill}>{children}</View>
+        <View style={person ? { width: left, paddingHorizontal: side, backgroundColor: colors.surface } : wide ? [styles.column, { maxWidth: columnWidth(path) }] : styles.fill}>{children}</View>
         {person ? <Panel width={width - left} height={height} /> : null}
       </View>
     </View>

@@ -5,7 +5,7 @@ import { Text, View } from "react-native";
 
 import { h1 } from "@/src/a11y";
 import { ApiError, api, setAdminToken } from "@/src/api";
-import { CodeField, codeReady, RecoveryCodesStep, SetupStep } from "@/src/components/admin-2fa";
+import { CodeField, codeMissing, codeReady, RecoveryCodesStep, SetupStep } from "@/src/components/admin-2fa";
 import { ShortPage } from "@/src/components/desktop";
 import { usePsyScreenStyles as useStyles } from "@/src/components/psy-screen-styles";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
@@ -40,6 +40,7 @@ export default function AdminSecurity() {
   );
 
   async function act(kind: "codes" | "phone") {
+    if (!codeReady(code, recovery)) return setError(codeMissing(recovery));
     setBusy(kind);
     setError("");
     try {
@@ -73,7 +74,6 @@ export default function AdminSecurity() {
     );
   }
 
-  const ready = codeReady(code, recovery);
   return (
     <View style={styles.root} testID="admin-security-screen">
       <TopBar testID="admin-security-topbar" />
@@ -92,8 +92,8 @@ export default function AdminSecurity() {
         <ErrorText testID="admin-security-error" message={error} />
       </ShortPage>
       <Footer plain>
-        <PrimaryButton testID="admin-security-codes" label="Crea nuovi codici di riserva" disabled={!ready || busy !== null} loading={busy === "codes"} onPress={() => act("codes")} />
-        <PrimaryButton testID="admin-security-phone" label="Collega un telefono nuovo" variant="ghost" disabled={!ready || busy !== null} loading={busy === "phone"} onPress={() => act("phone")} />
+        <PrimaryButton testID="admin-security-codes" label="Crea nuovi codici di riserva" disabled={busy !== null} loading={busy === "codes"} onPress={() => act("codes")} />
+        <PrimaryButton testID="admin-security-phone" label="Collega un telefono nuovo" variant="ghost" disabled={busy !== null} loading={busy === "phone"} onPress={() => act("phone")} />
         <PrimaryButton
           testID="admin-security-switch"
           label={recovery ? "Ho il telefono: uso l'app" : "Non ho più il vecchio telefono"}

@@ -21,6 +21,8 @@ export default function PsyForgot() {
   const [error, setError] = useState("");
 
   async function send() {
+    if (busy) return;
+    if (!email.includes("@")) return setError("Scrivi un indirizzo email valido.");
     setBusy(true);
     setError("");
     try {
@@ -70,7 +72,7 @@ export default function PsyForgot() {
       </ShortPage>
       {sent ? null : (
         <Footer plain>
-          <PrimaryButton testID="psy-forgot-send-button" label="Mandami il link" disabled={!email.includes("@")} loading={busy} onPress={send} />
+          <PrimaryButton testID="psy-forgot-send-button" label="Mandami il link" loading={busy} onPress={send} />
         </Footer>
       )}
     </View>

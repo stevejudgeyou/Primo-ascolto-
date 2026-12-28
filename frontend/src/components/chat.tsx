@@ -109,7 +109,7 @@ const useStyles = makeStyles((c) => ({
     maxHeight: 140,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: c.borderStrong,
+    borderColor: c.borderControl,
     backgroundColor: c.surfaceSecondary,
     paddingHorizontal: spacing.lg,
     paddingTop: 13,

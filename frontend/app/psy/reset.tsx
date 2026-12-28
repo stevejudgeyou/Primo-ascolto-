@@ -23,6 +23,9 @@ export default function PsyReset() {
   const [error, setError] = useState("");
 
   async function save() {
+    if (pw.length < MIN) return setError(`La password deve avere almeno ${MIN} caratteri.`);
+    if (!pw2) return setError("Ripeti la password nel secondo campo.");
+    if (pw !== pw2) return setError(""); // la frase c'è già sotto i campi
     setBusy(true);
     setError("");
     try {
@@ -73,7 +76,6 @@ export default function PsyReset() {
           <PrimaryButton
             testID="psy-reset-save-button"
             label="Salva la nuova password"
-            disabled={pw.length < MIN || pw !== pw2}
             loading={busy}
             onPress={save}
           />
