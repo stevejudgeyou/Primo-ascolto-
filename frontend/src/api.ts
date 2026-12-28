@@ -54,6 +54,12 @@ export async function setAdminSetup(ticket: string | null) {
   else await storage.secureSet(ADMIN_SETUP_KEY, ticket);
 }
 
+/** Il telefono non raggiunge il server: rete assente o server fermo. Il messaggio del browser sarebbe in inglese. */
+export const OFFLINE = "Non riusciamo a collegarci. Controlla la connessione e riprova.";
+
+/** Per chi si aggiorna da solo: quando la rete torna, l'avviso se ne va. Gli altri errori restano. */
+export const clearOffline = (message: string) => (message === OFFLINE ? "" : message);
+
 export class ApiError extends Error {
   constructor(message: string, public status: number) {
     super(message);
@@ -74,6 +80,8 @@ export async function api<T = any>(
     method: options.method ?? "GET",
     headers,
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  }).catch(() => {
+    throw new ApiError(OFFLINE, 0);
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

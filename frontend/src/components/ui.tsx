@@ -161,7 +161,7 @@ export function EmergencyLine({ testID, full }: { testID: string; full?: boolean
 }
 
 /** Un errore: il lettore di schermo lo legge appena compare. */
-export function ErrorText({ message, testID }: { message: string; testID: string }) {
+export function ErrorText({ message, center, testID }: { message: string; center?: boolean; testID: string }) {
   const styles = useStyles();
   useEffect(() => {
     // Su iPhone non esiste un modo per dichiararlo: va annunciato a mano
@@ -169,7 +169,7 @@ export function ErrorText({ message, testID }: { message: string; testID: string
   }, [message]);
   if (!message) return null;
   return (
-    <Text testID={testID} style={styles.error} role="alert" accessibilityLiveRegion="assertive">
+    <Text testID={testID} style={[styles.error, center && { textAlign: "center" }]} role="alert" accessibilityLiveRegion="assertive">
       {message}
     </Text>
   );

@@ -22,9 +22,11 @@ export function Bubbles({ messages, me, empty }: { messages: ChatMessage[]; me: 
     <View style={{ gap: spacing.sm }}>
       {messages.map((m, i) => {
         const mine = m.sender === me;
+        // Solo per lo psicologo: alla persona il proprio messaggio in rosso sembrerebbe un rimprovero
+        const risk = m.risk && me === "psy";
         return (
-          <View key={m.id} style={[styles.bubble, mine ? styles.mine : styles.theirs, m.risk && styles.risk]} testID={`chat-message-${i}`}>
-            {m.risk && me === "psy" ? (
+          <View key={m.id} style={[styles.bubble, mine ? styles.mine : styles.theirs, risk && styles.risk]} testID={`chat-message-${i}`}>
+            {risk ? (
               <View style={styles.riskRow}>
                 <Feather name="alert-triangle" size={14} color={colors.error} />
                 <Text style={styles.riskText}>Possibile pericolo: alla persona sono stati mostrati i numeri di emergenza.</Text>

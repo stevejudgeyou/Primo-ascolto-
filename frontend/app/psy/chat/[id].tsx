@@ -3,14 +3,15 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
 import { h1 } from "@/src/a11y";
-import { ApiError, api, setPsyToken } from "@/src/api";
+import { ApiError, api, clearOffline, setPsyToken } from "@/src/api";
 import { Bubbles, CHAT_POLL_MS, ChatMessage, Composer } from "@/src/components/chat";
 import { BookingLink, PsyBooking, psyLine } from "@/src/components/booking";
 import { ClinicalConsent, formatDate, openPdf } from "@/src/components/clinical-consent";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -27,7 +28,7 @@ type Identity = {
 };
 type Chat = { alias: string; identity: Identity | null; messages: ChatMessage[] };
 
-export default function PsyChat() {
+function PsyChat() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const styles = useStyles();
   const { colors } = useTheme();
@@ -48,6 +49,7 @@ export default function PsyChat() {
       api<Chat>(`/psy/requests/${id}/chat`, { auth: "psy" })
         .then(async (c) => {
           setChat(c);
+          setError(clearOffline);
           setBooking(await api<PsyBooking>(`/psy/requests/${id}/booking`, { auth: "psy" }));
           setCc(await api<ClinicalConsent>(`/psy/requests/${id}/clinical-consent`, { auth: "psy" }));
         })
@@ -103,11 +105,7 @@ export default function PsyChat() {
   }
 
   if (!chat) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="psy-chat-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="psy-chat" error={error} />;
   }
 
   const idn = chat.identity;
@@ -217,7 +215,6 @@ export default function PsyChat() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
   head: { paddingHorizontal: spacing.xl, gap: spacing.sm, paddingBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: c.border },
   title: { fontFamily: fonts.display, fontSize: 24, lineHeight: 32, color: c.onSurface },
   small: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
@@ -232,3 +229,5 @@ const useStyles = makeStyles((c) => ({
   ccLink: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.brandPrimary, paddingVertical: 6 },
   content: { paddingHorizontal: spacing.xl, paddingVertical: spacing.lg, flexGrow: 1, justifyContent: "flex-end" },
 }));
+
+export default retryable(PsyChat);

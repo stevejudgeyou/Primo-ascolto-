@@ -34,6 +34,9 @@ logger = logging.getLogger(__name__)
 
 MAX_STORY_S = 15 * 60
 MAX_AUDIO_BYTES = 60 * 1024 * 1024
+# Trascrizione e analisi si pagano: per ogni racconto al massimo AI_TRIES tentativi in AI_TRIES_HOURS ore
+AI_TRIES = 5
+AI_TRIES_HOURS = 24
 
 
 class TextPart(BaseModel):
@@ -610,13 +613,33 @@ def build_router(db, current_person) -> APIRouter:
                 ops["$push"] = {"risk_flags": {"$each": flags}}
         await db.sessions.update_one({"_id": ObjectId(session_id), "transcript.status": "pending"}, ops)
 
+    async def start_ai_job(s: Session, field: str, query: dict, job: BaseModel, busy: str, waiting: str) -> None:
+        """Segna un lavoro dell'IA come iniziato, una volta sola e senza superare il tetto dei tentativi.
+
+        "ai_tries" tiene le date degli ultimi AI_TRIES tentativi: se ci sono tutte e la più vecchia è recente, si aspetta."""
+        ts = now_iso()
+        limit = (datetime.now(timezone.utc) - timedelta(hours=AI_TRIES_HOURS)).isoformat()
+        tries = f"ai_tries.{field}"
+        open_ = {"_id": ObjectId(s.id), **query}
+        free = {"$or": [{f"{tries}.{AI_TRIES - 1}": {"$exists": False}}, {f"{tries}.0": {"$lt": limit}}]}
+        res = await db.sessions.update_one(
+            {"$and": [open_, free]},
+            {"$set": {field: job.model_dump()}, "$push": {tries: {"$each": [ts], "$slice": -AI_TRIES}}},
+        )
+        if res.modified_count == 1:
+            return
+        if await db.sessions.find_one(open_, {"_id": 1}):
+            raise HTTPException(429, waiting)
+        raise HTTPException(409, busy)
+
     async def start_transcription(s: Session, background: BackgroundTasks) -> Session:
         """Segna il racconto come 'in trascrizione' (una volta sola) e avvia il lavoro dopo la risposta."""
         stale = (datetime.now(timezone.utc) - timedelta(minutes=15)).isoformat()
         transcript = Transcript(status="pending", provider=provider_name(), requested_at=t_now())
-        res = await db.sessions.update_one(
+        await start_ai_job(
+            s,
+            "transcript",
             {
-                "_id": ObjectId(s.id),
                 "status": "recorded",
                 "mode": "audio",
                 "$or": [
@@ -626,10 +649,10 @@ def build_router(db, current_person) -> APIRouter:
                     {"transcript.status": "pending", "transcript.requested_at": {"$lt": stale}},
                 ],
             },
-            {"$set": {"transcript": transcript.model_dump()}},
+            transcript,
+            busy="La trascrizione è già in corso o completata",
+            waiting="Per ora la trascrizione non riesce. La tua registrazione è al sicuro: riprova domani.",
         )
-        if res.modified_count != 1:
-            raise HTTPException(409, "La trascrizione è già in corso o completata")
         background.add_task(run_transcription, s.id)
         s.transcript = transcript
         return s
@@ -769,9 +792,10 @@ def build_router(db, current_person) -> APIRouter:
     async def start_analysis(s: Session, background: BackgroundTasks) -> Session:
         stale = (datetime.now(timezone.utc) - timedelta(minutes=15)).isoformat()
         analysis = Analysis(status="pending", provider=analysis_provider(), requested_at=now_iso())
-        res = await db.sessions.update_one(
+        await start_ai_job(
+            s,
+            "analysis",
             {
-                "_id": ObjectId(s.id),
                 "review.confirmed_at": {"$ne": None},
                 "$or": [
                     {"analysis": None},
@@ -779,10 +803,10 @@ def build_router(db, current_person) -> APIRouter:
                     {"analysis.status": "pending", "analysis.requested_at": {"$lt": stale}},
                 ],
             },
-            {"$set": {"analysis": analysis.model_dump()}},
+            analysis,
+            busy="L'analisi è già in corso o completata",
+            waiting="Per ora la sintesi non riesce. Il tuo racconto è al sicuro: riprova domani.",
         )
-        if res.modified_count != 1:
-            raise HTTPException(409, "L'analisi è già in corso o completata")
         background.add_task(run_analysis, s.id)
         s.analysis = analysis
         return s

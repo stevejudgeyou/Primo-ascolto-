@@ -2,7 +2,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { h1, h2 } from "@/src/a11y";
@@ -11,6 +11,7 @@ import { MeetingCard, MeetingDetails, MeetingMode, modeLabel, PsyBooking, psyLin
 import { Chips } from "@/src/components/chips";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { handlePsyError } from "@/src/supervision";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -41,7 +42,7 @@ function cleanTime(v: string): string | null {
   return `${pad(Number(m[1]))}:${m[2] ?? "00"}`;
 }
 
-export default function PsyBookingScreen() {
+function PsyBookingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const styles = useScreenStyles();
   const own = useStyles();
@@ -134,11 +135,7 @@ export default function PsyBookingScreen() {
   }
 
   if (!b) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="psy-booking-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="psy-booking" error={error} />;
   }
 
   const booked = b.status === "booked";
@@ -339,3 +336,5 @@ const useStyles = makeStyles((c) => ({
   remove: { width: 48, height: 52, alignItems: "center", justifyContent: "center" },
   pair: { flexDirection: "row", gap: spacing.md },
 }));
+
+export default retryable(PsyBookingScreen);

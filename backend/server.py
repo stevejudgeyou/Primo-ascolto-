@@ -210,7 +210,12 @@ async def consent_current():
     return {"version": CONSENT_VERSION, "text": CONSENT_TEXT}
 
 
-@api.post("/persons", status_code=201)
+# Ogni account può far lavorare l'IA, che si paga: senza limite qualcuno potrebbe consumare tutto il credito.
+# Non più basso di così: da una stessa connessione (telefoni, studio, biblioteca) possono arrivare più persone.
+NEW_PERSONS_PER_IP = 10
+
+
+@api.post("/persons", status_code=201, dependencies=[Depends(per_ip("person-create", NEW_PERSONS_PER_IP))])
 async def create_person(data: PersonCreate):
     alias = data.alias.strip()
     if not alias:

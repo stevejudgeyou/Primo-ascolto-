@@ -6,6 +6,7 @@ import { Component, type ErrorInfo, type PropsWithChildren, useState } from "rea
 import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 
 import { h1 } from "@/src/a11y";
+import { EmergencyLine } from "@/src/components/ui";
 import { makeStyles } from "@/src/theme";
 
 type ErrorBoundaryState = { error: Error | null };
@@ -59,6 +60,7 @@ function ErrorFallback({ error, resetError }: { error: Error; resetError: () => 
         >
           <Text style={styles.buttonText}>Ricarica</Text>
         </Pressable>
+        <EmergencyLine testID="error-fallback-112" />
         {__DEV__ ? (
           <Pressable onPress={() => setShowDetails((v) => !v)} accessibilityRole="button" hitSlop={8}>
             <Text style={styles.detailsToggle}>{showDetails ? "Nascondi dettagli" : "Mostra dettagli"}</Text>

@@ -3,11 +3,12 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 
 import { h1, h2 } from "@/src/a11y";
 import { ApiError, api, setAdminToken } from "@/src/api";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, PrimaryButton } from "@/src/components/ui";
 import { fmtDate } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -41,7 +42,7 @@ type Psy = {
   verified_as: { name: string; albo_number: string; albo_region: string } | null;
 };
 
-export default function AdminHome() {
+function AdminHome() {
   const styles = useScreenStyles();
   const own = useStyles();
   const { colors } = useTheme();
@@ -133,11 +134,7 @@ export default function AdminHome() {
   }
 
   if (!stats || !list) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="admin-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="admin" error={error} />;
   }
 
   return (
@@ -341,3 +338,5 @@ const useStyles = makeStyles((c) => ({
   smallBtn: { paddingHorizontal: spacing.md, minHeight: 36, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: c.borderStrong },
   smallBtnText: { fontFamily: fonts.text, fontSize: fontSize.sm, fontWeight: "600", color: c.onSurface },
 }));
+
+export default retryable(AdminHome);
