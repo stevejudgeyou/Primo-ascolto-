@@ -99,7 +99,7 @@ function PersonChat() {
           <BookingLink testID="chat-booking" text={bookingText} todo={booking?.status === "proposed"} onPress={() => router.push("/story/booking")} />
         ) : null}
         {ccStatus !== "none" ? (
-          <Pressable testID="chat-cc-banner" onPress={() => router.push("/story/clinical-consent")} style={[styles.cc, ccStatus === "to_sign" && styles.ccTodo]}>
+          <Pressable testID="chat-cc-banner" accessibilityRole="link" onPress={() => router.push("/story/clinical-consent")} style={[styles.cc, ccStatus === "to_sign" && styles.ccTodo]}>
             <Feather name="file-text" size={18} color={colors.onSurface} />
             <Text style={styles.ccText}>
               {ccStatus === "to_sign"
@@ -131,7 +131,7 @@ function PersonChat() {
               <Text style={styles.boxText}>
                 Prima del primo messaggio completa i tuoi dati: servono allo psicologo per prenderti in carico e per la fattura.
               </Text>
-              <Pressable testID="chat-identity-link" onPress={() => router.push("/story/identity")} style={styles.boxLink}>
+              <Pressable testID="chat-identity-link" accessibilityRole="link" onPress={() => router.push("/story/identity")} style={styles.boxLink}>
                 <Text style={styles.boxLinkText}>Completa i miei dati</Text>
                 <Feather name="chevron-right" size={18} color={colors.brandPrimary} />
               </Pressable>
@@ -181,7 +181,7 @@ const useStyles = makeStyles((c) => ({
   content: { paddingHorizontal: spacing.xl, paddingVertical: spacing.lg, flexGrow: 1, justifyContent: "flex-end" },
   box: { padding: spacing.lg, borderRadius: radius.md, backgroundColor: c.surfaceTertiary, gap: spacing.sm },
   boxText: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
-  boxLink: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 40 },
+  boxLink: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44 },
   boxLinkText: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "700", color: c.brandPrimary },
   share: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   check: {
@@ -189,7 +189,7 @@ const useStyles = makeStyles((c) => ({
     height: 22,
     borderRadius: radius.sm,
     borderWidth: 1.5,
-    borderColor: c.borderStrong,
+    borderColor: c.borderControl,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: c.surfaceSecondary,

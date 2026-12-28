@@ -140,7 +140,7 @@ const useStyles = makeStyles((c) => ({
     height: 26,
     borderRadius: radius.sm,
     borderWidth: 1.5,
-    borderColor: c.borderStrong,
+    borderColor: c.borderControl,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: c.surfaceSecondary,

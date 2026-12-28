@@ -125,7 +125,7 @@ const useStyles = makeStyles((c) => ({
   paraHead: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "700", color: c.onSurface },
   para: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 21, color: c.onSurface },
   paraStrong: { fontFamily: fonts.display, fontSize: fontSize.lg, lineHeight: 24, color: c.onSurface },
-  small: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted, lineHeight: 18 },
+  small: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted, lineHeight: 20 },
 }));
 
 export default retryable(ConsentScreen);

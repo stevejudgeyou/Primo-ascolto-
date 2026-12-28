@@ -200,7 +200,7 @@ function WriteStory() {
               style={styles.input}
             />
             <Pressable
-              testID="write-send-part-button"
+              testID="write-send-part-button" accessibilityRole="button"
               accessibilityLabel="Invia questa parte"
               disabled={!text.trim() || sending}
               onPress={send}
@@ -245,7 +245,7 @@ const useStyles = makeStyles((c) => ({
   },
   headerText: { flex: 1, gap: spacing.xs },
   headerTitle: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
-  headerSub: { fontFamily: fonts.text, fontSize: fontSize.sm, lineHeight: 19, color: c.muted },
+  headerSub: { fontFamily: fonts.text, fontSize: fontSize.sm, lineHeight: 20, color: c.muted },
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   hint: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 21, color: c.muted },
   part: { flexDirection: "row", gap: spacing.md, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: c.divider },
@@ -262,7 +262,7 @@ const useStyles = makeStyles((c) => ({
     maxHeight: 140,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: c.borderStrong,
+    borderColor: c.borderControl,
     backgroundColor: c.surfaceSecondary,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,

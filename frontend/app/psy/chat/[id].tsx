@@ -12,6 +12,7 @@ import { Bubbles, CHAT_POLL_MS, ChatMessage, Composer } from "@/src/components/c
 import { BookingLink, PsyBooking, psyLine } from "@/src/components/booking";
 import { ClinicalConsent, formatDate, openPdf } from "@/src/components/clinical-consent";
 import { LoadScreen, retryable } from "@/src/components/load-screen";
+import { useWide } from "@/src/components/desktop";
 import { ErrorText, Footer, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -28,6 +29,14 @@ type Identity = {
 };
 type Chat = { alias: string; identity: Identity | null; messages: ChatMessage[] };
 
+/** A che punto è il consenso, in poche parole. */
+function ccState(cc: ClinicalConsent) {
+  if (cc.status === "to_sign") return "in attesa della firma";
+  if (cc.status === "signed") return "firmato, da scaricare";
+  if (cc.status === "discussed") return "firmato e illustrato";
+  return cc.studio_complete ? "da inviare" : "servono i dati dello studio";
+}
+
 function PsyChat() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const styles = useStyles();
@@ -35,6 +44,7 @@ function PsyChat() {
   const [chat, setChat] = useState<Chat | null>(null);
   const [text, setText] = useState("");
   const [showId, setShowId] = useState(false);
+  const [showCc, setShowCc] = useState(useWide());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // Consenso informato compilato dall'app
@@ -114,13 +124,20 @@ function PsyChat() {
       <TopBar testID="psy-chat-topbar" />
       <View style={styles.head}>
         <Text {...h1} style={styles.title}>{idn ? `${idn.first_name} ${idn.last_name}` : chat.alias}</Text>
-        {idn ? (
-          <Pressable testID="psy-chat-identity-toggle" onPress={() => setShowId((v) => !v)} style={styles.idToggle}>
-            <Feather name="user" size={16} color={colors.brandPrimary} />
-            <Text style={styles.idToggleText}>{showId ? "Nascondi i dati" : "Dati della persona"}</Text>
-            <Feather name={showId ? "chevron-up" : "chevron-down"} size={16} color={colors.brandPrimary} />
+        <View style={styles.links}>
+          <Pressable testID="psy-chat-story-link" accessibilityRole="link" onPress={() => router.push({ pathname: "/psy/request/[id]", params: { id } })} style={styles.idToggle}>
+            <Feather name="book-open" size={16} color={colors.brandPrimary} />
+            <Text style={styles.idToggleText}>Il racconto</Text>
           </Pressable>
-        ) : (
+          {idn ? (
+            <Pressable testID="psy-chat-identity-toggle" accessibilityRole="button" aria-expanded={showId} onPress={() => setShowId((v) => !v)} style={styles.idToggle}>
+              <Feather name="user" size={16} color={colors.brandPrimary} />
+              <Text style={styles.idToggleText}>Dati della persona</Text>
+              <Feather name={showId ? "chevron-up" : "chevron-down"} size={16} color={colors.brandPrimary} />
+            </Pressable>
+          ) : null}
+        </View>
+        {idn ? null : (
           <Text style={styles.small} testID="psy-chat-identity-pending">
             La persona condividerà nome, cognome e dati per la fattura con il suo primo messaggio.
           </Text>
@@ -135,9 +152,6 @@ function PsyChat() {
             <Text style={styles.idLine}>Telefono: {idn.phone}</Text>
           </View>
         ) : null}
-        <Pressable testID="psy-chat-story-link" onPress={() => router.push({ pathname: "/psy/request/[id]", params: { id } })}>
-          <Text style={styles.link}>Rileggi il racconto e la sintesi</Text>
-        </Pressable>
         {booking ? (
           <BookingLink
             testID="psy-chat-booking"
@@ -148,51 +162,57 @@ function PsyChat() {
         ) : null}
         {cc && cc.identity_shared ? (
           <View style={styles.ccCard} testID="psy-cc-card">
-            <View style={styles.ccHead}>
+            {/* Sul telefono si apre con un tocco: così resta spazio per i messaggi */}
+            <Pressable testID="psy-cc-toggle" accessibilityRole="button" aria-expanded={showCc} onPress={() => setShowCc((v) => !v)} style={styles.ccHead}>
               <Feather name="file-text" size={16} color={colors.onSurface} />
-              <Text style={styles.ccTitle}>Consenso informato</Text>
-            </View>
-            {cc.status === "none" && !cc.studio_complete ? (
+              <Text style={styles.ccTitle}>Consenso: {ccState(cc)}</Text>
+              <Feather name={showCc ? "chevron-up" : "chevron-down"} size={16} color={colors.brandPrimary} />
+            </Pressable>
+            {showCc ? (
               <>
-                <Text style={styles.small}>Per compilarlo in automatico servono i dati del tuo studio (una volta sola).</Text>
-                <Pressable testID="psy-cc-studio-link" onPress={() => router.push("/psy/studio")}>
-                  <Text style={styles.ccLink}>Completa i dati dello studio</Text>
-                </Pressable>
-              </>
-            ) : null}
-            {cc.status === "none" && cc.studio_complete ? (
-              <>
-                <Text style={styles.small}>L&apos;app lo compila con i tuoi dati e quelli della persona: lei lo legge e, se è d&apos;accordo, lo firma.</Text>
-                <Pressable testID="psy-cc-send" disabled={ccBusy} onPress={() => ccAction("")}>
-                  <Text style={styles.ccLink}>{ccBusy ? "Invio..." : "Invia il consenso da firmare"}</Text>
-                </Pressable>
-              </>
-            ) : null}
-            {cc.status === "to_sign" ? (
-              <>
-                <Text style={styles.small} testID="psy-cc-waiting">
-                  Inviato il {formatDate(cc.prepared_at)}. In attesa della firma.
-                </Text>
-                <Pressable testID="psy-cc-resend" disabled={ccBusy} onPress={() => ccAction("")}>
-                  <Text style={styles.ccLink}>Invia di nuovo con i dati dello studio aggiornati</Text>
-                </Pressable>
-              </>
-            ) : null}
-            {cc.status === "signed" || cc.status === "discussed" ? (
-              <>
-                <Text style={styles.small} testID="psy-cc-signed">
-                  Firmato il {formatDate(cc.signed_at)}
-                  {cc.sts_opposition ? " (si oppone all'invio al Sistema Tessera Sanitaria)" : ""}.
-                  {cc.status === "discussed" ? ` Illustrato al colloquio il ${formatDate(cc.discussed_at)}.` : ""}
-                </Text>
-                <Text style={styles.small}>Scaricalo appena firmato: i documenti clinici li conservi tu, per 5 anni.</Text>
-                <Pressable testID="psy-cc-pdf" disabled={ccBusy} onPress={() => ccAction("/pdf-link", (r) => openPdf(r.path))}>
-                  <Text style={styles.ccLink}>Scarica il PDF per la tua documentazione</Text>
-                </Pressable>
-                {cc.status === "signed" ? (
-                  <Pressable testID="psy-cc-discussed" disabled={ccBusy} onPress={() => ccAction("/discussed")}>
-                    <Text style={styles.ccLink}>Confermo di averlo illustrato al primo colloquio</Text>
-                  </Pressable>
+                {cc.status === "none" && !cc.studio_complete ? (
+                  <>
+                    <Text style={styles.small}>Per compilarlo in automatico servono i dati del tuo studio (una volta sola).</Text>
+                    <Pressable testID="psy-cc-studio-link" accessibilityRole="link" style={styles.tap} onPress={() => router.push("/psy/studio")}>
+                      <Text style={styles.ccLink}>Completa i dati dello studio</Text>
+                    </Pressable>
+                  </>
+                ) : null}
+                {cc.status === "none" && cc.studio_complete ? (
+                  <>
+                    <Text style={styles.small}>L&apos;app lo compila con i tuoi dati e quelli della persona: lei lo legge e, se è d&apos;accordo, lo firma.</Text>
+                    <Pressable testID="psy-cc-send" accessibilityRole="button" style={styles.tap} disabled={ccBusy} onPress={() => ccAction("")}>
+                      <Text style={styles.ccLink}>{ccBusy ? "Invio..." : "Invia il consenso da firmare"}</Text>
+                    </Pressable>
+                  </>
+                ) : null}
+                {cc.status === "to_sign" ? (
+                  <>
+                    <Text style={styles.small} testID="psy-cc-waiting">
+                      Inviato il {formatDate(cc.prepared_at)}. In attesa della firma.
+                    </Text>
+                    <Pressable testID="psy-cc-resend" accessibilityRole="button" style={styles.tap} disabled={ccBusy} onPress={() => ccAction("")}>
+                      <Text style={styles.ccLink}>Invia di nuovo con i dati dello studio aggiornati</Text>
+                    </Pressable>
+                  </>
+                ) : null}
+                {cc.status === "signed" || cc.status === "discussed" ? (
+                  <>
+                    <Text style={styles.small} testID="psy-cc-signed">
+                      Firmato il {formatDate(cc.signed_at)}
+                      {cc.sts_opposition ? " (si oppone all'invio al Sistema Tessera Sanitaria)" : ""}.
+                      {cc.status === "discussed" ? ` Illustrato al colloquio il ${formatDate(cc.discussed_at)}.` : ""}
+                    </Text>
+                    <Text style={styles.small}>Scaricalo appena firmato: i documenti clinici li conservi tu, per 5 anni.</Text>
+                    <Pressable testID="psy-cc-pdf" accessibilityRole="button" style={styles.tap} disabled={ccBusy} onPress={() => ccAction("/pdf-link", (r) => openPdf(r.path))}>
+                      <Text style={styles.ccLink}>Scarica il PDF per la tua documentazione</Text>
+                    </Pressable>
+                    {cc.status === "signed" ? (
+                      <Pressable testID="psy-cc-discussed" accessibilityRole="button" style={styles.tap} disabled={ccBusy} onPress={() => ccAction("/discussed")}>
+                        <Text style={styles.ccLink}>Confermo di averlo illustrato al primo colloquio</Text>
+                      </Pressable>
+                    ) : null}
+                  </>
                 ) : null}
               </>
             ) : null}
@@ -218,15 +238,16 @@ const useStyles = makeStyles((c) => ({
   head: { paddingHorizontal: spacing.xl, gap: spacing.sm, paddingBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: c.border },
   title: { fontFamily: fonts.display, fontSize: 24, lineHeight: 32, color: c.onSurface },
   small: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
-  idToggle: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, alignSelf: "flex-start" },
+  idToggle: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
+  links: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.lg },
+  tap: { minHeight: 44, justifyContent: "center" },
   idToggleText: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.brandPrimary },
   idCard: { padding: spacing.md, borderRadius: radius.md, backgroundColor: c.brandTertiary, gap: 4 },
   idLine: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onBrandTertiary },
-  link: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.muted, textDecorationLine: "underline" },
-  ccCard: { padding: spacing.md, borderRadius: radius.md, backgroundColor: c.surfaceTertiary, gap: spacing.xs },
-  ccHead: { flexDirection: "row", alignItems: "center", gap: 6 },
-  ccTitle: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "700", color: c.onSurface },
-  ccLink: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.brandPrimary, paddingVertical: 6 },
+  ccCard: { paddingHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: c.surfaceTertiary, gap: spacing.xs },
+  ccHead: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
+  ccTitle: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "700", color: c.onSurface },
+  ccLink: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.brandPrimary },
   content: { paddingHorizontal: spacing.xl, paddingVertical: spacing.lg, flexGrow: 1, justifyContent: "flex-end" },
 }));
 

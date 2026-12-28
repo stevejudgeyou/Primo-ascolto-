@@ -54,7 +54,7 @@ export default function ChooseMode() {
         {MODES.map((m) => (
           <Pressable
             key={m.mode}
-            testID={`story-mode-${m.mode}-button`}
+            testID={`story-mode-${m.mode}-button`} accessibilityRole="button"
             disabled={busy !== null}
             onPress={() => choose(m.mode)}
             style={({ pressed }) => [styles.card, pressed && { transform: [{ scale: 0.98 }] }, busy === m.mode && styles.cardBusy]}

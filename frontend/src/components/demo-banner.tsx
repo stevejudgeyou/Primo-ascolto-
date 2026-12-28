@@ -22,5 +22,5 @@ export function DemoBanner() {
 
 const useStyles = makeStyles((c) => ({
   bar: { backgroundColor: c.onSurface, paddingHorizontal: spacing.md, paddingBottom: spacing.xs },
-  text: { fontFamily: fonts.text, fontSize: fontSize.sm, lineHeight: 18, color: c.surface, textAlign: "center" },
+  text: { fontFamily: fonts.text, fontSize: fontSize.sm, lineHeight: 20, color: c.surface, textAlign: "center" },
 }));

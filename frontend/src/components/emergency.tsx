@@ -73,19 +73,20 @@ function Numbers({
             accessibilityRole="button"
             accessibilityLabel={`Chiama ${n.label}, ${n.number}`}
             onPress={() => call(n.number)}
-            style={({ pressed }) => [styles.row, pressed && { opacity: 0.8 }]}
+            style={({ pressed }) => [styles.row, n.number === "112" && styles.rowMain, pressed && { opacity: 0.8 }]}
           >
-            <Feather name="phone" size={20} color={colors.error} />
+            <Feather name="phone" size={n.number === "112" ? 24 : 20} color={n.number === "112" ? colors.onError : colors.errorStrong} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>{n.label}</Text>
-              <Text style={styles.rowDetail}>{n.detail}</Text>
+              <Text style={[styles.rowLabel, n.number === "112" && styles.onMain]}>{n.label}</Text>
+              <Text style={[styles.rowDetail, n.number === "112" && styles.onMain]}>{n.detail}</Text>
             </View>
-            <Text style={styles.number}>{n.number}</Text>
+            <Text style={[styles.number, n.number === "112" && styles.numberMain]}>{n.number}</Text>
           </Pressable>
         ))}
       </ScrollView>
       <View style={styles.footer}>
-        <PrimaryButton testID="emergency-continue-button" label={continueLabel} onPress={onContinue} />
+        {/* Solo il bordo: la cosa più evidente della pagina dev'essere il 112, non il bottone per andare avanti */}
+        <PrimaryButton testID="emergency-continue-button" label={continueLabel} variant="ghost" onPress={onContinue} />
         {onStop ? <PrimaryButton testID="emergency-stop-button" label={stopLabel} variant="ghost" onPress={onStop} /> : null}
       </View>
     </View>
@@ -190,9 +191,12 @@ const useStyles = makeStyles((c) => ({
     borderColor: c.borderStrong,
     backgroundColor: c.surfaceSecondary,
   },
+  rowMain: { minHeight: 76, backgroundColor: c.errorStrong, borderColor: c.errorStrong },
+  onMain: { color: c.onError },
   rowLabel: { fontFamily: fonts.text, fontSize: fontSize.lg, fontWeight: "700", color: c.onSurface },
-  rowDetail: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted },
-  number: { fontFamily: fonts.text, fontSize: fontSize.lg, fontWeight: "700", color: c.error, fontVariant: ["tabular-nums"] },
+  rowDetail: { fontFamily: fonts.text, fontSize: fontSize.sm, lineHeight: 20, color: c.muted },
+  number: { fontFamily: fonts.text, fontSize: fontSize.lg, fontWeight: "700", color: c.errorStrong, fontVariant: ["tabular-nums"] },
+  numberMain: { fontSize: 28, color: c.onError },
   note: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.onSurface, lineHeight: 20, marginBottom: spacing.sm },
   question: { flexGrow: 1, justifyContent: "center" },
   footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, gap: spacing.sm, width: "100%", maxWidth: 600, alignSelf: "center" },

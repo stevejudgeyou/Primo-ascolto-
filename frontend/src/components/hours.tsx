@@ -180,7 +180,7 @@ const useStyles = makeStyles((c) => ({
     justifyContent: "center",
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: c.borderStrong,
+    borderColor: c.borderControl,
     backgroundColor: c.surfaceSecondary,
   },
   time: { minWidth: 50, textAlign: "center", fontFamily: fonts.text, fontSize: fontSize.lg, fontWeight: "600", color: c.onSurface },

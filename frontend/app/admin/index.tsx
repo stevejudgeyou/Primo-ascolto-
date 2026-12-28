@@ -193,7 +193,7 @@ function AdminHome() {
           {(["pending", "verified"] as const).map((t) => (
             <Pressable
               key={t}
-              testID={`admin-tab-${t}`}
+              testID={`admin-tab-${t}`} accessibilityRole="tab" aria-selected={tab === t}
               onPress={() => {
                 setTab(t);
                 setConfirm(null);
@@ -275,11 +275,11 @@ function AdminHome() {
                   {p.offers_supervision ? "" : " · non offre supervisione, quindi non compare nell'elenco"}
                 </Text>
                 <View style={{ flexDirection: "row", gap: spacing.sm }}>
-                  <Pressable testID={`admin-psy-${i}-sponsor`} disabled={busy} onPress={() => sponsor(p.id, true)} style={own.smallBtn}>
+                  <Pressable testID={`admin-psy-${i}-sponsor`} accessibilityRole="button" disabled={busy} onPress={() => sponsor(p.id, true)} style={own.smallBtn}>
                     <Text style={own.smallBtnText}>+1 mese ({sponsorPrice} €)</Text>
                   </Pressable>
                   {p.sponsor_until ? (
-                    <Pressable testID={`admin-psy-${i}-unsponsor`} disabled={busy} onPress={() => sponsor(p.id, false)} style={own.smallBtn}>
+                    <Pressable testID={`admin-psy-${i}-unsponsor`} accessibilityRole="button" disabled={busy} onPress={() => sponsor(p.id, false)} style={own.smallBtn}>
                       <Text style={own.smallBtnText}>Togli</Text>
                     </Pressable>
                   ) : null}
@@ -292,7 +292,7 @@ function AdminHome() {
         <Pressable testID="admin-security-button" accessibilityRole="button" onPress={() => router.push("/admin/security")} style={styles.link}>
           <Text style={styles.linkText}>Telefono e codici di riserva</Text>
         </Pressable>
-        <Pressable testID="admin-logout-button" onPress={logout} style={styles.link}>
+        <Pressable testID="admin-logout-button" accessibilityRole="button" onPress={logout} style={styles.link}>
           <Text style={styles.linkText}>Esci</Text>
         </Pressable>
       </ScrollView>
@@ -325,7 +325,7 @@ const useStyles = makeStyles((c) => ({
   statLabel: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted },
   section: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface, marginTop: spacing.lg },
   tabs: { flexDirection: "row", gap: spacing.sm },
-  tab: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.md, borderWidth: 1, borderColor: c.borderStrong },
+  tab: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.md, borderWidth: 1, borderColor: c.borderControl },
   tabOn: { backgroundColor: c.brandTertiary, borderColor: c.brandPrimary },
   tabText: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.onSurface },
   tabTextOn: { fontWeight: "700", color: c.onBrandTertiary },
@@ -335,7 +335,7 @@ const useStyles = makeStyles((c) => ({
   name: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
   meta: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
   sponsorBox: { gap: spacing.xs, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: c.border },
-  smallBtn: { paddingHorizontal: spacing.md, minHeight: 36, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: c.borderStrong },
+  smallBtn: { paddingHorizontal: spacing.md, minHeight: 44, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: c.borderStrong },
   smallBtnText: { fontFamily: fonts.text, fontSize: fontSize.sm, fontWeight: "600", color: c.onSurface },
 }));
 

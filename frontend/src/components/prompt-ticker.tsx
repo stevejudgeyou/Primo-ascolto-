@@ -29,7 +29,7 @@ export function PromptTicker({ elapsedS, testID }: { elapsedS: number; testID: s
         </Text>
         <View style={styles.nav}>
           <Pressable
-            testID={`${testID}-prev`}
+            testID={`${testID}-prev`} accessibilityRole="button"
             accessibilityLabel="Spunto precedente"
             disabled={idx === 0}
             onPress={() => setIdx((i) => Math.max(0, i - 1))}
@@ -38,7 +38,7 @@ export function PromptTicker({ elapsedS, testID }: { elapsedS: number; testID: s
             <Feather name="chevron-left" size={20} color={colors.onSurface} />
           </Pressable>
           <Pressable
-            testID={`${testID}-next`}
+            testID={`${testID}-next`} accessibilityRole="button"
             accessibilityLabel="Spunto successivo"
             disabled={idx === PROMPTS.length - 1}
             onPress={() => setIdx((i) => Math.min(PROMPTS.length - 1, i + 1))}

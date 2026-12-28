@@ -27,6 +27,9 @@ export default function PsyLogin() {
   }, []);
 
   async function login() {
+    if (busy) return;
+    if (!email.trim()) return setError("Scrivi la tua email.");
+    if (!password) return setError("Scrivi la password.");
     setBusy(true);
     setError("");
     try {
@@ -70,15 +73,15 @@ export default function PsyLogin() {
           />
         </Field>
         <ErrorText testID="psy-login-error" message={error} />
-        <Pressable testID="psy-login-forgot-link" onPress={() => router.push("/psy/forgot")} style={styles.link}>
+        <Pressable testID="psy-login-forgot-link" accessibilityRole="link" onPress={() => router.push("/psy/forgot")} style={styles.link}>
           <Text style={styles.linkText}>Password dimenticata?</Text>
         </Pressable>
-        <Pressable testID="psy-login-register-link" onPress={() => router.push("/psy/register")} style={styles.link}>
+        <Pressable testID="psy-login-register-link" accessibilityRole="link" onPress={() => router.push("/psy/register")} style={styles.link}>
           <Text style={styles.linkText}>Non hai un account? Registrati</Text>
         </Pressable>
       </ShortPage>
       <Footer plain>
-        <PrimaryButton testID="psy-login-button" label="Entra" disabled={!email.trim() || !password} loading={busy} onPress={login} />
+        <PrimaryButton testID="psy-login-button" label="Entra" loading={busy} onPress={login} />
       </Footer>
     </View>
   );

@@ -93,7 +93,7 @@ const useStyles = makeStyles((c) => ({
     minHeight: 56,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: c.borderStrong,
+    borderColor: c.borderControl,
     backgroundColor: c.surfaceSecondary,
     paddingHorizontal: spacing.lg,
     fontFamily: fonts.display,

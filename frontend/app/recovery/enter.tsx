@@ -29,7 +29,8 @@ export default function EnterCode() {
   }, []);
 
   async function submit() {
-    if (!valid || inFlight.current) return;
+    if (inFlight.current) return;
+    if (!valid) return setError("Il codice non è completo: sono 16 lettere e numeri.");
     inFlight.current = true;
     setLoading(true);
     setError("");
@@ -75,7 +76,7 @@ export default function EnterCode() {
       </ShortPage>
       <KeyboardStickyView offset={{ opened: insets.bottom }}>
         <Footer ground emergencyID="recover-emergency-112">
-          <PrimaryButton testID="recover-button" label="Entra" disabled={!valid} loading={loading} onPress={submit} />
+          <PrimaryButton testID="recover-button" label="Entra" loading={loading} onPress={submit} />
         </Footer>
       </KeyboardStickyView>
     </View>
@@ -91,7 +92,7 @@ const useStyles = makeStyles((c) => ({
     minHeight: 56,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: c.borderStrong,
+    borderColor: c.borderControl,
     backgroundColor: c.surfaceSecondary,
     paddingHorizontal: spacing.lg,
     fontFamily: fonts.text,

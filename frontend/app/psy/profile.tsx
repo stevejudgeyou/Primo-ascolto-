@@ -2,7 +2,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, Switch, Text, TextInput, View } from "react-native";
+import { Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { h1, h2 } from "@/src/a11y";
@@ -20,6 +20,7 @@ import {
 } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { LoadScreen, retryable } from "@/src/components/load-screen";
+import { Toggle } from "@/src/components/toggle";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { forgetPush } from "@/src/notifications";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -98,6 +99,8 @@ function PsyProfileScreen() {
   }
 
   async function changePassword() {
+    if (!currentPw) return setPwError("Scrivi la password attuale.");
+    if (newPw.length < options!.min_password) return setPwError(`La nuova password deve avere almeno ${options!.min_password} caratteri.`);
     setBusy(true);
     setPwError("");
     try {
@@ -114,6 +117,7 @@ function PsyProfileScreen() {
   }
 
   async function removeAccount() {
+    if (!password) return setDeleteError("Per conferma scrivi la tua password.");
     setBusy(true);
     setDeleteError("");
     try {
@@ -168,15 +172,7 @@ function PsyProfileScreen() {
 
         <View style={own.pauseRow}>
           <Text style={[own.statusTitle, { flex: 1 }]}>Ricevo nuove persone</Text>
-          <Switch
-            testID="psy-active-switch"
-            aria-label="Ricevo nuove persone"
-            value={me.active}
-            disabled={busy}
-            onValueChange={(v) => patch({ active: v }, v ? "Profilo riattivato." : "Profilo in pausa.")}
-            trackColor={{ true: colors.brandPrimary, false: colors.borderStrong }}
-            thumbColor={colors.surfaceSecondary}
-          />
+          <Toggle testID="psy-active-switch" label="Ricevo nuove persone" value={me.active} disabled={busy} onChange={(v) => patch({ active: v }, v ? "Profilo riattivato." : "Profilo in pausa.")} />
         </View>
 
         <PsyProfileForm
@@ -191,19 +187,13 @@ function PsyProfileScreen() {
           missing={missing}
         />
         <Text style={own.hint}>Se cambi nome, numero o Ordine dell&apos;Albo, il profilo torna in verifica.</Text>
-        {notice ? (
-          <Text style={own.notice} testID="psy-profile-notice">
-            {notice}
-          </Text>
-        ) : null}
-        <ErrorText testID="psy-profile-error" message={error} />
-        <Pressable testID="psy-profile-studio-link" onPress={() => router.push("/psy/studio")} style={styles.link}>
+        <Pressable testID="psy-profile-studio-link" accessibilityRole="link" onPress={() => router.push("/psy/studio")} style={styles.link}>
           <Text style={styles.linkText}>Dati dello studio per il consenso informato</Text>
         </Pressable>
-        <Pressable testID="psy-profile-requests-link" onPress={() => (router.canGoBack() ? router.back() : router.replace("/psy/requests"))} style={styles.link}>
+        <Pressable testID="psy-profile-requests-link" accessibilityRole="link" onPress={() => (router.canGoBack() ? router.back() : router.replace("/psy/requests"))} style={styles.link}>
           <Text style={styles.linkText}>Vai alle richieste</Text>
         </Pressable>
-        <Pressable testID="psy-logout-button" onPress={logout} style={styles.link}>
+        <Pressable testID="psy-logout-button" accessibilityRole="button" onPress={logout} style={styles.link}>
           <Text style={styles.linkText}>Esci</Text>
         </Pressable>
 
@@ -225,10 +215,10 @@ function PsyProfileScreen() {
               <Field label={`Nuova password (almeno ${options.min_password} caratteri)`}>
                 <TextInput testID="psy-password-new-input" value={newPw} onChangeText={setNewPw} secureTextEntry autoComplete="new-password" style={form.input} />
               </Field>
+              <ErrorText testID="psy-password-error" message={pwError} />
               <PrimaryButton
                 testID="psy-password-save-button"
                 label="Salva la nuova password"
-                disabled={!currentPw || newPw.length < options.min_password}
                 loading={busy}
                 onPress={changePassword}
               />
@@ -250,7 +240,6 @@ function PsyProfileScreen() {
               {pwNotice}
             </Text>
           ) : null}
-          <ErrorText testID="psy-password-error" message={pwError} />
         </View>
 
         <View style={own.danger} testID="psy-delete-box">
@@ -271,16 +260,25 @@ function PsyProfileScreen() {
                   style={form.input}
                 />
               </Field>
-              <PrimaryButton testID="psy-delete-confirm-button" label="Cancella definitivamente" disabled={!password} loading={busy} onPress={removeAccount} />
-              <PrimaryButton testID="psy-delete-cancel-button" label="Annulla" variant="ghost" onPress={() => setDeleting(false)} />
+              <ErrorText testID="psy-delete-error" message={deleteError} />
+              <PrimaryButton testID="psy-delete-confirm-button" label="Cancella definitivamente" loading={busy} onPress={removeAccount} />
+              <PrimaryButton testID="psy-delete-cancel-button" label="Annulla" variant="ghost" onPress={() => {
+                setDeleting(false);
+                setDeleteError("");
+              }} />
             </View>
           ) : (
             <PrimaryButton testID="psy-delete-button" label="Cancella il mio account" variant="ghost" onPress={() => setDeleting(true)} />
           )}
-          <ErrorText testID="psy-delete-error" message={deleteError} />
         </View>
       </KeyboardAwareScrollView>
       <Footer>
+        {notice ? (
+          <Text style={own.notice} testID="psy-profile-notice">
+            {notice}
+          </Text>
+        ) : null}
+        <ErrorText testID="psy-profile-error" message={error} />
         {confirmVerify ? (
           <View style={{ gap: spacing.sm }} testID="psy-verify-confirm">
             <Text style={own.statusText}>
@@ -294,9 +292,8 @@ function PsyProfileScreen() {
           <PrimaryButton
             testID="psy-profile-save-button"
             label="Salva le modifiche"
-            disabled={!dirty}
             loading={busy}
-            onPress={() => missing.check() && (me.albo_verified && needsCheck ? setConfirmVerify(true) : save())}
+            onPress={() => (dirty ? missing.check() && (me.albo_verified && needsCheck ? setConfirmVerify(true) : save()) : setNotice("Non ci sono modifiche da salvare."))}
           />
         )}
       </Footer>

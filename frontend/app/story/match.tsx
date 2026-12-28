@@ -210,11 +210,11 @@ function MatchScreen() {
           ) : null}
           {change?.reason === "free" && !changing ? (
             <Pressable testID="match-change-link" accessibilityRole="button" onPress={() => setChanging(true)} style={styles.link}>
-              <Text style={styles.linkText}>Non ti trovi bene? Cambia psicologo</Text>
+              <Text style={styles.linkText}>{pending ? "Hai cambiato idea? Scegli un'altra persona" : "Non ti trovi bene? Cambia psicologo"}</Text>
             </Pressable>
           ) : null}
           <RecoveryCard testID="match-recovery" />
-          <Pressable testID="match-refresh-button" onPress={load} style={styles.link}>
+          <Pressable testID="match-refresh-button" accessibilityRole="button" onPress={load} style={styles.link}>
             <Text style={styles.linkText}>Aggiorna</Text>
           </Pressable>
           <AccountLink testID="match-account-link" />
@@ -329,7 +329,7 @@ function MatchScreen() {
             ))
           : null}
 
-        <Pressable testID="match-edit-choices-link" onPress={() => router.replace("/story/choices")} style={styles.link}>
+        <Pressable testID="match-edit-choices-link" accessibilityRole="link" onPress={() => router.replace("/story/choices")} style={styles.link}>
           <Text style={styles.linkText}>Cambia temi, orari o preferenze</Text>
         </Pressable>
         <ErrorText testID="match-error" message={error} />
@@ -430,7 +430,7 @@ function Card({ p, selected, onPress, testID }: { p: MatchProposal; selected?: b
             </Text>
           ) : null}
         </View>
-        {onPress ? <Feather name={selected ? "check-circle" : "circle"} size={22} color={selected ? colors.brandPrimary : colors.borderStrong} /> : null}
+        {onPress ? <Feather name={selected ? "check-circle" : "circle"} size={22} color={selected ? colors.brandPrimary : colors.borderControl} /> : null}
       </View>
       <Text style={styles.small}>
         {where} · {ps.fee_eur} € a seduta

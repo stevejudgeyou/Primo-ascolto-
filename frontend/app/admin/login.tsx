@@ -38,6 +38,9 @@ export default function AdminLogin() {
   }
 
   async function login() {
+    if (busy) return;
+    if (!email.trim()) return setError("Scrivi la tua email.");
+    if (!password) return setError("Scrivi la password.");
     setBusy(true);
     setError("");
     try {
@@ -93,7 +96,7 @@ export default function AdminLogin() {
         <ErrorText testID="admin-login-error" message={error} />
       </ShortPage>
       <Footer plain>
-        <PrimaryButton testID="admin-login-button" label="Continua" disabled={!email.trim() || !password} loading={busy} onPress={login} />
+        <PrimaryButton testID="admin-login-button" label="Continua" loading={busy} onPress={login} />
       </Footer>
     </View>
   );

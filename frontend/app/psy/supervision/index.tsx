@@ -92,7 +92,7 @@ export default function SupervisionHome() {
               {[null, ...themes].map((t) => (
                 <Pressable
                   key={t ?? "tutti"}
-                  testID={`sup-theme-${(t ?? "tutti").replace(/[\s']+/g, "-")}`}
+                  testID={`sup-theme-${(t ?? "tutti").replace(/[\s']+/g, "-")}`} accessibilityRole="radio" aria-checked={theme === t}
                   onPress={() => setTheme(t)}
                   style={[own.chip, theme === t && own.chipOn]}
                 >
@@ -142,7 +142,7 @@ export default function SupervisionHome() {
                 <Text style={own.meta}>Per ora non ci sono gruppi in programma.</Text>
               </View>
             ) : null}
-            <Pressable testID="sup-group-new-link" onPress={() => router.push("/psy/supervision/group/new")} style={own.newGroup}>
+            <Pressable testID="sup-group-new-link" accessibilityRole="link" onPress={() => router.push("/psy/supervision/group/new")} style={own.newGroup}>
               <Feather name="plus" size={18} color={colors.brandPrimary} />
               <Text style={own.newGroupText}>Conduci un gruppo</Text>
             </Pressable>
@@ -250,7 +250,7 @@ const useStyles = makeStyles((c) => ({
   rowHead: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
   name: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
   meta: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
-  hint: { fontFamily: fonts.text, fontSize: fontSize.sm, lineHeight: 18, color: c.muted },
+  hint: { fontFamily: fonts.text, fontSize: fontSize.sm, lineHeight: 20, color: c.muted },
   empty: { padding: spacing.lg, borderRadius: radius.md, backgroundColor: c.surfaceTertiary },
   badge: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: c.brandPrimary },
   badgeText: { fontFamily: fonts.text, fontSize: fontSize.sm, fontWeight: "700", color: c.onBrandPrimary },
@@ -258,7 +258,7 @@ const useStyles = makeStyles((c) => ({
   sponsorText: { fontFamily: fonts.text, fontSize: fontSize.sm, fontWeight: "700", color: c.muted },
   newGroup: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, minHeight: 48 },
   newGroupText: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.brandPrimary },
-  chip: { paddingHorizontal: spacing.md, minHeight: 36, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: c.borderStrong },
+  chip: { paddingHorizontal: spacing.md, minHeight: 44, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: c.borderControl },
   chipOn: { backgroundColor: c.brandPrimary, borderColor: c.brandPrimary },
   chipText: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.onSurface },
   chipTextOn: { color: c.onBrandPrimary, fontWeight: "700" },

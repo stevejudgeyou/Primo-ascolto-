@@ -146,7 +146,10 @@ function GroupScreen() {
               testID="sup-group-nodata-checkbox"
               accessibilityRole="checkbox"
               aria-checked={noData}
-              onPress={() => setNoData((v) => !v)}
+              onPress={() => {
+                setNoData((v) => !v);
+                setError("");
+              }}
               style={styles.check}
             >
               <View style={[styles.box, noData && styles.boxOn]}>{noData ? <Feather name="check" size={16} color={colors.onBrandPrimary} /> : null}</View>
@@ -159,7 +162,7 @@ function GroupScreen() {
         </ScrollView>
         {canJoin ? (
           <Footer>
-            <PrimaryButton testID="sup-group-join-button" label="Mi iscrivo" disabled={!noData} loading={busy} onPress={() => action("join")} />
+            <PrimaryButton testID="sup-group-join-button" label="Mi iscrivo" loading={busy} onPress={() => (noData ? action("join") : setError("Per iscriverti conferma qui sopra che non condividerai dati dei pazienti."))} />
           </Footer>
         ) : null}
       </View>
@@ -182,12 +185,12 @@ function GroupScreen() {
                   <PrimaryButton testID="sup-group-cancel-back" label="No" variant="ghost" onPress={() => setConfirmCancel(false)} />
                 </View>
               ) : (
-                <Pressable testID="sup-group-cancel-button" onPress={() => setConfirmCancel(true)} style={styles.link}>
+                <Pressable testID="sup-group-cancel-button" accessibilityRole="button" onPress={() => setConfirmCancel(true)} style={styles.link}>
                   <Text style={styles.linkText}>Annulla il gruppo</Text>
                 </Pressable>
               )
             ) : (
-              <Pressable testID="sup-group-leave-button" onPress={() => action("leave")} style={styles.link}>
+              <Pressable testID="sup-group-leave-button" accessibilityRole="button" onPress={() => action("leave")} style={styles.link}>
                 <Text style={styles.linkText}>Non partecipo più</Text>
               </Pressable>
             )
@@ -219,7 +222,7 @@ const useStyles = makeStyles((c) => ({
   body: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 22, color: c.onSurface },
   meta: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
   check: { flexDirection: "row", gap: spacing.md, alignItems: "flex-start", minHeight: 44 },
-  box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: c.borderStrong, alignItems: "center", justifyContent: "center" },
+  box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: c.borderControl, alignItems: "center", justifyContent: "center" },
   boxOn: { backgroundColor: c.brandPrimary, borderColor: c.brandPrimary },
   link: { alignItems: "center", minHeight: 44, justifyContent: "center" },
   linkText: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.muted, textDecorationLine: "underline" },

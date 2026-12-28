@@ -82,11 +82,11 @@ export default function PsyRequests() {
         <Text {...h1} style={styles.title}>Richieste</Text>
         {wide ? null : ( // su computer c'è il menu in alto
           <>
-            <Pressable testID="psy-requests-profile-link" onPress={() => router.push("/psy/profile")} style={own.profileLink}>
+            <Pressable testID="psy-requests-profile-link" accessibilityRole="link" onPress={() => router.push("/psy/profile")} style={own.profileLink}>
               <Feather name="user" size={18} color={colors.brandPrimary} />
               <Text style={own.profileText}>Il mio profilo</Text>
             </Pressable>
-            <Pressable testID="psy-requests-supervision-link" onPress={() => router.push("/psy/supervision")} style={own.profileLink}>
+            <Pressable testID="psy-requests-supervision-link" accessibilityRole="link" onPress={() => router.push("/psy/supervision")} style={own.profileLink}>
               <Feather name="users" size={18} color={colors.brandPrimary} />
               <Text style={own.profileText}>Supervisione tra colleghi</Text>
             </Pressable>
@@ -127,7 +127,7 @@ export default function PsyRequests() {
             ))}
           </>
         )}
-        <Pressable testID="psy-requests-refresh" onPress={load} style={styles.link}>
+        <Pressable testID="psy-requests-refresh" accessibilityRole="button" onPress={load} style={styles.link}>
           <Text style={styles.linkText}>Aggiorna</Text>
         </Pressable>
       </ScrollView>
@@ -188,7 +188,7 @@ function RequestRow({ r, testID }: { r: PsyRequest; testID: string }) {
 }
 
 const useStyles = makeStyles((c) => ({
-  profileLink: { flexDirection: "row", alignItems: "center", gap: spacing.xs, alignSelf: "flex-start", minHeight: 40 },
+  profileLink: { flexDirection: "row", alignItems: "center", gap: spacing.xs, alignSelf: "flex-start", minHeight: 44 },
   profileText: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.brandPrimary },
   section: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface, marginTop: spacing.md },
   empty: { padding: spacing.lg, borderRadius: radius.md, backgroundColor: c.surfaceTertiary, gap: spacing.xs },

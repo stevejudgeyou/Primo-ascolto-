@@ -147,7 +147,7 @@ const useStyles = makeStyles((c) => ({
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
   body: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 21, color: c.muted },
-  small: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted, lineHeight: 18 },
+  small: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted, lineHeight: 20 },
   check: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, marginTop: spacing.sm },
   box: {
     width: 22,
@@ -155,7 +155,7 @@ const useStyles = makeStyles((c) => ({
     marginTop: 1,
     borderRadius: radius.sm,
     borderWidth: 1.5,
-    borderColor: c.borderStrong,
+    borderColor: c.borderControl,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: c.surfaceSecondary,

@@ -44,6 +44,8 @@ export function codeReady(code: string, recovery?: boolean) {
   return code.replace(/[^0-9a-z]/gi, "").length === (recovery ? 10 : 6);
 }
 
+export const codeMissing = (recovery?: boolean) => (recovery ? "Scrivi il codice di riserva intero: 10 lettere e numeri." : "Scrivi tutte le 6 cifre del codice.");
+
 /** Dopo la password: il codice. */
 export function CodeStep({ ticket, onDone, onRestart }: { ticket: string; onDone: (s: Session) => void; onRestart: (message: string) => void }) {
   const screen = usePsyScreenStyles();
@@ -53,7 +55,8 @@ export function CodeStep({ ticket, onDone, onRestart }: { ticket: string; onDone
   const [error, setError] = useState("");
 
   async function send() {
-    if (busy || !codeReady(code, recovery)) return;
+    if (busy) return;
+    if (!codeReady(code, recovery)) return setError(codeMissing(recovery));
     setBusy(true);
     setError("");
     try {
@@ -82,7 +85,7 @@ export function CodeStep({ ticket, onDone, onRestart }: { ticket: string; onDone
         <ErrorText testID="admin-code-error" message={error} />
       </ShortPage>
       <Footer plain>
-        <PrimaryButton testID="admin-code-button" label="Entra" disabled={!codeReady(code, recovery)} loading={busy} onPress={send} />
+        <PrimaryButton testID="admin-code-button" label="Entra" loading={busy} onPress={send} />
         <PrimaryButton
           testID="admin-code-switch"
           label={recovery ? "Ho il telefono: uso l'app" : "Non ho il telefono"}
@@ -118,7 +121,8 @@ export function SetupStep({ ticket, onDone, onRestart }: { ticket: string; onDon
   }, [ticket]);
 
   async function send() {
-    if (busy || !codeReady(code)) return;
+    if (busy) return;
+    if (!codeReady(code)) return setError(codeMissing());
     setBusy(true);
     setError("");
     try {
@@ -182,7 +186,7 @@ export function SetupStep({ ticket, onDone, onRestart }: { ticket: string; onDon
         <ErrorText testID="admin-setup-error" message={error} />
       </ShortPage>
       <Footer plain>
-        <PrimaryButton testID="admin-setup-button" label="Collega il telefono" disabled={!codeReady(code)} loading={busy} onPress={send} />
+        <PrimaryButton testID="admin-setup-button" label="Collega il telefono" loading={busy} onPress={send} />
       </Footer>
     </View>
   );
