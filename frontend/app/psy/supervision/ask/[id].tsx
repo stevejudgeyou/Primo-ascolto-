@@ -2,7 +2,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { h1 } from "@/src/a11y";
@@ -10,11 +10,12 @@ import { api } from "@/src/api";
 import { Chips } from "@/src/components/chips";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { SupMode, SupRequest, Supervisor, handlePsyError, modesLabel } from "@/src/supervision";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
-export default function AskSupervision() {
+function AskSupervision() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const styles = useScreenStyles();
   const form = useFormStyles();
@@ -58,11 +59,7 @@ export default function AskSupervision() {
   }
 
   if (!sup) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="sup-ask-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="sup-ask" error={error} />;
   }
 
   return (
@@ -149,3 +146,5 @@ const useStyles = makeStyles((c) => ({
   boxOn: { backgroundColor: c.brandPrimary, borderColor: c.brandPrimary },
   price: { padding: spacing.lg, gap: 4, borderRadius: radius.md, backgroundColor: c.surfaceTertiary },
 }));
+
+export default retryable(AskSupervision);

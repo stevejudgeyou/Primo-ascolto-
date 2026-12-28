@@ -2,7 +2,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { h1, h2 } from "@/src/a11y";
@@ -10,6 +10,7 @@ import { ApiError, api, setPsyToken } from "@/src/api";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { useWide } from "@/src/components/desktop";
 import { SAFETY_ANSWERS, SAFETY_QUESTION } from "@/src/components/emergency";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fmt, fmtDate } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -41,7 +42,7 @@ type Detail = {
   risk: { keywords: string[]; emergency_screen: { choice: "continue" | "stop"; at_s: number; moment: "story" | "review" | "analysis" | "question" }[]; safety_answer: "no" | "yes" | "skip" | null };
 };
 
-export default function PsyRequestDetail() {
+function PsyRequestDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const styles = useScreenStyles();
   const own = useStyles();
@@ -110,11 +111,7 @@ export default function PsyRequestDetail() {
   }
 
   if (!d) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="psy-request-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="psy-request" error={error} />;
   }
 
   const a = d.analysis;
@@ -361,3 +358,5 @@ const useStyles = makeStyles((c) => ({
   },
   accepted: { fontFamily: fonts.text, fontSize: fontSize.lg, fontWeight: "600", color: c.brandPrimary, textAlign: "center", paddingVertical: spacing.md },
 }));
+
+export default retryable(PsyRequestDetail);

@@ -2,7 +2,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
@@ -12,11 +12,12 @@ import { isSigned, NO_SIGNATURE, SignatureField } from "@/src/components/signatu
 import { SignatureValue } from "@/src/components/signature-pad";
 import { usePanelTree } from "@/src/components/desktop";
 import { JOURNEY } from "@/src/components/tree";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
-export default function ClinicalConsentScreen() {
+function ClinicalConsentScreen() {
   usePanelTree(JOURNEY.accepted, true);
   const styles = useStyles();
   const { colors } = useTheme();
@@ -79,15 +80,9 @@ export default function ClinicalConsentScreen() {
 
   if (!cc || !cc.text) {
     return (
-      <View style={[styles.root, styles.center]}>
-        {error ? (
-          <ErrorText testID="cc-load-error" message={error} />
-        ) : cc ? (
-          <Text style={styles.body}>Lo psicologo non ti ha ancora mandato il consenso.</Text>
-        ) : (
-          <ActivityIndicator color={colors.brandPrimary} />
-        )}
-      </View>
+      <LoadScreen testID="cc" error={error} emergency>
+        {cc ? <Text style={styles.body}>Lo psicologo non ti ha ancora mandato il consenso.</Text> : undefined}
+      </LoadScreen>
     );
   }
 
@@ -149,7 +144,6 @@ export default function ClinicalConsentScreen() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
   body: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 21, color: c.muted },
@@ -169,3 +163,5 @@ const useStyles = makeStyles((c) => ({
   boxOn: { backgroundColor: c.brandPrimary, borderColor: c.brandPrimary },
   checkText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
 }));
+
+export default retryable(ClinicalConsentScreen);

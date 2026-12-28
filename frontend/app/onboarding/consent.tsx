@@ -1,20 +1,20 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 
 import { h1, h2 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { isSigned, NO_SIGNATURE, SignatureField } from "@/src/components/signature-field";
 import { SignatureValue } from "@/src/components/signature-pad";
 import { Spot, useMissing } from "@/src/components/missing";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
-import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+import { fontSize, fonts, makeStyles, radius, spacing } from "@/src/theme";
 
 type ConsentDoc = { version: string; text: string };
 
-export default function ConsentScreen() {
+function ConsentScreen() {
   const styles = useStyles();
-  const { colors } = useTheme();
   const [doc, setDoc] = useState<ConsentDoc | null>(null);
   const [loadError, setLoadError] = useState("");
   const [sig, setSig] = useState<SignatureValue>(NO_SIGNATURE);
@@ -66,65 +66,51 @@ export default function ConsentScreen() {
 
   const [title, ...paragraphs] = (doc?.text ?? "").split("\n\n");
 
+  if (!doc) return <LoadScreen testID="consent" error={loadError} emergency />;
+
   return (
     <View style={styles.root} testID="consent-screen">
       <TopBar progress={PROGRESS.consent} testID="consent-topbar" />
-      {!doc ? (
-        <View style={styles.center}>
-          {loadError ? (
-            <View style={{ gap: spacing.md, alignItems: "center" }}>
-              <ErrorText testID="consent-load-error" message={loadError} />
-              <PrimaryButton testID="consent-retry-button" label="Riprova" variant="ghost" onPress={load} />
-            </View>
-          ) : (
-            <ActivityIndicator color={colors.brandPrimary} />
-          )}
+      <ScrollView {...missing.scroll} contentContainerStyle={styles.content} scrollEnabled={!drawing}>
+        <Text {...h1} style={styles.title}>{title}</Text>
+        <Text style={styles.version} testID="consent-version">
+          Versione del testo {doc.version}
+        </Text>
+        <View style={styles.textCard} testID="consent-text">
+          {paragraphs.map((p, i) => {
+            const [head, ...rest] = p.split("\n");
+            return rest.length ? (
+              <View key={i} style={{ gap: spacing.xs }}>
+                <Text {...h2} style={styles.paraHead}>{head}</Text>
+                <Text style={styles.para}>{rest.join("\n")}</Text>
+              </View>
+            ) : (
+              <Text key={i} style={styles.paraStrong}>
+                {p}
+              </Text>
+            );
+          })}
         </View>
-      ) : (
-        <>
-          <ScrollView {...missing.scroll} contentContainerStyle={styles.content} scrollEnabled={!drawing}>
-            <Text {...h1} style={styles.title}>{title}</Text>
-            <Text style={styles.version} testID="consent-version">
-              Versione del testo {doc.version}
-            </Text>
-            <View style={styles.textCard} testID="consent-text">
-              {paragraphs.map((p, i) => {
-                const [head, ...rest] = p.split("\n");
-                return rest.length ? (
-                  <View key={i} style={{ gap: spacing.xs }}>
-                    <Text {...h2} style={styles.paraHead}>{head}</Text>
-                    <Text style={styles.para}>{rest.join("\n")}</Text>
-                  </View>
-                ) : (
-                  <Text key={i} style={styles.paraStrong}>
-                    {p}
-                  </Text>
-                );
-              })}
-            </View>
-            <Spot missing={missing} id="signature">
-              <SignatureField testID="consent-signature" value={sig} onChange={changeSig} onDrawingChange={setDrawing} signer={alias} />
-            </Spot>
-            <ErrorText testID="consent-error" message={error} />
-            <Text style={styles.small}>Data, ora e versione del testo verranno salvate insieme alla firma.</Text>
-          </ScrollView>
-          <Footer emergencyID="consent-emergency-112">
-            <PrimaryButton
-              testID="consent-accept-button"
-              label="Accetto e firmo"
-              loading={saving}
-              onPress={submit}
-            />
-          </Footer>
-        </>
-      )}
+        <Spot missing={missing} id="signature">
+          <SignatureField testID="consent-signature" value={sig} onChange={changeSig} onDrawingChange={setDrawing} signer={alias} />
+        </Spot>
+        <ErrorText testID="consent-error" message={error} />
+        <Text style={styles.small}>Data, ora e versione del testo verranno salvate insieme alla firma.</Text>
+      </ScrollView>
+      <Footer emergencyID="consent-emergency-112">
+        <PrimaryButton
+          testID="consent-accept-button"
+          label="Accetto e firmo"
+          loading={saving}
+          onPress={submit}
+        />
+      </Footer>
     </View>
   );
 }
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.xl },
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
   version: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted, letterSpacing: 0.5 },
@@ -141,3 +127,5 @@ const useStyles = makeStyles((c) => ({
   paraStrong: { fontFamily: fonts.display, fontSize: fontSize.lg, lineHeight: 24, color: c.onSurface },
   small: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted, lineHeight: 18 },
 }));
+
+export default retryable(ConsentScreen);

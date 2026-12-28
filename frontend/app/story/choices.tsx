@@ -3,7 +3,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { h1, h2 } from "@/src/a11y";
@@ -11,6 +11,7 @@ import { api } from "@/src/api";
 import { SessionEmergency } from "@/src/components/emergency";
 import { Band, HoursPicker, PENDING_MESSAGE } from "@/src/components/hours";
 import { Problems, Spot, useMissing } from "@/src/components/missing";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { Choices, Gender, Mode, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -28,7 +29,7 @@ const GENDER_LABELS: { value: Gender; label: string }[] = [
   { value: "indifferente", label: "Indifferente" },
 ];
 
-export default function ChoicesScreen() {
+function ChoicesScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const [session, setSession] = useState<StorySession | null>(null);
@@ -116,11 +117,7 @@ export default function ChoicesScreen() {
   }
 
   if (!groups) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="choices-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="choices" error={error} emergency />;
   }
 
   const left = MAX_THEMES - themes.length;
@@ -281,7 +278,6 @@ function Segmented<T extends string>({
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
   body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.muted },
@@ -336,3 +332,5 @@ const useStyles = makeStyles((c) => ({
   done: { padding: spacing.lg, borderRadius: radius.md, backgroundColor: c.brandTertiary, gap: spacing.xs },
   doneTitle: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onBrandTertiary },
 }));
+
+export default retryable(ChoicesScreen);

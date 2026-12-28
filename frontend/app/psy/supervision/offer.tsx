@@ -1,7 +1,7 @@
 // Step 13: "Offro supervisione". Il profilo da supervisore, separato da quello per le persone.
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Switch, Text, TextInput, View } from "react-native";
+import { Switch, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { h1 } from "@/src/a11y";
@@ -9,6 +9,7 @@ import { api } from "@/src/api";
 import { Chips } from "@/src/components/chips";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { Offer, SupMode, handlePsyError } from "@/src/supervision";
 import { fontSize, fonts, makeStyles, spacing, useTheme } from "@/src/theme";
@@ -16,7 +17,7 @@ import { fontSize, fonts, makeStyles, spacing, useTheme } from "@/src/theme";
 const EMPTY: Offer = { active: true, approach: "", themes: [], modes: [], city: null, fee_eur: 60, bio: "" };
 const MODES: SupMode[] = ["online", "di persona"];
 
-export default function SupervisionOffer() {
+function SupervisionOffer() {
   const styles = useScreenStyles();
   const form = useFormStyles();
   const own = useStyles();
@@ -56,11 +57,7 @@ export default function SupervisionOffer() {
   }
 
   if (!offer) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="sup-offer-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="sup-offer" error={error} />;
   }
 
   const set = (p: Partial<Offer>) => setOffer({ ...offer, ...p });
@@ -150,3 +147,5 @@ const useStyles = makeStyles((c) => ({
   strong: { fontFamily: fonts.text, fontSize: fontSize.lg, fontWeight: "700", color: c.onSurface },
   hint: { fontFamily: fonts.text, fontSize: fontSize.sm, lineHeight: 18, color: c.muted },
 }));
+
+export default retryable(SupervisionOffer);

@@ -16,7 +16,8 @@ from test_story_api import new_person
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import datacrypt  # noqa: E402
-from ratelimit import WINDOW_S, Limiter, client_ip  # noqa: E402
+from ratelimit import WINDOW_S, Limiter, client_ip, per_ip  # noqa: E402
+from story import AI_TRIES  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -137,12 +138,91 @@ class TestThemesAndRiskEncrypted:
 
 
 class TestDatacrypt:
-    def test_roundtrip_and_idempotent(self):
+    def test_roundtrip(self):
         s = datacrypt.seal("ciao è")
-        assert s.startswith("enc1:") and datacrypt.seal(s) == s and datacrypt.unseal(s) == "ciao è"
+        assert datacrypt.is_sealed(s) and datacrypt.unseal(s) == "ciao è"
         assert datacrypt.unseal("in chiaro") == "in chiaro"
         o = datacrypt.seal_obj({"a": [1, "è"]})
         assert datacrypt.unseal_obj(o) == {"a": [1, "è"]}
+
+
+    def test_text_that_looks_sealed_is_sealed_anyway(self):
+        for text in ("enc1:", "enc1: dormo male", "enc1:gAAAAA" + "x" * 200, datacrypt.seal("già cifrato")):
+            s = datacrypt.seal(text)
+            assert s != text and datacrypt.is_sealed(s) and datacrypt.unseal(s) == text
+        assert datacrypt.unseal("enc1: scritto prima della correzione") == "enc1: scritto prima della correzione"
+
+
+class TestTextWithOurPrefix:
+    """Chi scrive "enc1:" nel racconto non deve bloccare né il suo account né la cancellazione dei dati degli altri."""
+
+    def test_story_correction_and_account_deletion(self, mdb):
+        h = new_person("TEST_Prefisso")
+        text = "enc1: dormo male"
+        sid = requests.post(f"{API}/sessions", json={"mode": "text"}, headers=h).json()["id"]
+        requests.post(f"{API}/sessions/{sid}/text-parts", json={"text": text, "start_s": 0}, headers=h)
+        assert "dormo" not in str(mdb.sessions.find_one({"_id": ObjectId(sid)}))
+        assert requests.get(f"{API}/sessions/current", headers=h).json()["text_parts"][0]["text"] == text
+        requests.post(f"{API}/sessions/{sid}/finish", headers=h)
+        requests.post(f"{API}/sessions/{sid}/review", headers=h)
+        r = requests.patch(f"{API}/sessions/{sid}/review/parts/0", json={"text": "enc1:altro"}, headers=h)
+        assert r.status_code == 200 and r.json()["text"] == "enc1:altro" and r.json()["original"] == text
+        assert "altro" not in str(mdb.sessions.find_one({"_id": ObjectId(sid)}))
+
+        # Rimasto in chiaro da prima della correzione: si legge, e il controllo notturno lo cifra
+        mdb.sessions.update_one({"_id": ObjectId(sid)}, {"$set": {"review.parts.0.text": "enc1:altro"}})
+        assert requests.get(f"{API}/sessions/current", headers=h).json()["review"]["parts"][0]["text"] == "enc1:altro"
+        seal_all()
+        assert "altro" not in str(mdb.sessions.find_one({"_id": ObjectId(sid)}))
+        assert requests.post(f"{API}/persons/me/delete", json={"confirm": True}, headers=h).status_code == 200
+        assert not mdb.sessions.find_one({"_id": ObjectId(sid)})
+
+
+class TestNewAccountsLimit:
+    def test_stricter_limit(self, monkeypatch):
+        import asyncio
+
+        from fastapi import HTTPException
+        from starlette.requests import Request
+
+        def call(check, ip):
+            return asyncio.run(check(Request({"type": "http", "headers": [], "client": (ip, 1)})))
+
+        monkeypatch.setenv("RATE_LIMIT_PER_IP", "30")
+        check = per_ip("TEST_stretto", 3)
+        for _ in range(3):
+            call(check, "203.0.113.7")
+        with pytest.raises(HTTPException) as e:
+            call(check, "203.0.113.7")
+        assert e.value.status_code == 429
+        call(check, "203.0.113.8")  # un'altra connessione non è toccata
+        monkeypatch.setenv("RATE_LIMIT_PER_IP", "0")
+        call(check, "203.0.113.7")  # 0 = spento, per i test
+
+
+class TestAiTries:
+    def test_transcription_and_analysis_have_a_ceiling(self, mdb):
+        h = new_person("TEST_Tentativi")
+        sid = requests.post(f"{API}/sessions", json={"mode": "text"}, headers=h).json()["id"]
+        requests.post(f"{API}/sessions/{sid}/text-parts", json={"text": "TEST_parte", "start_s": 0}, headers=h)
+        requests.post(f"{API}/sessions/{sid}/finish", headers=h)
+        requests.post(f"{API}/sessions/{sid}/review", headers=h)
+        requests.post(f"{API}/sessions/{sid}/review/confirm", headers=h)
+        q = {"_id": ObjectId(sid)}
+
+        def fail_and_retry():
+            wait_analysis(h, sid)
+            mdb.sessions.update_one(q, {"$set": {"analysis.status": "error"}})
+            return requests.post(f"{API}/sessions/{sid}/analyze", headers=h)
+
+        assert [fail_and_retry().status_code for _ in range(AI_TRIES)] == [200] * (AI_TRIES - 1) + [429]
+        assert "al sicuro" in requests.post(f"{API}/sessions/{sid}/analyze", headers=h).json()["detail"]
+        # il giorno dopo si può riprovare
+        mdb.sessions.update_one(q, {"$set": {"ai_tries.analysis.0": "2020-01-01T00:00:00+00:00"}})
+        assert fail_and_retry().status_code == 200
+        # se è già finita non è un problema di tentativi
+        wait_analysis(h, sid)
+        assert requests.post(f"{API}/sessions/{sid}/analyze", headers=h).status_code == 409
 
 
 class TestClientIp:

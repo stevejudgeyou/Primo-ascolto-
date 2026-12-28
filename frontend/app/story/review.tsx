@@ -8,11 +8,12 @@ import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 
 import { h1, h2 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { EmergencyScreen, SessionEmergency } from "@/src/components/emergency";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { fmt, ReviewPart, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
-export default function Review() {
+function Review() {
   const styles = useStyles();
   const { colors } = useTheme();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -134,11 +135,7 @@ export default function Review() {
   }
 
   if (parts === null) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="review-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="review" error={error} emergency />;
   }
 
   const locked = !!confirmedAt;
@@ -311,7 +308,6 @@ function SmallButton({
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
   body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.muted },
@@ -363,3 +359,5 @@ const useStyles = makeStyles((c) => ({
   confirm: { backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, padding: spacing.lg, gap: spacing.md },
   confirmTitle: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
 }));
+
+export default retryable(Review);

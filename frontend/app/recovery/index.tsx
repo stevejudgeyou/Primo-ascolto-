@@ -2,15 +2,16 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 
 import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fmtDay } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
-export default function RecoveryCode() {
+function RecoveryCode() {
   const styles = useStyles();
   const { colors } = useTheme();
   const [createdAt, setCreatedAt] = useState<string | null | undefined>(undefined); // undefined = sto caricando
@@ -39,13 +40,7 @@ export default function RecoveryCode() {
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
-  if (createdAt === undefined) {
-    return (
-      <View style={[styles.root, { alignItems: "center", justifyContent: "center" }]}>
-        <ActivityIndicator color={colors.brandPrimary} />
-      </View>
-    );
-  }
+  if (createdAt === undefined) return <LoadScreen testID="recovery" emergency />;
 
   return (
     <View style={styles.root} testID="recovery-screen">
@@ -110,3 +105,5 @@ const useStyles = makeStyles((c) => ({
   warn: { flexDirection: "row", gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, backgroundColor: c.warm },
   warnText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
 }));
+
+export default retryable(RecoveryCode);

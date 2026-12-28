@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 import requests
 from bson import ObjectId
+from cryptography.fernet import Fernet
 from pymongo import AsyncMongoClient, MongoClient
 
 from conftest import API
@@ -234,3 +235,29 @@ class TestTokenRenewal:
         # l'accesso dura quanto serve per ritrovare l'account, non 30 giorni come il racconto
         assert jwt.decode(tok, options={"verify_signature": False})["exp"] > (datetime.now(timezone.utc) + timedelta(days=360)).timestamp()
         assert tok and requests.get(f"{API}/persons/me", headers={"Authorization": f"Bearer {tok}"}).status_code == 200
+
+
+class TestUnreadableStory:
+    def test_does_not_stop_the_others(self):
+        """Un racconto che non si riesce a decifrare si cancella lo stesso, e non ferma la cancellazione degli altri."""
+        bad, good = new_person("TEST_Illeggibile"), new_person("TEST_Leggibile")
+        ids = []
+        for h in (bad, good):
+            sid = requests.post(f"{API}/sessions", json={"mode": "text"}, headers=h).json()["id"]
+            requests.post(f"{API}/sessions/{sid}/text-parts", json={"text": "TEST_parte", "start_s": 0}, headers=h)
+            ids.append(ObjectId(sid))
+        db.sessions.update_many({"_id": {"$in": ids}}, {"$set": {"created_at": ago(40)}})
+        # Cifrato con una chiave che non è la nostra, più una parte in chiaro: il controllo prova a leggerlo
+        broken = "enc1:" + Fernet(Fernet.generate_key()).encrypt(b"TEST").decode()
+        db.sessions.update_one({"_id": ids[0]}, {"$set": {"text_parts.0.text": broken}})
+        assert run_sweep()["stories"] >= 2
+        assert db.sessions.count_documents({"_id": {"$in": ids}}) == 0
+
+    def test_account_can_be_deleted(self):
+        h = new_person("TEST_Illeggibile2")
+        sid = requests.post(f"{API}/sessions", json={"mode": "text"}, headers=h).json()["id"]
+        requests.post(f"{API}/sessions/{sid}/text-parts", json={"text": "TEST_parte", "start_s": 0}, headers=h)
+        broken = "enc1:" + Fernet(Fernet.generate_key()).encrypt(b"TEST").decode()
+        db.sessions.update_one({"_id": ObjectId(sid)}, {"$set": {"text_parts.0.text": broken}})
+        assert requests.post(f"{API}/persons/me/delete", json={"confirm": True}, headers=h).status_code == 200
+        assert not db.sessions.find_one({"_id": ObjectId(sid)})

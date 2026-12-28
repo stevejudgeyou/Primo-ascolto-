@@ -17,6 +17,7 @@ import { api, API_BASE, getPersonToken } from "@/src/api";
 import { PromptTicker } from "@/src/components/prompt-ticker";
 import { SceneTree } from "@/src/components/desktop";
 import { storyGrowth } from "@/src/components/tree";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { fmt, MAX_STORY_S, routeForSession, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -28,7 +29,7 @@ type Phase = "checking" | "permission" | "blocked" | "ready" | "recording" | "pa
 
 class UploadError extends Error {}
 
-export default function RecordStory() {
+function RecordStory() {
   const styles = useStyles();
   const { colors } = useTheme();
   const [id, setId] = useState<string | null>(null);
@@ -191,6 +192,8 @@ export default function RecordStory() {
   }
 
   const active = phase === "recording" || phase === "paused" || phase === "confirm";
+
+  if (phase === "checking" && error) return <LoadScreen testID="record" error={error} emergency />;
 
   return (
     <View style={styles.root} testID="record-screen">
@@ -384,3 +387,5 @@ const useStyles = makeStyles((c) => ({
   confirmTitle: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
   status: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.brandPrimary, textAlign: "center" },
 }));
+
+export default retryable(RecordStory);

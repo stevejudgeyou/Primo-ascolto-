@@ -4,7 +4,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 
 import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
@@ -15,6 +15,7 @@ import { SessionEmergency } from "@/src/components/emergency";
 import { AccountLink, DeleteNotice } from "@/src/components/retention";
 import { SceneTree, useWide } from "@/src/components/desktop";
 import { JOURNEY } from "@/src/components/tree";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { ChangeOption, MatchProposal, StorySession, fmtDate } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -27,8 +28,9 @@ const CHANGE_TEXT = {
   free: { title: "", body: "" },
 } as const;
 
-export default function MatchScreen() {
+function MatchScreen() {
   const wide = useWide();
+  const { height } = useWindowDimensions();
   const styles = useStyles();
   const { colors } = useTheme();
   const [session, setSession] = useState<StorySession | null>(null);
@@ -127,11 +129,7 @@ export default function MatchScreen() {
 
   const match = session?.match;
   if (!match) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="match-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="match" error={error} emergency />;
   }
 
   const status = match.status;
@@ -142,6 +140,7 @@ export default function MatchScreen() {
     const pending = status === "pending";
     const bookingText = booking ? personLine(booking) : null;
     const name = chosen.psychologist.name;
+    const toBook = booking?.status === "proposed"; // lo psicologo ha mandato gli orari: tocca alla persona
     return (
       <View style={styles.root} testID="match-chosen">
         <SessionEmergency session={session} moment="analysis" />
@@ -149,7 +148,8 @@ export default function MatchScreen() {
         <ScrollView contentContainerStyle={styles.content}>
           {/* L'albero fiorisce quando lo psicologo accetta */}
           <View style={wide ? null : styles.treeWrap}>
-            <SceneTree width={220} lights={false} growth={pending ? JOURNEY.proposal : JOURNEY.accepted} bloom={!pending} leaves testID={pending ? "match-tree" : "match-tree-bloom"} />
+            {/* Più piccolo che nelle altre schermate: qui conta vedere la risposta */}
+            <SceneTree width={pending ? 220 : height < 720 ? 110 : 160} lights={false} growth={pending ? JOURNEY.proposal : JOURNEY.accepted} bloom={!pending} leaves testID={pending ? "match-tree" : "match-tree-bloom"} />
           </View>
           <View style={[styles.state, pending ? styles.statePending : styles.stateOk]} testID={`match-status-${status}`}>
             <Feather name={pending ? "clock" : "check-circle"} size={22} color={pending ? colors.onWarm : colors.onBrandTertiary} />
@@ -158,10 +158,16 @@ export default function MatchScreen() {
               <Text style={styles.small}>
                 {pending
                   ? `Abbiamo inviato il tuo racconto riletto, la sintesi e le tue preferenze. Ha tempo fino a ${fmtDate(match.expires_at)} per rispondere.`
-                  : "Qui troverai gli orari per il primo incontro. Intanto potete scrivervi in chat."}
+                  : toBook
+                    ? bookingText
+                    : bookingText
+                      ? "Potete scrivervi in chat quando volete."
+                      : "Qui troverai gli orari per il primo incontro. Intanto potete scrivervi in chat."}
               </Text>
             </View>
           </View>
+          {/* Se c'è da scegliere un orario, il bottone è in fondo allo schermo */}
+          {bookingText && !toBook ? <BookingLink testID="match-booking" text={bookingText} onPress={() => router.push("/story/booking")} /> : null}
           <Text {...h1} style={styles.title}>{chosen.psychologist.name}</Text>
           {/* La scheda è quella di quando è stato proposto: se la verifica non vale più, non va mostrata */}
           <Card
@@ -201,18 +207,7 @@ export default function MatchScreen() {
               <Text style={styles.small}>Se non risponde in tempo, ti chiederemo di scegliere un&apos;altra persona.</Text>
               <NotifyCard kind="person" testID="match-notify" />
             </>
-          ) : (
-            <>
-            {bookingText ? (
-              <BookingLink testID="match-booking" text={bookingText} todo={booking?.status === "proposed"} onPress={() => router.push("/story/booking")} />
-            ) : null}
-            <PrimaryButton
-              testID="match-open-chat-button"
-              label={unread ? `Apri la chat (${unread === 1 ? "1 nuovo messaggio" : `${unread} nuovi messaggi`})` : "Apri la chat"}
-              onPress={() => router.push("/story/chat")}
-            />
-            </>
-          )}
+          ) : null}
           {change?.reason === "free" && !changing ? (
             <Pressable testID="match-change-link" accessibilityRole="button" onPress={() => setChanging(true)} style={styles.link}>
               <Text style={styles.linkText}>Non ti trovi bene? Cambia psicologo</Text>
@@ -224,7 +219,20 @@ export default function MatchScreen() {
           </Pressable>
           <AccountLink testID="match-account-link" />
         </ScrollView>
-        <Footer emergencyID="match-emergency-112" />
+        {/* Accettata: quello che si può fare adesso resta sempre in vista, anche sui telefoni piccoli */}
+        <Footer emergencyID="match-emergency-112">
+          {toBook ? (
+            <PrimaryButton testID="match-booking" label={booking?.previous_label ? "Scegli un nuovo orario" : "Scegli l'orario"} onPress={() => router.push("/story/booking")} />
+          ) : null}
+          {pending ? null : (
+            <PrimaryButton
+              testID="match-open-chat-button"
+              variant={toBook ? "ghost" : "primary"}
+              label={unread ? `Apri la chat (${unread === 1 ? "1 nuovo messaggio" : `${unread} nuovi messaggi`})` : "Apri la chat"}
+              onPress={() => router.push("/story/chat")}
+            />
+          )}
+        </Footer>
       </View>
     );
   }
@@ -451,7 +459,6 @@ function Card({ p, selected, onPress, testID }: { p: MatchProposal; selected?: b
 const useStyles = makeStyles((c) => ({
   treeWrap: { alignItems: "center", paddingVertical: spacing.sm },
   root: { flex: 1, backgroundColor: c.surface },
-  center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
   body: { fontFamily: fonts.text, fontSize: fontSize.lg, lineHeight: 24, color: c.muted },
@@ -504,3 +511,5 @@ const useStyles = makeStyles((c) => ({
   stateTitle: { fontFamily: fonts.text, fontSize: fontSize.lg, fontWeight: "700", color: c.onSurface },
   linkText: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.muted, textDecorationLine: "underline" },
 }));
+
+export default retryable(MatchScreen);

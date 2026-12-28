@@ -15,12 +15,13 @@ import { EmergencyScreen } from "@/src/components/emergency";
 import { PromptTicker } from "@/src/components/prompt-ticker";
 import { SceneTree } from "@/src/components/desktop";
 import { storyGrowth } from "@/src/components/tree";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { EmergencyLine, ErrorText, PrimaryButton, PROGRESS, TopBar } from "@/src/components/ui";
 import { MAX_STORY_S, routeForSession, StorySession, TextPart } from "@/src/story";
 import { clearDraft, loadDraft, saveDraft } from "@/src/story-draft";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
-export default function WriteStory() {
+function WriteStory() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -141,11 +142,7 @@ export default function WriteStory() {
   }
 
   if (parts === null) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="write-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="write" error={error} emergency />;
   }
 
   return (
@@ -237,7 +234,6 @@ const GROWN_AT = 6; // dopo 6 parti l'albero è cresciuto del tutto
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -276,3 +272,5 @@ const useStyles = makeStyles((c) => ({
   },
   sendBtn: { width: 48, height: 48, borderRadius: radius.pill, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center" },
 }));
+
+export default retryable(WriteStory);

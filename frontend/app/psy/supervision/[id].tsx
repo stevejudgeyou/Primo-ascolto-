@@ -1,25 +1,25 @@
 // Step 13: una richiesta di supervisione. Chi la riceve accetta o rifiuta; dopo l'accettazione c'è la chat.
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
 import { h1 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { Bubbles, CHAT_POLL_MS, ChatMessage, Composer } from "@/src/components/chat";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fmtDate } from "@/src/story";
 import { STATUS_LABEL, SupRequest, handlePsyError } from "@/src/supervision";
-import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+import { fontSize, fonts, makeStyles, radius, spacing } from "@/src/theme";
 
 type Msg = { id: string; mine: boolean; text: string; created_at: string };
 // La chat comune distingue "psy" (io) e "person" (l'altro): qui sono due colleghi
 const toBubble = (m: Msg): ChatMessage => ({ id: m.id, sender: m.mine ? "psy" : "person", text: m.text, created_at: m.created_at, risk: false });
 
-export default function SupervisionRequest() {
+function SupervisionRequest() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const styles = useStyles();
-  const { colors } = useTheme();
   const [req, setReq] = useState<SupRequest | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
@@ -80,11 +80,7 @@ export default function SupervisionRequest() {
   }
 
   if (!req) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="sup-req-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="sup-req" error={error} />;
   }
 
   const asSupervisor = req.role === "supervisor";
@@ -151,7 +147,6 @@ export default function SupervisionRequest() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   kicker: { fontFamily: fonts.text, fontSize: fontSize.sm, letterSpacing: 2, color: c.muted },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
@@ -164,3 +159,5 @@ const useStyles = makeStyles((c) => ({
   meta: { fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.muted },
   hint: { fontFamily: fonts.text, fontSize: fontSize.sm, lineHeight: 18, color: c.muted },
 }));
+
+export default retryable(SupervisionRequest);

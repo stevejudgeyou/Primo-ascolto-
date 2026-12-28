@@ -3,24 +3,25 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
 import { h1 } from "@/src/a11y";
-import { api } from "@/src/api";
+import { api, clearOffline } from "@/src/api";
 import { Bubbles, CHAT_POLL_MS, ChatMessage, Composer } from "@/src/components/chat";
 import { BookingLink, PersonBooking, personLine } from "@/src/components/booking";
 import { ClinicalConsentStatus } from "@/src/components/clinical-consent";
 import { EmergencyScreen } from "@/src/components/emergency";
 import { usePanelTree } from "@/src/components/desktop";
 import { JOURNEY } from "@/src/components/tree";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, TopBar } from "@/src/components/ui";
 import { ChangeOption, StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 type Chat = { psychologist_name: string; identity_shared: boolean; has_identity: boolean; messages: ChatMessage[] };
 
-export default function PersonChat() {
+function PersonChat() {
   usePanelTree(JOURNEY.accepted, true);
   const styles = useStyles();
   const { colors } = useTheme();
@@ -53,7 +54,7 @@ export default function PersonChat() {
   useFocusEffect(
     useCallback(() => {
       load().catch((e) => setError(e.message));
-      const t = setInterval(() => load().catch(() => {}), CHAT_POLL_MS);
+      const t = setInterval(() => load().then(() => setError(clearOffline)).catch(() => {}), CHAT_POLL_MS);
       return () => clearInterval(t);
     }, [load]),
   );
@@ -83,11 +84,7 @@ export default function PersonChat() {
   }
 
   if (!chat) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="chat-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="chat" error={error} emergency />;
   }
 
   const first = !chat.identity_shared;
@@ -176,7 +173,6 @@ export default function PersonChat() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
   head: { paddingHorizontal: spacing.xl, gap: spacing.sm, paddingBottom: spacing.sm },
   title: { fontFamily: fonts.display, fontSize: 24, lineHeight: 32, color: c.onSurface },
   cc: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border },
@@ -202,3 +198,5 @@ const useStyles = makeStyles((c) => ({
   shareText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
   shareLink: { color: c.brandPrimary, textDecorationLine: "underline" },
 }));
+
+export default retryable(PersonChat);

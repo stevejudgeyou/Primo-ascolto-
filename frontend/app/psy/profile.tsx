@@ -2,7 +2,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, Switch, Text, TextInput, View } from "react-native";
+import { Pressable, Switch, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { h1, h2 } from "@/src/a11y";
@@ -19,13 +19,14 @@ import {
   useStyles as useFormStyles,
 } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { forgetPush } from "@/src/notifications";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 type Me = { psychotherapist: boolean; psychotherapist_verified: boolean; albo_number: string; albo_region: string; email: string; albo_verified: boolean; active: boolean; name: string };
 
-export default function PsyProfileScreen() {
+function PsyProfileScreen() {
   const styles = useScreenStyles();
   const own = useStyles();
   const form = useFormStyles();
@@ -127,11 +128,7 @@ export default function PsyProfileScreen() {
   }
 
   if (!options || !me || !profile) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="psy-profile-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="psy-profile" error={error} />;
   }
 
   // Stessa regola del server (psy.update_me): la verifica vale per quel nome e quell'iscrizione
@@ -318,3 +315,5 @@ const useStyles = makeStyles((c) => ({
   danger: { gap: spacing.sm, padding: spacing.lg, borderRadius: radius.md, borderWidth: 1, borderColor: c.error, marginTop: spacing.md },
   notice: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.brandPrimary },
 }));
+
+export default retryable(PsyProfileScreen);

@@ -2,7 +2,7 @@
 // Restano cifrati e li vede solo lo psicologo che hai scelto, dopo che ha accettato e solo se li condividi.
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { h1 } from "@/src/a11y";
@@ -12,8 +12,9 @@ import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
 import { usePanelTree } from "@/src/components/desktop";
 import { JOURNEY } from "@/src/components/tree";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
-import { spacing, useTheme } from "@/src/theme";
+import { spacing } from "@/src/theme";
 
 type Identity = {
   first_name: string;
@@ -39,11 +40,10 @@ const FIELDS: { key: keyof Identity; label: string; props?: object }[] = [
   { key: "phone", label: "Telefono", props: { keyboardType: "phone-pad", autoComplete: "tel" } },
 ];
 
-export default function IdentityScreen() {
+function IdentityScreen() {
   usePanelTree(JOURNEY.accepted, true);
   const styles = useScreenStyles();
   const form = useFormStyles();
-  const { colors } = useTheme();
   const [data, setData] = useState<Identity | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -74,11 +74,7 @@ export default function IdentityScreen() {
   }
 
   if (!data) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="identity-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="identity" error={error} emergency />;
   }
 
   return (
@@ -113,3 +109,5 @@ export default function IdentityScreen() {
     </View>
   );
 }
+
+export default retryable(IdentityScreen);

@@ -82,13 +82,15 @@ class Limiter:
 _limiter = Limiter()
 
 
-def per_ip(bucket: str):
-    """Dipendenza FastAPI: es. Depends(per_ip("psy-login"))."""
+def per_ip(bucket: str, at_most: int | None = None):
+    """Dipendenza FastAPI: es. Depends(per_ip("psy-login")). `at_most`: un limite più stretto di quello generale."""
 
     async def check(request: Request) -> None:
         n = limit()
         if n <= 0:
             return
+        if at_most is not None:
+            n = min(n, at_most)
         if not _limiter.hit(f"{bucket}:{client_ip(request)}", n):
             raise HTTPException(429, "Troppi tentativi da questa connessione. Riprova tra 15 minuti.")
 

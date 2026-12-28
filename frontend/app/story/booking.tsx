@@ -2,20 +2,21 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { h1, h2 } from "@/src/a11y";
 import { api } from "@/src/api";
 import { MeetingCard, MeetingDetails, modeLabel, PersonBooking } from "@/src/components/booking";
 import { usePanelTree } from "@/src/components/desktop";
 import { JOURNEY } from "@/src/components/tree";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { StorySession } from "@/src/story";
 import { fontSize, fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 type Asking = "move" | "cancel" | "ask" | null;
 
-export default function PersonBookingScreen() {
+function PersonBookingScreen() {
   usePanelTree(JOURNEY.accepted, true);
   const styles = useStyles();
   const { colors } = useTheme();
@@ -70,11 +71,7 @@ export default function PersonBookingScreen() {
   }
 
   if (!b) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="booking-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="booking" error={error} emergency />;
   }
 
   const name = b.psychologist_name;
@@ -273,7 +270,6 @@ function Notice({ children, testID }: { children: React.ReactNode; testID: strin
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.lg },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
   sub: { fontFamily: fonts.display, fontSize: fontSize.xl, color: c.onSurface },
@@ -310,3 +306,5 @@ const useStyles = makeStyles((c) => ({
   notice: { flexDirection: "row", gap: spacing.md, padding: spacing.lg, borderRadius: radius.md, backgroundColor: c.warm },
   noticeText: { flex: 1, fontFamily: fonts.text, fontSize: fontSize.base, lineHeight: 20, color: c.onSurface },
 }));
+
+export default retryable(PersonBookingScreen);

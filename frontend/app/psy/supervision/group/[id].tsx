@@ -2,12 +2,13 @@
 import Feather from "@react-native-vector-icons/feather";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
 import { h1, h2 } from "@/src/a11y";
-import { api } from "@/src/api";
+import { api, clearOffline } from "@/src/api";
 import { Bubbles, CHAT_POLL_MS, ChatMessage, Composer } from "@/src/components/chat";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fmtDate } from "@/src/story";
 import { Group, handlePsyError } from "@/src/supervision";
@@ -23,7 +24,7 @@ const toBubble = (m: Msg): ChatMessage => ({
   risk: false,
 });
 
-export default function GroupScreen() {
+function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const styles = useStyles();
   const { colors } = useTheme();
@@ -41,6 +42,7 @@ export default function GroupScreen() {
       api<Group>(`/psy/supervision/groups/${id}`, { auth: "psy" })
         .then(async (d) => {
           setG(d);
+          setError(clearOffline);
           if (d.role) setMsgs((await api<{ messages: Msg[] }>(`/psy/supervision/groups/${id}/chat`, { auth: "psy" })).messages);
         })
         .catch((e) => handlePsyError(e, setError)),
@@ -94,11 +96,7 @@ export default function GroupScreen() {
   }
 
   if (!g) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="sup-group-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="sup-group" error={error} />;
   }
 
   const cancelled = g.status === "cancelled";
@@ -210,7 +208,6 @@ export default function GroupScreen() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   kicker: { fontFamily: fonts.text, fontSize: fontSize.sm, letterSpacing: 2, color: c.muted },
   title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.onSurface },
@@ -227,3 +224,5 @@ const useStyles = makeStyles((c) => ({
   link: { alignItems: "center", minHeight: 44, justifyContent: "center" },
   linkText: { fontFamily: fonts.text, fontSize: fontSize.base, color: c.muted, textDecorationLine: "underline" },
 }));
+
+export default retryable(GroupScreen);

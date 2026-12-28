@@ -2,7 +2,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { h1 } from "@/src/a11y";
@@ -19,10 +19,11 @@ import {
   useStyles as useFormStyles,
 } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
-export default function PsyRegister() {
+function PsyRegister() {
   const styles = useScreenStyles();
   const form = useFormStyles();
   const own = useStyles();
@@ -66,11 +67,7 @@ export default function PsyRegister() {
   }
 
   if (!options) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="psy-register-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="psy-register" error={error} />;
   }
 
   return (
@@ -150,3 +147,5 @@ const useStyles = makeStyles((c) => ({
   },
   boxOn: { backgroundColor: c.brandPrimary, borderColor: c.brandPrimary },
 }));
+
+export default retryable(PsyRegister);

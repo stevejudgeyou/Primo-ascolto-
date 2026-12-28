@@ -6,18 +6,25 @@ dell'app: nel database si salvano cifrati con la stessa chiave dei dati della pe
 (anche nei messaggi della chat): "violenza subita" o "suicidio" dicono già molto di una persona. Struttura e date restano leggibili, così le ricerche del server funzionano ancora;
 solo le parole della persona diventano illeggibili senza la chiave.
 
-Un valore cifrato inizia con "enc1:". I racconti salvati prima di questa modifica sono ancora in chiaro:
+Un valore cifrato è "enc1:" seguito da un codice Fernet. Il solo inizio non basta per riconoscerlo: chiunque può
+scrivere "enc1:" nel racconto. Per questo seal() cifra sempre, qualunque testo riceva. I racconti salvati prima di questa modifica sono ancora in chiaro:
 si leggono lo stesso e il controllo notturno (retention.py) li cifra.
 """
 import copy
 import json
+import logging
 import os
+import re
 from functools import lru_cache
 from typing import Any
 
 from cryptography.fernet import Fernet
 
+logger = logging.getLogger(__name__)
+
 PREFIX = "enc1:"
+# Un codice Fernet comincia sempre così ed è lungo almeno 100 caratteri
+_SEALED = re.compile(re.escape(PREFIX) + r"gAAAAA[A-Za-z0-9_-]{92,}={0,2}")
 
 
 @lru_cache(maxsize=1)
@@ -26,13 +33,11 @@ def _fernet() -> Fernet:
 
 
 def is_sealed(value: Any) -> bool:
-    return isinstance(value, str) and value.startswith(PREFIX)
+    return isinstance(value, str) and _SEALED.fullmatch(value) is not None
 
 
 def seal(text: str) -> str:
-    """Cifra un testo (se è già cifrato lo lascia com'è)."""
-    if is_sealed(text):
-        return text
+    """Cifra un testo in chiaro. Sempre, anche se sembra già cifrato: può averlo scritto la persona."""
     return PREFIX + _fernet().encrypt(text.encode("utf-8")).decode()
 
 
@@ -45,7 +50,7 @@ def unseal(value: Any) -> Any:
 
 def seal_obj(obj: Any) -> Any:
     """Cifra un oggetto intero (es. il risultato dell'analisi) in un solo testo."""
-    if obj is None or is_sealed(obj):
+    if obj is None:
         return obj
     return seal(json.dumps(obj, ensure_ascii=False))
 
@@ -100,6 +105,19 @@ def seal_session_doc(doc: dict) -> dict:
     return _apply(doc, seal, seal_obj)
 
 
+def _seal_plain(doc: dict) -> dict:
+    """Come seal_session_doc, per un documento del database in cui una parte può essere già cifrata."""
+    return _apply(doc, lambda v: v if is_sealed(v) else seal(v), lambda v: v if is_sealed(v) else seal_obj(v))
+
+
+def bare_session_doc(doc: dict) -> dict:
+    """Il racconto senza le parti cifrate: basta per cancellarlo anche quando il testo non si riesce a leggere."""
+    out = {k: v for k, v in doc.items() if k not in ("text_parts", "transcript", "review", "analysis", "risk_flags", "choices", "booking", "safety")}
+    if out.get("match"):
+        out["match"] = {**out["match"], "proposals": []}
+    return out
+
+
 def _has_plain(doc: dict) -> bool:
     found = []
 
@@ -116,16 +134,19 @@ async def seal_legacy_sessions(db) -> int:
     n = 0
     fields = {k: 1 for k in ("text_parts", "transcript", "review", "analysis", "safety", "risk_flags", "choices", "match")}
     async for doc in db.sessions.find({}, fields):
-        if not _has_plain(doc):
-            continue
-        sealed = seal_session_doc(doc)
-        update = {k: sealed[k] for k in fields if k in sealed}
-        # Solo se nel frattempo nessuno ha cambiato il racconto
-        await db.sessions.update_one({"_id": doc["_id"], **{k: doc[k] for k in update}}, {"$set": update})
-        n += 1
+        try:
+            if not _has_plain(doc):
+                continue
+            sealed = _seal_plain(doc)
+            update = {k: sealed[k] for k in fields if k in sealed}
+            # Solo se nel frattempo nessuno ha cambiato il racconto
+            await db.sessions.update_one({"_id": doc["_id"], **{k: doc[k] for k in update}}, {"$set": update})
+            n += 1
+        except Exception:  # noqa: BLE001 - un racconto con un problema non ferma gli altri
+            logger.exception("Racconto %s non cifrato", doc["_id"])
     # Anche il tipo di pericolo segnato sui messaggi della chat
     async for m in db.messages.find({"risk.0": {"$exists": True}}, {"risk": 1}):
         if not all(is_sealed(r) for r in m["risk"]):
-            await db.messages.update_one({"_id": m["_id"]}, {"$set": {"risk": [seal(r) for r in m["risk"]]}})
+            await db.messages.update_one({"_id": m["_id"]}, {"$set": {"risk": [r if is_sealed(r) else seal(r) for r in m["risk"]]}})
             n += 1
     return n

@@ -1,13 +1,14 @@
 // Dati dello studio: lo psicologo li inserisce una volta sola e l'app li usa per compilare il consenso informato.
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { h1 } from "@/src/a11y";
 import { ApiError, api, setPsyToken } from "@/src/api";
 import { Field, useStyles as useFormStyles } from "@/src/components/psy-profile-form";
 import { usePsyScreenStyles as useScreenStyles } from "@/src/components/psy-screen-styles";
+import { LoadScreen, retryable } from "@/src/components/load-screen";
 import { ErrorText, Footer, PrimaryButton, TopBar } from "@/src/components/ui";
 import { fontSize, fonts, makeStyles, useTheme } from "@/src/theme";
 
@@ -49,7 +50,7 @@ function fromApi(s: any): Studio {
   return out;
 }
 
-export default function PsyStudio() {
+function PsyStudio() {
   const styles = useScreenStyles();
   const own = useStyles();
   const form = useFormStyles();
@@ -91,11 +92,7 @@ export default function PsyStudio() {
   }
 
   if (!studio) {
-    return (
-      <View style={[styles.root, styles.center]}>
-        {error ? <ErrorText testID="psy-studio-load-error" message={error} /> : <ActivityIndicator color={colors.brandPrimary} />}
-      </View>
-    );
+    return <LoadScreen testID="psy-studio" error={error} />;
   }
 
   const valid = FIELDS.every((f) => !f.required || studio[f.key].trim()) && Number(studio.session_minutes) >= 15;
@@ -141,3 +138,5 @@ const useStyles = makeStyles((c) => ({
   hint: { fontFamily: fonts.text, fontSize: fontSize.sm, color: c.muted },
   notice: { fontFamily: fonts.text, fontSize: fontSize.base, fontWeight: "600", color: c.brandPrimary },
 }));
+
+export default retryable(PsyStudio);
