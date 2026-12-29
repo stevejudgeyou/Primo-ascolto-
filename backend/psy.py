@@ -33,6 +33,7 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 from analysis import THEMES
+from datacrypt import seal, unseal
 from hours import MAX_BANDS, Band, label as hours_label, merged
 from models import same_name
 from mailer import EmailError, send_email
@@ -78,6 +79,29 @@ def check_password(password: str, stored: str) -> bool:
 
 
 _DUMMY_HASH = hash_password("password-che-non-esiste")
+
+
+# ---------- blocco dopo troppe password sbagliate (psicologi e pannello) ----------
+async def lock_login(accounts, doc: dict) -> None:
+    until = (datetime.now(timezone.utc) + timedelta(minutes=LOCK_MINUTES)).isoformat()
+    # Il filtro evita di accorciare un blocco messo nel frattempo (es. per troppi codici sbagliati)
+    await accounts.update_one(
+        {"_id": doc["_id"], "locked_until": doc.get("locked_until")}, {"$set": {"failed_logins": 0, "locked_until": until}}
+    )
+
+
+async def count_login(accounts, doc: dict) -> bool:
+    """Conta il tentativo PRIMA di controllare la password: tante richieste insieme non aggirano il limite.
+
+    True = è l'ultimo tentativo: se la password è sbagliata l'account si blocca."""
+    after = await accounts.find_one_and_update(
+        {"_id": doc["_id"], "locked_until": doc.get("locked_until")}, {"$inc": {"failed_logins": 1}}, return_document=True
+    )
+    if not after or after["failed_logins"] > MAX_FAILED_LOGINS:
+        if after:
+            await lock_login(accounts, doc)
+        raise HTTPException(429, f"Troppi tentativi. Riprova tra {LOCK_MINUTES} minuti.")
+    return after["failed_logins"] == MAX_FAILED_LOGINS
 
 
 # ---------- schemi ----------
@@ -224,13 +248,13 @@ def psy_auth(db, jwt_secret: str, jwt_alg: str):
             payload = jwt.decode(creds.credentials, jwt_secret, algorithms=[jwt_alg])
             if payload.get("role") != "psy":
                 raise ValueError
-            doc = await db.psychologists.find_one({"_id": ObjectId(payload["sub"]), "demo": False})
-            # Dopo "Password dimenticata" valgono solo gli accessi fatti dopo il cambio
-            if doc and payload.get("pv", 0) != doc.get("password_version", 0):
-                doc = None
+            psy_id = ObjectId(payload["sub"])
         except Exception:
-            doc = None
-        if not doc:
+            raise HTTPException(401, "Accesso non valido: entra di nuovo") from None
+        # Fuori dal try: se il database non risponde è un errore 500, non un 401 che fa rifare l'accesso
+        doc = await db.psychologists.find_one({"_id": psy_id, "demo": False})
+        # Dopo "Password dimenticata" valgono solo gli accessi fatti dopo il cambio
+        if not doc or payload.get("pv", 0) != doc.get("password_version", 0):
             raise HTTPException(401, "Accesso non valido: entra di nuovo")
         return doc
 
@@ -294,12 +318,10 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
         locked = doc.get("locked_until")
         if locked and datetime.fromisoformat(locked) > datetime.now(timezone.utc):
             raise HTTPException(429, f"Troppi tentativi. Riprova tra {LOCK_MINUTES} minuti.")
+        last_try = await count_login(db.psychologists, doc)
         if not await asyncio.to_thread(check_password, data.password, doc["password_hash"]):
-            failed = doc.get("failed_logins", 0) + 1
-            update = {"failed_logins": failed}
-            if failed >= MAX_FAILED_LOGINS:
-                update = {"failed_logins": 0, "locked_until": (datetime.now(timezone.utc) + timedelta(minutes=LOCK_MINUTES)).isoformat()}
-            await db.psychologists.update_one({"_id": doc["_id"]}, {"$set": update})
+            if last_try:
+                await lock_login(db.psychologists, doc)
             raise wrong
         await db.psychologists.update_one({"_id": doc["_id"]}, {"$set": {"failed_logins": 0, "locked_until": None}})
         return {"token": token_for(str(doc["_id"]), doc.get("password_version", 0)), "psychologist": psy_public(doc)}
@@ -438,7 +460,7 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
 
     async def alias_of(person_id: str) -> str:
         p = await db.persons.find_one({"_id": ObjectId(person_id)}, {"alias": 1})
-        return p["alias"] if p else "Persona"
+        return unseal(p["alias"]) if p else "Persona"
 
     def request_summary(s: Session, alias: str) -> dict:
         c = s.choices
@@ -536,6 +558,7 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
     @router.post("/requests/{session_id}/decline")
     async def decline(session_id: str, data: DeclineIn, psy: Annotated[dict, Depends(verified_psy)]):
         # Il motivo resta solo per noi (non viene mostrato alla persona)
-        return await respond(session_id, psy, "declined", {"match.decline_reason": (data.reason or "").strip() or None})
+        reason = (data.reason or "").strip()
+        return await respond(session_id, psy, "declined", {"match.decline_reason": seal(reason) if reason else None})
 
     return router

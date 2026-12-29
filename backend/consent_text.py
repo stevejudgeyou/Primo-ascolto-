@@ -7,12 +7,12 @@ Un paragrafo con più righe mostra la prima riga come intestazione in grassetto.
 Se cambi il testo, aumenta CONSENT_VERSION: chi ha firmato la versione precedente lo vede nel database.
 """
 
-CONSENT_VERSION = "1.0"
+CONSENT_VERSION = "1.1"  # 1.1: solo il nome dell'app, AscoltaMente al posto di Primo Ascolto
 
 CONSENT_TEXT = """Consenso informato
 
-Cos'è Primo Ascolto
-Primo Ascolto ti aiuta a trovare lo psicologo più adatto a te. Non è una terapia, non fa diagnosi e non sostituisce il parere di un professionista.
+Cos'è AscoltaMente
+AscoltaMente ti aiuta a trovare lo psicologo più adatto a te. Non è una terapia, non fa diagnosi e non sostituisce il parere di un professionista.
 
 Cosa raccogliamo
 Il nome che scegli (anche inventato), il tuo racconto a voce o per iscritto, le preferenze che indichi e la tua firma con data, ora e versione di questo testo. Non ti chiediamo email, telefono o documenti.

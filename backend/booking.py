@@ -32,7 +32,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from datacrypt import seal_obj
+from datacrypt import seal_obj, unseal
 from hours import label as hours_label
 from models import Person
 from push import notify_later
@@ -366,7 +366,7 @@ def build_router(db, current_person, current_psy, jwt_secret: str, jwt_alg: str)
 
     async def psy_view(s: Session, b: Optional[Booking], psy: dict) -> dict:
         studio = psy.get("studio") or {}
-        alias = (await db.persons.find_one({"_id": ObjectId(s.person_id)}, {"alias": 1}) or {}).get("alias", "Persona")
+        alias = unseal((await db.persons.find_one({"_id": ObjectId(s.person_id)}, {"alias": 1}) or {}).get("alias", "Persona"))
         fee = seen_fee(s)
         return {
             **await view(s, b, False),

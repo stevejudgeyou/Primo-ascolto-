@@ -22,7 +22,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from admin_2fa import check_second, enable, pending_secret, refuse_if_locked, replace_recovery_codes, setup_view
-from psy import LOCK_MINUTES, MAX_FAILED_LOGINS, _DUMMY_HASH, check_password, norm_email
+from psy import _DUMMY_HASH, check_password, count_login, lock_login, norm_email
 from ratelimit import per_ip
 from story import Session, is_priority, request_status
 from supervision import SPONSOR_EUR_MONTH
@@ -98,11 +98,13 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
             payload = jwt.decode(creds.credentials, jwt_secret, algorithms=[jwt_alg])
             if payload.get("role") != "admin":
                 raise ValueError
-            doc = await db.admins.find_one({"_id": ObjectId(payload["sub"])})
-            # Gli accessi aperti prima del secondo codice non hanno "sv": non valgono più
-            if not doc or not doc.get("totp") or payload["sv"] != doc["sv"]:
-                raise ValueError
+            admin_id = ObjectId(payload["sub"])
         except Exception:
+            raise HTTPException(401, "Accesso non valido: entra di nuovo") from None
+        # Fuori dal try: se il database non risponde è un errore 500, non un 401 che fa rifare l'accesso
+        doc = await db.admins.find_one({"_id": admin_id})
+        # Gli accessi aperti prima del secondo codice non hanno "sv": non valgono più
+        if not doc or not doc.get("totp") or payload.get("sv") != doc["sv"]:
             raise HTTPException(401, "Accesso non valido: entra di nuovo")
         return doc
 
@@ -124,12 +126,13 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
             payload = jwt.decode(ticket, jwt_secret, algorithms=[jwt_alg])
             if payload.get("role") != role:
                 raise ValueError
-            doc = await db.admins.find_one({"_id": ObjectId(payload["sub"])})
-            if not doc or payload["sv"] != (doc.get("sv") or 0):
-                raise ValueError
+            admin_id, version, step_id = ObjectId(payload["sub"]), payload["sv"], payload["jti"]
         except Exception:
+            raise HTTPException(401, "È passato troppo tempo: ricomincia da email e password.") from None
+        doc = await db.admins.find_one({"_id": admin_id})
+        if not doc or version != (doc.get("sv") or 0):
             raise HTTPException(401, "È passato troppo tempo: ricomincia da email e password.")
-        return doc, payload["jti"]
+        return doc, step_id
 
     @router.post("/login", dependencies=[Depends(per_ip("admin-login"))])
     async def login(data: LoginIn):
@@ -139,13 +142,10 @@ def build_router(db, jwt_secret: str, jwt_alg: str) -> APIRouter:
             await asyncio.to_thread(check_password, data.password, _DUMMY_HASH)
             raise wrong
         refuse_if_locked(doc)
+        last_try = await count_login(db.admins, doc)
         if not await asyncio.to_thread(check_password, data.password, doc["password_hash"]):
-            failed = doc.get("failed_logins", 0) + 1
-            update = {"failed_logins": failed}
-            if failed >= MAX_FAILED_LOGINS:
-                update = {"failed_logins": 0, "locked_until": (now() + timedelta(minutes=LOCK_MINUTES)).isoformat()}
-            # Il filtro evita di accorciare un blocco messo nel frattempo per troppi codici sbagliati
-            await db.admins.update_one({"_id": doc["_id"], "locked_until": doc.get("locked_until")}, {"$set": update})
+            if last_try:
+                await lock_login(db.admins, doc)
             raise wrong
         # "locked_until" non si tocca: chi conosce la password non deve poter togliere quel blocco
         await db.admins.update_one({"_id": doc["_id"]}, {"$set": {"failed_logins": 0}})

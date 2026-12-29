@@ -19,7 +19,7 @@ from cryptography.fernet import Fernet
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from datacrypt import seal
+from datacrypt import seal, unseal
 from models import Person
 from push import notify_later
 from risk import detect as detect_risk
@@ -207,7 +207,7 @@ def build_router(db, current_person, current_psy) -> APIRouter:
     async def psy_chat(session_id: str, psy: Annotated[dict, Depends(current_psy)]):
         s = await psy_session(session_id, psy)
         await db.sessions.update_one({"_id": ObjectId(s.id)}, {"$set": {"match.psy_read_at": now_iso()}})
-        alias = (await db.persons.find_one({"_id": ObjectId(s.person_id)}, {"alias": 1}) or {}).get("alias", "Persona")
+        alias = unseal((await db.persons.find_one({"_id": ObjectId(s.person_id)}, {"alias": 1}) or {}).get("alias", "Persona"))
         shared = bool(s.match.identity_shared_at)
         return {
             "alias": alias,

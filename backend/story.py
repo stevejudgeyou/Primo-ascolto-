@@ -312,7 +312,7 @@ def emergency_due(s: "Session") -> bool:
 
 def safety_due(s: "Session") -> bool:
     """La domanda per tutti: dopo il racconto e prima che arrivi a uno psicologo."""
-    return s.status == "recorded" and not s.safety and not (s.match and s.match.chosen_id)
+    return s.status == "recorded" and not s.safety and can_choose_again(s.match)
 
 
 class ChooseIn(BaseModel):
@@ -898,6 +898,8 @@ def build_router(db, current_person) -> APIRouter:
             raise HTTPException(409, "Prima chiedi la proposta")
         if not can_choose_again(s.match):
             raise HTTPException(409, "Hai già scelto lo psicologo")
+        if not s.safety:
+            raise HTTPException(409, "Prima di inviare la richiesta rispondi alla domanda che facciamo a tutti")
         prev = s.match.chosen_id
         if data.psychologist_id not in {p.psychologist_id for p in s.match.proposals}:
             raise HTTPException(400, "Puoi scegliere solo tra gli psicologi proposti")

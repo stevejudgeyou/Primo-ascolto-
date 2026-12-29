@@ -1,4 +1,4 @@
-# Primo Ascolto - Step 2 story API tests (sessions, text parts, finish, encrypted audio in GridFS)
+# AscoltaMente - Step 2 story API tests (sessions, text parts, finish, encrypted audio in GridFS)
 import os
 
 import pytest

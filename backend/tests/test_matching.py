@@ -107,6 +107,7 @@ class TestMatchApi:
         assert ids == ["demo-01", "demo-04", "demo-09"] and m["chosen_id"] is None
         first = m["proposals"][0]
         assert first["psychologist"]["demo"] is True and first["reasons"] and "score" not in first
+        requests.post(f"{API}/sessions/{sid}/safety", json={"answer": "no"}, headers=h)
         assert requests.post(f"{API}/sessions/{sid}/match/choose", json={"psychologist_id": "demo-05"}, headers=h).status_code == 400
         r = requests.post(f"{API}/sessions/{sid}/match/choose", json={"psychologist_id": "demo-04"}, headers=h)
         assert r.status_code == 200 and r.json()["match"]["chosen_id"] == "demo-04"

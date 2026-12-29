@@ -7,7 +7,7 @@ import { useCallback, useState } from "react";
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 
 import { h1 } from "@/src/a11y";
-import { api } from "@/src/api";
+import { ApiError, api } from "@/src/api";
 import { BookingLink, PersonBooking, personLine } from "@/src/components/booking";
 import { NotifyCard } from "@/src/components/notify-card";
 import { RecoveryCard } from "@/src/components/recovery-card";
@@ -39,6 +39,7 @@ function MatchScreen() {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [ask, setAsk] = useState(0);
 
   const [unread, setUnread] = useState(0);
   const [change, setChange] = useState<ChangeOption | null>(null);
@@ -106,6 +107,12 @@ function MatchScreen() {
       applySession(s);
       setConfirming(false);
     } catch (e: any) {
+      if (e instanceof ApiError && e.status === 409) {
+        // La situazione è cambiata, o la risposta alla domanda per tutti non era arrivata: si rilegge e, se manca, si richiede
+        await load();
+        setAsk((n) => n + 1);
+        setConfirming(false);
+      }
       setError(e.message);
     } finally {
       setBusy(false);
@@ -143,7 +150,7 @@ function MatchScreen() {
     const toBook = booking?.status === "proposed"; // lo psicologo ha mandato gli orari: tocca alla persona
     return (
       <View style={styles.root} testID="match-chosen">
-        <SessionEmergency session={session} moment="analysis" />
+        <SessionEmergency key={ask} session={session} moment="analysis" />
         <TopBar progress={pending ? PROGRESS.waiting : PROGRESS.accepted} testID="match-topbar" />
         <ScrollView contentContainerStyle={styles.content}>
           {/* L'albero fiorisce quando lo psicologo accetta */}
@@ -247,7 +254,7 @@ function MatchScreen() {
   if (!first) {
     return (
       <View style={styles.root} testID="match-empty">
-        <SessionEmergency session={session} moment="analysis" />
+        <SessionEmergency key={ask} session={session} moment="analysis" />
         <TopBar progress={PROGRESS.match} testID="match-topbar" />
         <ScrollView contentContainerStyle={styles.content}>
           {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} byPerson={match.ended_by === "person"} /> : null}
@@ -275,7 +282,7 @@ function MatchScreen() {
   const isAiChoice = first.psychologist.id === match.proposals[0]?.psychologist.id;
   return (
     <View style={styles.root} testID="match-screen">
-      <SessionEmergency session={session} moment="analysis" />
+      <SessionEmergency key={ask} session={session} moment="analysis" />
       <TopBar progress={PROGRESS.match} testID="match-topbar" />
       <ScrollView contentContainerStyle={styles.content}>
         {retry ? <RetryBanner name={chosen!.psychologist.name} status={status} byPerson={match.ended_by === "person"} /> : null}
