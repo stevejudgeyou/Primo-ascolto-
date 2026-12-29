@@ -1,4 +1,4 @@
-# Primo Ascolto
+# AscoltaMente
 
 App in italiano che aiuta una persona a trovare lo psicologo più adatto. Non fa terapia né diagnosi:
 la persona racconta (a voce o per iscritto), l'IA riassume con citazioni verificabili e il sistema
@@ -47,7 +47,7 @@ docker compose up -d
 # 2. Server
 cd backend
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-cp .env.example .env        # poi riempi JWT_SECRET e AUDIO_ENC_KEY (istruzioni nel file)
+cp .env.example .env        # poi riempi JWT_SECRET, AUDIO_ENC_KEY e DATA_ENC_KEY (istruzioni nel file): senza, il server non parte
 .venv/bin/uvicorn server:app --port 8001 --reload
 
 # 3. Test del server (in un altro terminale, con il server acceso)
@@ -64,5 +64,5 @@ npx expo start              # premi "w" per il browser, oppure inquadra il QR co
 
 - L'IA non fa diagnosi né ipotesi cliniche: riporta solo ciò che la persona ha detto, con la fonte.
 - Numeri di emergenza sempre visibili. Rischio rilevato = schermata di emergenza.
-- Audio cifrato, ascoltabile solo dallo psicologo assegnato, poi cancellato.
+- Audio cifrato, usato solo per la trascrizione e cancellato quando la persona conferma il testo. Lo psicologo legge la trascrizione riletta.
 - I file `.env` contengono segreti: non vanno mai su GitHub.

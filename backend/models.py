@@ -4,6 +4,8 @@ from typing import Annotated, List, Optional
 from bson import ObjectId
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
+from datacrypt import open_person_doc, seal_person_doc
+
 PyObjectId = Annotated[str, BeforeValidator(lambda v: str(v) if isinstance(v, ObjectId) else v)]
 
 
@@ -62,3 +64,11 @@ class Person(BaseDocument):
     story_deleted_at: Optional[str] = None  # l'ultimo racconto cancellato perché nessuno l'ha accettato in tempo (retention.py)
     last_seen_at: Optional[str] = None  # ultimo giorno di utilizzo: dopo 12 mesi senza, l'account si cancella
     token_version: int = 0  # cresce quando si rientra con il codice: gli accessi di prima non valgono più
+
+    @classmethod
+    def from_mongo(cls, doc: dict) -> "Person":
+        # Il nome scelto è cifrato nel database (datacrypt.py): qui torna leggibile, solo in memoria
+        return cls.model_validate(open_person_doc(doc))
+
+    def to_mongo(self) -> dict:
+        return seal_person_doc(super().to_mongo())

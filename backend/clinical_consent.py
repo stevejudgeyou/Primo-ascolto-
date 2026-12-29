@@ -16,7 +16,9 @@ import hashlib
 import json
 import os
 import re
+import unicodedata
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Annotated, Optional
 from zoneinfo import ZoneInfo
 
@@ -108,11 +110,9 @@ def status_of(cc: Optional[dict]) -> str:
 
 
 # ---------- PDF ----------
-_LATIN1 = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "...", "€": "euro"})
-
-
-def _pdf_text(s: str) -> str:
-    return s.translate(_LATIN1).encode("latin-1", "replace").decode("latin-1")
+# DejaVu Sans (libero, vedi fonts/LICENSE): i caratteri di base dei PDF non hanno lettere come "Ș", "č" o "ł", e in un
+# documento firmato il nome della persona deve essere scritto giusto
+FONTS = Path(__file__).parent / "fonts"
 
 
 def _strokes(path: str):
@@ -135,52 +135,54 @@ def build_pdf(text: str, cc: dict, typed_name: Optional[str] = None) -> bytes:
     from fpdf import FPDF
 
     pdf = FPDF(format="A4")
+    pdf.add_font("DejaVu", "", FONTS / "DejaVuSans.ttf")
+    pdf.add_font("DejaVu", "B", FONTS / "DejaVuSans-Bold.ttf")
     pdf.set_margins(20, 18, 20)
     pdf.set_auto_page_break(True, 18)
     pdf.add_page()
     width = pdf.w - pdf.l_margin - pdf.r_margin
 
     def write(h: float, txt: str) -> None:
-        pdf.multi_cell(width, h, _pdf_text(txt), new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(width, h, unicodedata.normalize("NFC", txt), align="L", new_x="LMARGIN", new_y="NEXT")
 
     title, *paragraphs = text.split("\n\n")
-    pdf.set_font("Helvetica", "B", 15)
+    pdf.set_font("DejaVu", "B", 15)
     write(7, title)
     pdf.ln(2)
     for p in paragraphs:
         head, *rest = p.split("\n")
         if rest:
-            pdf.set_font("Helvetica", "B", 10.5)
+            pdf.set_font("DejaVu", "B", 10.5)
             write(5.5, head)
-            pdf.set_font("Helvetica", "", 10)
+            pdf.set_font("DejaVu", "", 10)
             write(5, "\n".join(rest))
         else:
-            pdf.set_font("Helvetica", "", 10)
+            pdf.set_font("DejaVu", "", 10)
             write(5, head)
         pdf.ln(2.5)
 
-    pdf.set_font("Helvetica", "B", 10.5)
+    pdf.set_font("DejaVu", "B", 10.5)
     write(5.5, "Opposizione al Sistema Tessera Sanitaria")
-    pdf.set_font("Helvetica", "", 10)
+    pdf.set_font("DejaVu", "", 10)
     write(5, "La persona " + ("SI OPPONE" if cc.get("sts_opposition") else "NON si oppone") + " all'invio dei dati delle fatture al Sistema Tessera Sanitaria.")
     pdf.ln(4)
 
     sig = cc.get("signature") or {}
     if pdf.get_y() > pdf.h - 70:
         pdf.add_page()
-    pdf.set_font("Helvetica", "B", 10.5)
+    pdf.set_font("DejaVu", "B", 10.5)
     write(5.5, "Firma della persona assistita")
-    pdf.set_font("Helvetica", "", 9)
+    pdf.set_font("DejaVu", "", 9)
     write(
         4.5,
-        f"Firmato nell'app Primo Ascolto il {datetime_it(cc['signed_at'])} (ora italiana). "
+        f"Firmato nell'app AscoltaMente il {datetime_it(cc['signed_at'])} (ora italiana). "
         f"Versione del modulo {cc['version']}. Impronta del testo (SHA-256): {cc['text_sha256']}",
     )
     if typed_name:
         pdf.ln(2)
-        pdf.set_font("Helvetica", "B", 12)
+        pdf.set_font("DejaVu", "B", 12)
         write(7, typed_name)
-        pdf.set_font("Helvetica", "", 9)
+        pdf.set_font("DejaVu", "", 9)
         write(4.5, "Firmato scrivendo il proprio nome con la tastiera, in alternativa alla firma disegnata.")
     box_w, box_h = 70.0, (0.0 if typed_name else 28.0)
     x0, y0 = pdf.l_margin, pdf.get_y() + 2
@@ -195,7 +197,7 @@ def build_pdf(text: str, cc: dict, typed_name: Optional[str] = None) -> bytes:
                     pts.append((pts[0][0] + 0.2, pts[0][1] + 0.2))
                 pdf.polyline(pts)
     pdf.set_y(y0 + box_h + 4)
-    pdf.set_font("Helvetica", "", 9)
+    pdf.set_font("DejaVu", "", 9)
     if cc.get("discussed_at"):
         write(4.5, f"Il professionista ha confermato di aver illustrato il modulo alla persona il {datetime_it(cc['discussed_at'])}.")
     else:

@@ -30,7 +30,7 @@ from zoneinfo import ZoneInfo
 from bson import ObjectId
 
 import handover
-from datacrypt import bare_session_doc, seal_legacy_sessions
+from datacrypt import bare_session_doc, seal_legacy_persons, seal_legacy_sessions
 
 from push import notify
 from supervision import delete_for_psychologist
@@ -179,6 +179,7 @@ async def sweep(db, at: Optional[datetime] = None) -> dict:
     at = at or now()
     steps = {
         "sealed": lambda: seal_legacy_sessions(db),  # racconti salvati in chiaro prima della cifratura: si cifrano
+        "sealed_names": lambda: seal_legacy_persons(db),
         "audio": lambda: _drop_old_audio(db, at),
         "stories": lambda: _drop_stories(db, at),
         "persons": lambda: _drop_never_started(db, at),

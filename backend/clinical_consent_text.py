@@ -10,7 +10,7 @@ Formato come consent_text.py: paragrafi separati da una riga vuota, il primo è 
 un paragrafo con più righe mostra la prima riga come intestazione.
 Se cambi il testo, aumenta CLINICAL_CONSENT_VERSION: i moduli già firmati restano com'erano.
 """
-CLINICAL_CONSENT_VERSION = "1.0"
+CLINICAL_CONSENT_VERSION = "1.1"  # 1.1: solo il nome dell'app, AscoltaMente al posto di Primo Ascolto
 
 CODICE_URL = "https://www.psy.it/la-professione-psicologica/codice-deontologico-degli-psicologi-italiani/"
 GARANTE = "Garante per la protezione dei dati personali, piazza Venezia 11, 00187 Roma, www.garanteprivacy.it"
@@ -55,7 +55,7 @@ def render(psy: dict, studio: dict, person: dict, date_it: str) -> str:
 
     sections = [
         "Consenso informato e informativa sul trattamento dei dati",
-        f"Modulo preparato il {date_it} per le prestazioni psicologiche concordate tramite l'app Primo Ascolto.",
+        f"Modulo preparato il {date_it} per le prestazioni psicologiche concordate tramite l'app AscoltaMente.",
         professional,
         assisted,
         "Le prestazioni\n"
@@ -85,8 +85,8 @@ def render(psy: dict, studio: dict, person: dict, date_it: str) -> str:
         "Assicurazione\n"
         f"Il professionista è coperto da polizza assicurativa professionale n. {studio['insurance_policy']} "
         f"stipulata con {studio['insurance_company']}.",
-        "Il ruolo di Primo Ascolto\n"
-        "Primo Ascolto ha messo in contatto la persona con il professionista e ospita la chat, ma non partecipa alle prestazioni. "
+        "Il ruolo di AscoltaMente\n"
+        "AscoltaMente ha messo in contatto la persona con il professionista e ospita la chat, ma non partecipa alle prestazioni. "
         "Il racconto e la sintesi ricevuti tramite l'app sono usati dal professionista solo per il percorso con la persona.",
         "Informativa sul trattamento dei dati (art. 13 GDPR)\n"
         f"Titolare del trattamento è il professionista, ai recapiti indicati sopra. Tratta i dati anagrafici, di contatto e di "
@@ -100,7 +100,7 @@ def render(psy: dict, studio: dict, person: dict, date_it: str) -> str:
         "Poi vengono cancellati o resi anonimi in modo sicuro.",
         "Chi riceve i dati\n"
         "I dati non vengono diffusi. Possono riceverli solo: pubbliche amministrazioni e autorità, nei casi previsti dalla legge; "
-        "il commercialista o altri consulenti del professionista; i fornitori tecnici dell'app Primo Ascolto, per la sola gestione "
+        "il commercialista o altri consulenti del professionista; i fornitori tecnici dell'app AscoltaMente, per la sola gestione "
         "tecnica. Non c'è alcuna decisione presa in modo automatico dal professionista.",
         "I diritti della persona\n"
         "La persona può chiedere in ogni momento al professionista di vedere, correggere, cancellare o ricevere i suoi dati, "

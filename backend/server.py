@@ -21,6 +21,7 @@ from starlette.middleware.cors import CORSMiddleware
 from consent_text import CONSENT_TEXT, CONSENT_VERSION
 from demo import demo_mode, prepare_env, seed_admin, web_dir
 from matching import seed_demo, seed_demo_enabled
+from datacrypt import seal_consent
 from models import Consent, Person, Signature, same_name
 from admin import build_router as build_admin_router
 from booking import build_router as build_booking_router, summary as booking_summary
@@ -32,6 +33,7 @@ from ratelimit import per_ip
 from recovery import fingerprint, new_code
 from reminders import reminder_loop
 from retention import delete_person, job_enabled, nightly
+from settings import SECURITY_HEADERS, api_docs, check_settings
 from story import Session, change_option, request_status, resume_step
 from story import build_router as build_story_router
 from supervision import build_router as build_supervision_router
@@ -39,6 +41,7 @@ from supervision import build_router as build_supervision_router
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 prepare_env()  # versione di prova online: controlli e chiavi (vedi demo.py)
+check_settings()
 
 client = AsyncMongoClient(os.environ["MONGO_URL"], tz_aware=True)
 db = client[os.environ["DB_NAME"]]
@@ -188,7 +191,7 @@ async def lifespan(app: FastAPI):
     await client.close()
 
 
-app = FastAPI(title="Primo Ascolto API", lifespan=lifespan)
+app = FastAPI(title="AscoltaMente API", lifespan=lifespan, **api_docs())
 
 
 @app.get("/health", include_in_schema=False)
@@ -202,7 +205,7 @@ api = APIRouter(prefix="/api")
 
 @api.get("/")
 async def root():
-    return {"message": "Primo Ascolto API"}
+    return {"message": "AscoltaMente API"}
 
 
 @api.get("/consent/current")
@@ -333,7 +336,7 @@ async def sign_consent(data: ConsentIn, person: Annotated[Person, Depends(curren
     # Firma, data/ora e versione salvate insieme in un'unica scrittura
     res = await db.persons.update_one(
         {"_id": ObjectId(person.id), "consent": None},
-        {"$set": {"consent": consent.model_dump()}},
+        {"$set": {"consent": seal_consent(consent.model_dump())}},
     )
     if res.modified_count != 1:
         raise HTTPException(409, "Consenso già firmato")
@@ -365,6 +368,17 @@ if WEB:
         return FileResponse(WEB_ROOT / "index.html")
 
 
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if request.url.path.startswith("/api/"):
+        # Racconti e chat non restano nella memoria del browser, per esempio su un computer condiviso
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
 if demo_mode():
     @app.middleware("http")
     async def no_index(request: Request, call_next):
@@ -374,7 +388,7 @@ if demo_mode():
         return response
 
 # Siti che possono chiamare il server dal browser. Vuoto = tutti (va bene sul computer per sviluppare).
-# In prova e in produzione: l'indirizzo dell'app, es. ALLOWED_ORIGINS=https://primoascolto.it
+# In prova e in produzione: l'indirizzo dell'app, es. ALLOWED_ORIGINS=https://ascoltamente.it
 ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
 
 app.add_middleware(

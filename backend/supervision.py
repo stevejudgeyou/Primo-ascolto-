@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from analysis import THEMES
+from push import notify_later
 
 SUPERVISION_FEE_EUR = 20  # quota fissa a supervisione individuale, IVA inclusa
 GROUP_FEE_EUR = 6  # a partecipante, supervisione di gruppo (seconda parte, valore da confermare)
@@ -272,6 +273,7 @@ def build_router(db, current_psy) -> APIRouter:
         }
         res = await db.supervision_requests.insert_one(doc)
         doc["_id"] = res.inserted_id
+        notify_later(db, "psy", data.supervisor_id, "psy_supervision_request")
         return await request_public(doc, me, {data.supervisor_id: sup["name"]})
 
     @router.get("/supervision/requests")
@@ -302,6 +304,8 @@ def build_router(db, current_psy) -> APIRouter:
         )
         if res.matched_count == 0:
             raise HTTPException(409, "La richiesta non è più in attesa")
+        # Avviso generico: se ha accettato o no si vede solo aprendo l'app
+        notify_later(db, "psy", r["requester_id"], "psy_supervision_update")
         r = await db.supervision_requests.find_one({"_id": r["_id"]})
         return await request_public(r, str(psy["_id"]), await names([r["requester_id"], r["supervisor_id"]]))
 
@@ -341,6 +345,7 @@ def build_router(db, current_psy) -> APIRouter:
             {"request_id": request_id, "sender": me, "text_enc": enc(text), "created_at": ts}
         )
         await db.supervision_requests.update_one({"_id": r["_id"]}, {"$set": {f"read_at.{me}": ts}})
+        notify_later(db, "psy", r["requester_id"] if me == r["supervisor_id"] else r["supervisor_id"], "psy_supervision_message")
         return {"id": str(res.inserted_id), "mine": True, "text": text, "created_at": ts}
 
     # ---------- Supervisione di gruppo ----------
@@ -470,6 +475,9 @@ def build_router(db, current_psy) -> APIRouter:
         if g["status"] != "open":
             raise HTTPException(409, "Il gruppo è già annullato")
         await db.supervision_groups.update_one({"_id": g["_id"]}, {"$set": {"status": "cancelled", "cancelled_at": now().isoformat()}})
+        # Si rilegge: qualcuno può essersi iscritto un attimo prima
+        for p in (await get_group(group_id))["participants"]:
+            notify_later(db, "psy", p, "psy_supervision_update")
         return (await groups_public([await get_group(group_id)], me))[0]
 
     async def member_group(group_id: str, psy: dict) -> dict:
@@ -503,6 +511,8 @@ def build_router(db, current_psy) -> APIRouter:
         ts = now().isoformat()
         res = await db.supervision_messages.insert_one({"group_id": group_id, "sender": me, "text_enc": enc(text), "created_at": ts})
         await db.supervision_groups.update_one({"_id": g["_id"]}, {"$set": {f"read_at.{me}": ts}})
+        for p in {g["supervisor_id"], *g["participants"]} - {me}:
+            notify_later(db, "psy", p, "psy_supervision_message")
         return {"id": str(res.inserted_id), "mine": True, "author": psy["name"], "text": text, "created_at": ts}
 
     return router

@@ -78,6 +78,22 @@ NOTICES = {
         "body": "Hai un documento da scaricare e conservare. Apri l'app entro 30 giorni.",
         "url": "/psy/requests",
     },
+    # Supervisione tra colleghi: chi riceve una richiesta ha 48 ore per rispondere
+    "psy_supervision_request": {
+        "title": "AscoltaMente",
+        "body": "Un collega ti ha chiesto una supervisione. Hai 48 ore per rispondere.",
+        "url": "/psy/supervision",
+    },
+    "psy_supervision_update": {
+        "title": "AscoltaMente",
+        "body": "Hai un aggiornamento sulla supervisione. Apri l'app per vederlo.",
+        "url": "/psy/supervision",
+    },
+    "psy_supervision_message": {
+        "title": "AscoltaMente",
+        "body": "Hai un nuovo messaggio nella supervisione. Apri l'app per leggerlo.",
+        "url": "/psy/supervision",
+    },
     "person_update": {
         "title": "AscoltaMente",
         "body": "Hai un aggiornamento. Apri l'app per vederlo.",

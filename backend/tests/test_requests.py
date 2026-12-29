@@ -38,7 +38,11 @@ def story_to(psy_id, parts=("Mi sento confuso su chi sono.", "Questa parte la to
     m = requests.post(f"{API}/sessions/{sid}/match", headers=h).json()["match"]
     ids = [p["psychologist"]["id"] for p in m["proposals"]]
     assert psy_id in ids, ids
-    r = requests.post(f"{API}/sessions/{sid}/match/choose", json={"psychologist_id": psy_id}, headers=h)
+    url = f"{API}/sessions/{sid}/match/choose"
+    # Senza la risposta alla domanda per tutti il racconto non parte
+    assert requests.post(url, json={"psychologist_id": psy_id}, headers=h).status_code == 409
+    requests.post(f"{API}/sessions/{sid}/safety", json={"answer": "no"}, headers=h)
+    r = requests.post(url, json={"psychologist_id": psy_id}, headers=h)
     assert r.status_code == 200, r.text
     return h, sid, [i for i in ids if i != psy_id]
 
@@ -59,6 +63,7 @@ def audio_story_to(psy_id):
     wait_analysis(h)
     requests.put(f"{API}/sessions/{sid}/choices", json=CHOICES, headers=h)
     requests.post(f"{API}/sessions/{sid}/match", headers=h)
+    requests.post(f"{API}/sessions/{sid}/safety", json={"answer": "no"}, headers=h)
     r = requests.post(f"{API}/sessions/{sid}/match/choose", json={"psychologist_id": psy_id}, headers=h)
     assert r.status_code == 200, r.text
     return h, sid, parts

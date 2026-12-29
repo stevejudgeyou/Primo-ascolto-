@@ -1,9 +1,10 @@
-# Primo Ascolto - Step 1 onboarding API tests (consent, anonymous person, signature)
+# AscoltaMente - Step 1 onboarding API tests (consent, anonymous person, signature)
 import concurrent.futures
 
 import pytest
 import requests
 
+from consent_text import CONSENT_VERSION
 from conftest import BASE_URL
 
 SIG = {"paths": ["M10,10 L20,20 L30,25"], "width": 320.0, "height": 180.0}
@@ -32,7 +33,7 @@ class TestConsentText:
         r = s.get(f"{BASE_URL}/api/consent/current")
         assert r.status_code == 200
         d = r.json()
-        assert d["version"] == "1.0"
+        assert d["version"] == CONSENT_VERSION
         assert "112" in d["text"] and d["text"].startswith("Consenso informato")
 
 
@@ -89,17 +90,17 @@ class TestSign:
     def test_sign_flow(self, s):
         d = new_person(s)
         h = auth(d["token"])
-        r = s.post(f"{BASE_URL}/api/persons/me/consent", json={"version": "1.0", "signature": SIG}, headers=h)
+        r = s.post(f"{BASE_URL}/api/persons/me/consent", json={"version": CONSENT_VERSION, "signature": SIG}, headers=h)
         assert r.status_code == 200, r.text
         c = r.json()["consent"]
-        assert c["version"] == "1.0" and len(c["text_sha256"]) == 64
+        assert c["version"] == CONSENT_VERSION and len(c["text_sha256"]) == 64
         assert c["signature"]["paths"] == SIG["paths"] and c["signed_at"]
         # persisted
         me = s.get(f"{BASE_URL}/api/persons/me", headers=h).json()
         assert me["consent"]["signed_at"] == c["signed_at"]
         assert me["consent"]["text_sha256"] == c["text_sha256"]
         # second signature
-        r2 = s.post(f"{BASE_URL}/api/persons/me/consent", json={"version": "1.0", "signature": SIG}, headers=h)
+        r2 = s.post(f"{BASE_URL}/api/persons/me/consent", json={"version": CONSENT_VERSION, "signature": SIG}, headers=h)
         assert r2.status_code == 409
 
     def test_wrong_version(self, s):
@@ -112,7 +113,7 @@ class TestSign:
         h = auth(d["token"])
         for paths in ([], ["   "]):
             r = s.post(f"{BASE_URL}/api/persons/me/consent",
-                       json={"version": "1.0", "signature": {"paths": paths, "width": 1, "height": 1}}, headers=h)
+                       json={"version": CONSENT_VERSION, "signature": {"paths": paths, "width": 1, "height": 1}}, headers=h)
             assert r.status_code == 400
 
     def test_typed_signature(self, s):
@@ -120,15 +121,15 @@ class TestSign:
         d = new_person(s)
         h = auth(d["token"])
         for wrong in ("", "   ", "Un altro nome"):
-            r = s.post(f"{BASE_URL}/api/persons/me/consent", json={"version": "1.0", "signature": {"typed_name": wrong}}, headers=h)
+            r = s.post(f"{BASE_URL}/api/persons/me/consent", json={"version": CONSENT_VERSION, "signature": {"typed_name": wrong}}, headers=h)
             assert r.status_code == 400, wrong
-        r = s.post(f"{BASE_URL}/api/persons/me/consent", json={"version": "1.0", "signature": {"typed_name": " test_MARIO "}}, headers=h)
+        r = s.post(f"{BASE_URL}/api/persons/me/consent", json={"version": CONSENT_VERSION, "signature": {"typed_name": " test_MARIO "}}, headers=h)
         assert r.status_code == 200, r.text
         sig = r.json()["consent"]["signature"]
         assert sig["typed_name"] == "TEST_Mario" and sig["paths"] == []
 
     def test_no_token(self, s):
-        r = s.post(f"{BASE_URL}/api/persons/me/consent", json={"version": "1.0", "signature": SIG})
+        r = s.post(f"{BASE_URL}/api/persons/me/consent", json={"version": CONSENT_VERSION, "signature": SIG})
         assert r.status_code == 401
 
     def test_concurrent_double_sign(self, s):
@@ -138,7 +139,7 @@ class TestSign:
 
         def go(i):
             sig = {**SIG, "paths": [f"M{i},{i} L50,50"]}
-            return requests.post(f"{BASE_URL}/api/persons/me/consent", json={"version": "1.0", "signature": sig}, headers=h)
+            return requests.post(f"{BASE_URL}/api/persons/me/consent", json={"version": CONSENT_VERSION, "signature": sig}, headers=h)
 
         with concurrent.futures.ThreadPoolExecutor(8) as ex:
             res = list(ex.map(go, range(8)))

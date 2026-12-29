@@ -3,7 +3,8 @@
 Il testo scritto, la trascrizione, la rilettura e il risultato dell'analisi IA sono i dati più delicati
 dell'app: nel database si salvano cifrati con la stessa chiave dei dati della persona e della chat
 (DATA_ENC_KEY). Lo stesso vale per i temi scelti, i motivi delle proposte e il tipo di pericolo trovato
-(anche nei messaggi della chat): "violenza subita" o "suicidio" dicono già molto di una persona. Struttura e date restano leggibili, così le ricerche del server funzionano ancora;
+(anche nei messaggi della chat): "violenza subita" o "suicidio" dicono già molto di una persona. Lo stesso per il nome
+scelto, la città, il budget e il motivo scritto dallo psicologo che rifiuta. Struttura e date restano leggibili, così le ricerche del server funzionano ancora;
 solo le parole della persona diventano illeggibili senza la chiave.
 
 Un valore cifrato è "enc1:" seguito da un codice Fernet. Il solo inizio non basta per riconoscerlo: chiunque può
@@ -85,9 +86,15 @@ def _apply(doc: dict, text_fn, obj_fn) -> dict:
         for k in ("themes", "hours"):
             if out["choices"].get(k):
                 out["choices"][k] = obj_fn(out["choices"][k])
+        if out["choices"].get("city"):
+            out["choices"]["city"] = text_fn(out["choices"]["city"])
+        if out["choices"].get("max_budget_eur") is not None:
+            out["choices"]["max_budget_eur"] = obj_fn(out["choices"]["max_budget_eur"])
     for p in (out.get("match") or {}).get("proposals") or []:
         for k in ("shared_themes", "reasons"):
             p[k] = obj_fn(p[k])
+    if (out.get("match") or {}).get("decline_reason"):
+        out["match"]["decline_reason"] = text_fn(out["match"]["decline_reason"])
     if out.get("booking"):
         out["booking"]["data"] = obj_fn(out["booking"]["data"])
     if out.get("safety"):
@@ -114,8 +121,47 @@ def bare_session_doc(doc: dict) -> dict:
     """Il racconto senza le parti cifrate: basta per cancellarlo anche quando il testo non si riesce a leggere."""
     out = {k: v for k, v in doc.items() if k not in ("text_parts", "transcript", "review", "analysis", "risk_flags", "choices", "booking", "safety")}
     if out.get("match"):
-        out["match"] = {**out["match"], "proposals": []}
+        out["match"] = {**out["match"], "proposals": [], "decline_reason": None}
     return out
+
+
+# ---------- la persona: il nome scelto, anche quando lo usa per firmare ----------
+def _apply_consent(consent: dict | None, fn) -> dict | None:
+    typed = ((consent or {}).get("signature") or {}).get("typed_name")
+    return {**consent, "signature": {**consent["signature"], "typed_name": fn(typed)}} if typed else consent
+
+
+def seal_consent(consent: dict | None) -> dict | None:
+    return _apply_consent(consent, seal)
+
+
+def _apply_person(doc: dict, fn) -> dict:
+    return {**doc, "alias": fn(doc["alias"]), "consent": _apply_consent(doc.get("consent"), fn)}
+
+
+def open_person_doc(doc: dict) -> dict:
+    return _apply_person(doc, unseal)
+
+
+def seal_person_doc(doc: dict) -> dict:
+    return _apply_person(doc, seal)
+
+
+async def seal_legacy_persons(db) -> int:
+    """Cifra i nomi salvati prima di questa modifica. Restituisce quante persone ha aggiornato."""
+    n = 0
+    async for doc in db.persons.find({}, {"alias": 1, "consent": 1}):
+        try:
+            sealed = _apply_person(doc, lambda v: v if is_sealed(v) else seal(v))
+            if sealed == {"consent": None, **doc}:
+                continue
+            # Solo se nel frattempo non è cambiato niente (es. la firma del consenso)
+            old = {"alias": doc["alias"], "consent": doc.get("consent")}
+            await db.persons.update_one({"_id": doc["_id"], **old}, {"$set": {k: sealed[k] for k in old}})
+            n += 1
+        except Exception:  # noqa: BLE001 - una persona con un problema non ferma le altre
+            logger.exception("Nome della persona %s non cifrato", doc["_id"])
+    return n
 
 
 def _has_plain(doc: dict) -> bool:
